@@ -176,7 +176,7 @@ op(
 )
 op(
     "device.privacy",
-    "Change a simulator permission for this app.",
+    "Change a simulator permission. iOS may stop the app. Prefer before launch. Inspect appState and nextOperation.",
     {
         "action": string("grant", "revoke", "reset"),
         "service": string(

@@ -168,7 +168,7 @@ private struct Workspace: View {
                 .background(Color.lime, in: Capsule())
             }
             .accessibilityIdentifier("edit.export")
-            .disabled(editor.source == nil || editor.loading)
+            .disabled(editor.source == nil || editor.loading || editor.showExport || editor.saving)
             .padding(.leading, 8)
         }
         .padding(.horizontal, 16)

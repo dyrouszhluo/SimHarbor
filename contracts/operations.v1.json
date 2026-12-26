@@ -305,7 +305,7 @@
       "writes": true
     },
     "device.privacy": {
-      "description": "Change a simulator permission for this app.",
+      "description": "Change a simulator permission. iOS may stop the app. Prefer before launch. Inspect appState and nextOperation.",
       "inputSchema": {
         "type": "object",
         "properties": {

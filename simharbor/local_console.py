@@ -1,18 +1,20 @@
 """Native console extensions, explicitly enabled by the owner at launch. No remote file paths."""
 
 import contextlib
+import re
 import tempfile
 import threading
 from pathlib import Path
 
-from . import codex_cli, delivery, media_check
+from . import codex_cli, delivery, host, media_check
 from .errors import Failure, require
 
 MAX_MOVIE = 512 * 1024**2
+MAX_RECEIPTS = 128
 
 
 class LocalConsole:
-    def __init__(self, session, *, android_home=None, movie=None, codex=False, acceptance=None):
+    def __init__(self, session, *, android_home=None, movie=None, codex=False, acceptance=None, transfer=False):
         require("build" in session.scopes, "local tools require build scope")
         self.session = session
         self.android = None
@@ -27,6 +29,8 @@ class LocalConsole:
             from .android_console import AndroidConsole
 
             self.android = AndroidConsole(android_home, movie=movie)
+        self.transfer = transfer is True and self.android is not None and self.movie is not None
+        self._receipts = {}
 
     def features(self):
         self.session.state()
@@ -35,6 +39,7 @@ class LocalConsole:
             "android": self.android is not None,
             "acceptance": self.acceptance is not None,
             "movie": self.movie,
+            "transfer": self.transfer,
             "inspectMovie": bool(self.movie and media_tools),
             "model": codex_cli.MODEL if self.codex else None,
         }
@@ -74,8 +79,68 @@ class LocalConsole:
         finally:
             self._media.release()
 
+    def _transfer(self, args):
+        if not self.transfer:
+            raise Failure("UNAVAILABLE", "Movie transfer is disabled.", 3)
+        require(
+            set(args) == {"platform", "sha256"}
+            and args["platform"] in ("ios", "android")
+            and type(args["sha256"]) is str
+            and re.fullmatch(r"[a-f0-9]{64}", args["sha256"]),
+            "source platform and full preview SHA-256",
+        )
+        source = args["platform"]
+        try:
+            # The snapshot lock serializes receipt lookup, import and recording.
+            with self.exported(source) as (file, digest):
+                if digest != args["sha256"]:
+                    raise Failure("DOCUMENT_CHANGED", "Export changed.", 3)
+                self.session.state()
+                return self._import_snapshot(source, file, digest)
+        except Failure as exc:
+            # Never forward command output, paths or arbitrary failure details.
+            message = {
+                "DOCUMENT_CHANGED": "Export changed. Reopen the movie before transferring.",
+                "MEDIA_UNCONFIRMED": "Check the destination library before another import.",
+                "TRANSFER_LIMIT": "Reopen the console before importing more movies.",
+                "BUSY": "Another operation is in progress.",
+            }.get(exc.code, "Check both bound devices and the exported movie.")
+            raise Failure(exc.code, message, 3) from None
+        except OSError:
+            raise Failure("TRANSFER_FAILED", "Check both devices and the exported movie.", 3) from None
+
+    def _import_snapshot(self, source, file, digest):
+        key = (source, digest)
+        if key in self._receipts:
+            previous = self._receipts[key]
+            if previous is None:
+                raise Failure("MEDIA_UNCONFIRMED", "Previous import unconfirmed.", 3)
+            if source == "ios":
+                # Android was not the source, so recheck the paired destination.
+                self.android.check_binding()
+            return {**previous, "replayed": True}
+        # Never evict an earlier receipt and silently duplicate its import.
+        if len(self._receipts) >= MAX_RECEIPTS:
+            raise Failure("TRANSFER_LIMIT", "Transfer limit reached.", 3)
+        self._receipts[key] = None
+        try:
+            if source == "ios":
+                result = {"destination": "android", "name": self.android.import_movie(file)}
+            else:
+                if host.media(self.session, [file]) != {"imported": 1}:
+                    raise Failure("MEDIA_UNCONFIRMED", "Import unconfirmed.", 3)
+                result = {"destination": "ios", "name": None}
+        except Failure as exc:
+            if exc.code == "MEDIA_UNCONFIRMED" or exc.details.get("written") == "unknown":
+                raise Failure("MEDIA_UNCONFIRMED", "Import unconfirmed.", 3) from None
+            del self._receipts[key]  # Binding or readiness check failed before writing.
+            raise
+        except OSError:
+            raise Failure("MEDIA_UNCONFIRMED", "Import unconfirmed.", 3) from None
+        self._receipts[key] = result
+        return {**result, "replayed": False}
+
     def call(self, request):
-        self.session.state()
         require(
             type(request) is dict
             and set(request) == {"op", "args"}
@@ -84,6 +149,9 @@ class LocalConsole:
             "local action",
         )
         op, args = request["op"], request["args"]
+        if op == "movie.transfer":
+            return self._transfer(args)
+        self.session.state()
         if op in ("acceptance.run", "acceptance.status") and self.acceptance is not None:
             require(not args, "host-owned checks")
             return self.acceptance.run() if op == "acceptance.run" else self.acceptance.status()

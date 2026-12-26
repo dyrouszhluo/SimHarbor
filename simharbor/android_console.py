@@ -2,6 +2,7 @@
 
 import contextlib
 import fcntl
+import re
 import time
 from pathlib import Path
 
@@ -61,6 +62,26 @@ class AndroidConsole:
     def screen(self):
         with self._device() as device:
             return android.screen(device)
+
+    def check_binding(self):
+        with self._device() as device:
+            device.check()
+
+    def import_movie(self, snapshot):
+        """Host-only snapshot. Never dispatch a client-supplied path through action()."""
+        with self._device() as device:
+            device.check()
+            try:
+                result = android.media(device, snapshot)
+                name = result.get("name") if isinstance(result, dict) else None
+                require(
+                    isinstance(name, str) and re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,79}\.mp4", name),
+                    "imported filename",
+                )
+                return name
+            except (Failure, OSError):
+                # An adb failure may occur after the push, during indexing.
+                raise Failure("MEDIA_UNCONFIRMED", "Check the Android media library.", 3) from None
 
     def action(self, op: str, params: dict):
         require(type(op) is str and type(params) is dict, "console action")

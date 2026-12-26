@@ -310,10 +310,31 @@ def parse_tree(xml, package):
     return {"nodes": nodes, "total": len(nodes), "truncated": False}
 
 
+def empty_video_recents(snapshot):
+    """Recognize only the empty Recent screen in the bound AOSP video picker."""
+    if snapshot.get("package") != PICKER or snapshot.get("truncated", True):
+        return False
+    fields = {(node["id"], node["label"]) for node in snapshot["nodes"]}
+    return (
+        ("header_title", "Recent files") in fields
+        and ("message", "No items") in fields
+        and not any(key == "android:id/title" for key, _ in fields)
+    )
+
+
 def tree(device):
     package = foreground(device)
     xml = device.command("exec-out", "uiautomator", "dump", "/dev/tty", timeout=20)
-    return {**parse_tree(xml, package), "package": package}
+    snapshot = {**parse_tree(xml, package), "package": package}
+    if empty_video_recents(snapshot):
+        snapshot["diagnosis"] = {
+            "code": "PICKER_EMPTY",
+            "hint": (
+                "Recent files is empty. If the movie was just indexed, return to the app and reopen "
+                "the video picker once. Select only the exact injected filename."
+            ),
+        }
+    return snapshot
 
 
 def check_text(text):
@@ -340,7 +361,10 @@ def interact(device, op, args):
         if bool(found) != args.get("gone", False):
             return {"matched": True, "count": len(found), "element": found[0] if found else None}
         if time.monotonic() >= deadline:
-            raise Failure("ASSERTION_FAILED", "UI wait did not match.", 1, expected=args)
+            details = {"expected": args}
+            if "diagnosis" in snapshot:
+                details["diagnosis"] = snapshot["diagnosis"]
+            raise Failure("ASSERTION_FAILED", "UI wait did not match.", 1, **details)
         time.sleep(0.15)
     if len(found) != 1:
         raise Failure("TARGET_NOT_UNIQUE", "Expected exactly one visible control.", 1, count=len(found))

@@ -38,7 +38,7 @@ SIMHARBOR_TEST_JDI=1 make test
 ./scripts/cutleaf --stop
 ```
 
-`--ios-only` 仅运行 iOS 部分。修改验收相关代码时至少保留过期文件、错误时长、静止画面、伪静音和回放内容变化的反例。修改双端网页时检查窄屏切换、验收过程中关闭和重开弹窗、从结果页依次回放两端导出、重新导出后拒绝旧的文件指纹。只在新建的专用 AVD 或 Simulator 上验收。独立运行见 [Cutleaf](examples/Cutleaf/README.md)。
+`--ios-only` 仅运行 iOS 部分。修改验收相关代码时至少保留过期文件、错误时长、静止画面、伪静音和回放内容变化的反例。修改双端网页时检查窄屏切换、验收过程中关闭和重开弹窗、从结果页依次回放两端导出、重新导出后拒绝旧的文件指纹。改动传片或导入时，验证取消不写入、同一文件重复复制只返回回执、文件变动后拒绝旧摘要。使用 `./scripts/cutleaf --cross-check` 在全新设备上验证两端复剪和设备清理。需要单独复现时，用 `extra-android --ios-export` 和 `roundtrip-ios` 检查时间线和解码后的文件。只在新建的专用 AVD 或 Simulator 上验收。独立运行见 [Cutleaf](examples/Cutleaf/README.md)。
 
 ## 扩展操作
 

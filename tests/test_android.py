@@ -52,6 +52,36 @@ class AndroidTests(unittest.TestCase):
         self.assertTrue(self.device.file.exists())
         self.assertTrue(self.device.base.exists())
 
+    def test_transient_shutdown_identity_requires_confirmed_exit_and_no_second_command(self):
+        unknown = Failure("UNOWNED_DEVICE", "PID changed", 3)
+        with (
+            patch("simharbor.android_device.time.sleep"),
+            patch.object(self.device, "running", side_effect=[True, unknown, False, False]),
+            patch.object(self.device, "server_running", side_effect=[True, True, False]),
+            patch.object(self.device, "command") as stop,
+            patch.object(self.device, "adb") as stop_server,
+        ):
+            self.assertEqual(self.device.down(remove=True)["state"], "absent")
+        stop.assert_called_once_with("emu", "kill", check=False)
+        stop_server.assert_called_once_with("kill-server", check=False)
+
+    def test_unresolved_identity_after_stop_retains_device_and_does_not_retry_stop(self):
+        unknown = Failure("UNOWNED_DEVICE", "PID changed", 3)
+        for second in (True, unknown):
+            with (
+                patch("simharbor.android_device.time.sleep"),
+                patch.object(self.device, "running", side_effect=[True, unknown, second]),
+                patch.object(self.device, "server_running", return_value=True),
+                patch.object(self.device, "command") as stop,
+                patch.object(self.device, "adb") as stop_server,
+                self.assertRaisesRegex(Failure, "PID changed"),
+            ):
+                self.device.down(remove=True)
+            stop.assert_called_once_with("emu", "kill", check=False)
+            stop_server.assert_not_called()
+            self.assertTrue(self.device.file.exists())
+            self.assertTrue(self.device.base.exists())
+
     def test_every_command_identifies_transport_and_name(self):
         with (
             patch("simharbor.android_device.process_matches", return_value=True),
@@ -265,6 +295,28 @@ class AndroidTests(unittest.TestCase):
             self.device.command = Mock(side_effect=[window, wrong])
             with self.assertRaises(Failure):
                 android.foreground(self.device)
+
+    def test_empty_video_picker_reports_a_hint_without_performing_an_input(self):
+        picker = android.PICKER
+        xml = f"""<hierarchy>
+        <node package="{picker}" bounds="[0,0][180,40]" resource-id="{picker}:id/header_title" text="Recent files"/>
+        <node package="{picker}" bounds="[0,50][180,90]" resource-id="{picker}:id/message" text="No items"/>
+        </hierarchy>"""
+        self.device.command = Mock(return_value=xml)
+        with patch.object(android, "foreground", return_value=picker):
+            self.assertEqual(android.tree(self.device)["diagnosis"]["code"], "PICKER_EMPTY")
+            with self.assertRaises(Failure) as raised:
+                android.interact(
+                    self.device,
+                    "ui.wait",
+                    {"target": "android:id/title", "label": "Harbor-012345abcdef.mp4", "timeoutMs": 0},
+                )
+        self.assertEqual(raised.exception.code, "ASSERTION_FAILED")
+        self.assertEqual(raised.exception.details["diagnosis"]["code"], "PICKER_EMPTY")
+        self.assertEqual(
+            self.device.command.call_args_list,
+            [call("exec-out", "uiautomator", "dump", "/dev/tty", timeout=20)] * 2,
+        )
 
     def test_console_swipe_limits(self):
         console = AndroidConsole(self.device.root.parent)

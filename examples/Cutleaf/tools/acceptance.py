@@ -49,6 +49,12 @@ def android_stamp(device):
     return device.command("shell", "run-as", BUNDLE, "stat", "-c", "%i:%s:%Y", "files/" + MOVIE, check=False)
 
 
+def require_android_export(device, previous):
+    current = android_stamp(device)
+    if not current or current == previous:
+        raise Failure("STALE_MOVIE", "No new Android movie appeared.", 1)
+
+
 class Acceptance:
     """Replay the frozen behaviors. The UI cannot choose files, expectations or a replacement app."""
 
@@ -125,9 +131,7 @@ class Acceptance:
             write_json(folder / "render.json", report)
             shutil.copyfile(report["screen"]["path"], folder / "render.png")
             self._update("android", assertions=report["assertions"])
-            current = android_stamp(device)
-            if not current or current == previous:
-                raise Failure("STALE_MOVIE", "No new Android movie appeared.", 1)
+            require_android_export(device, previous)
             return android.artifact(device, out=folder / MOVIE, filename=MOVIE)
 
     def _evaluate(self, platform, tests):

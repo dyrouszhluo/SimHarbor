@@ -4,11 +4,15 @@
 import argparse
 import os
 import sys
+import uuid
+from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Optional
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
+from examples.Cutleaf.tools import interchange  # noqa:E402
 from examples.Cutleaf.tools.acceptance import BUNDLE, MOVIE, SAMPLE, Acceptance  # noqa:E402
 from simharbor import android, devices, gateway, host, media_check  # noqa:E402
 from simharbor.android_device import Device, doctor  # noqa:E402
@@ -23,12 +27,19 @@ def note(text):
     print(text, file=sys.stderr, flush=True)
 
 
-def stop_devices(name, profile, ios_only):
+@dataclass
+class TemporaryDevices:
+    # provision() may record the simulator and then fail during boot.
+    ios: str = field(default_factory=lambda: uuid.uuid4().hex)
+    avd: Optional[str] = None
+
+
+def stop_devices(name, profile, ios_only, *, temporary=None):
     """Stop each registered sample independently, even if a fixture or build recipe has gone away."""
     failures = {}
     try:
         if devices.path_for(name).exists():
-            state = devices.load(name)
+            state = devices.load(name, temporary.ios if temporary else None)
             config = state.get("config")
             require(
                 isinstance(config, dict)
@@ -38,7 +49,7 @@ def stop_devices(name, profile, ios_only):
                 and config.get("bundleId") == BUNDLE,
                 "bound iOS example",
             )
-            manage(name, "stop", identity=state["id"])
+            manage(name, "rm" if temporary else "stop", identity=state["id"])
     except (Failure, OSError, ValueError) as exc:
         failures["ios"] = str(exc)
     if not ios_only:
@@ -50,7 +61,11 @@ def stop_devices(name, profile, ios_only):
                         device.state["package"] == BUNDLE and device.state["project"] == str(SAMPLE / "android"),
                         "bound Android example",
                     )
-                    device.down()
+                    if temporary:
+                        require(temporary.avd and device.state["avd"] == temporary.avd, "original Cutleaf AVD")
+                        device.down(remove=True)
+                    else:
+                        device.down()
         except (Failure, OSError, ValueError) as exc:
             failures["android"] = str(exc)
     if failures:
@@ -61,6 +76,46 @@ def stop_devices(name, profile, ios_only):
             devices=failures,
         )
     return 0
+
+
+def start_devices(args, name, *, temporary=None):
+    config = configure(SAMPLE / "ios", profile=args.profile, mode="mirror")
+    if not args.ios_only and not doctor()["ready"]:
+        raise Failure(
+            "ANDROID_TOOLS", "Run ./harbor android doctor and see docs/android.md, or use --ios-only.", 3
+        )
+    if not media_check.available():
+        if args.check or args.cross_check:
+            raise Failure("MEDIA_TOOLS", "Install FFmpeg and ffprobe, or run ./scripts/setup-media.", 3)
+        note("MP4 checks need ffmpeg + ffprobe. Preview and editing remain available.")
+    avd = None
+    if not args.ios_only:
+        with locked("android"):
+            device = Device()
+            if temporary:
+                require(not device.state, "fresh Android registration")
+            try:
+                device.create(SAMPLE / "android", BUNDLE)
+            finally:
+                # Capture only this creation attempt, while the Android lock is held.
+                if temporary and device.state:
+                    temporary.avd = device.state["avd"]
+            avd = device.state["avd"]
+    note("Starting the managed iOS simulator and building Cutleaf with " + args.profile + "…")
+    options = {"identity": temporary.ios} if temporary else {"reuse": True}
+    session = provision(name, config, args.device, **options)
+    session.call("run")
+    ios = host.bound(name)
+    if temporary:
+        require(ios.identity == temporary.ios, "original Cutleaf simulator")
+    if avd:
+        note("Starting the dedicated Android emulator and installing the Gradle debug build…")
+        with locked("android"):
+            device = Device()
+            require(device.state and device.state["avd"] == avd, "Android registration")
+            device.boot()
+            android.launch(device, install=True)
+    return ios, avd
 
 
 def main():
@@ -81,36 +136,27 @@ def main():
     group.add_argument(
         "--stop", action="store_true", help="stop this example's devices and retain application data"
     )
+    group.add_argument(
+        "--cross-check",
+        action="store_true",
+        help="run both native suites, re-edit the outputs on the opposite platforms, then remove the fresh devices",
+    )
     args = parser.parse_args()
+    if args.cross_check and args.ios_only:
+        parser.error("--cross-check requires both iOS and Android")
     name = "cutleaf-" + args.profile
     if args.stop:
         return stop_devices(name, args.profile, args.ios_only)
-    config = configure(SAMPLE / "ios", profile=args.profile, mode="mirror")
-    if not args.ios_only and not doctor()["ready"]:
-        raise Failure(
-            "ANDROID_TOOLS", "Run ./harbor android doctor and see docs/android.md, or use --ios-only.", 3
+    if args.cross_check:
+        temporary = TemporaryDevices()
+        result = interchange.run(
+            lambda: start_devices(args, name, temporary=temporary),
+            lambda: stop_devices(name, args.profile, False, temporary=temporary),
+            note,
         )
-    if not media_check.available():
-        if args.check:
-            raise Failure("MEDIA_TOOLS", "Install FFmpeg and ffprobe, or run ./scripts/setup-media.", 3)
-        note("MP4 checks need ffmpeg + ffprobe. Preview and editing remain available.")
-    avd = None
-    if not args.ios_only:
-        with locked("android"):
-            device = Device()
-            device.create(SAMPLE / "android", BUNDLE)
-            avd = device.state["avd"]
-    note("Starting the managed iOS simulator and building Cutleaf with " + args.profile + "…")
-    session = provision(name, config, args.device, reuse=True)
-    session.call("run")
-    ios = host.bound(name)
-    if avd:
-        note("Starting the dedicated Android emulator and installing the Gradle debug build…")
-        with locked("android"):
-            device = Device()
-            require(device.state and device.state["avd"] == avd, "Android registration")
-            device.boot()
-            android.launch(device, install=True)
+        print(encode(result))
+        return {"verified": 0, "failed": 1, "blocked": 3}[result["phase"]]
+    ios, avd = start_devices(args, name)
     suite = Acceptance(ios, avd)
     if args.check:
         note("Testing and decoding the exports. Each device uses its own app sandbox.")
@@ -122,6 +168,7 @@ def main():
         android_home=home() if avd else None,
         movie=MOVIE,
         codex=args.codex_cli,
+        transfer=bool(avd),
         acceptance=suite if media_check.available() else None,
     )
     note(

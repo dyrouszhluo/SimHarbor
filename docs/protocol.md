@@ -81,7 +81,9 @@
 ./harbor call demo device.appearance '{"style":"dark"}'
 ./harbor call demo device.location '{"latitude":37.996,"longitude":-123.019}'
 ./harbor call demo device.location '{}'
-./harbor call demo device.privacy '{"action":"grant","service":"photos"}'
+./harbor call demo device.privacy '{"action":"grant","service":"photos-add"}'
+./harbor call demo app.status
+./harbor launch demo
 ./harbor call demo device.statusBar '{"mode":"preview"}'
 ./harbor screenshot demo
 ./harbor call demo device.statusBar '{"mode":"clear"}'
@@ -90,6 +92,10 @@
 ```
 
 示例点按前先确认收藏状态，必要时先执行 `./harbor call demo runtime.reset`。控件优先选择稳定的 accessibility ID。`ui.wait` 支持 ID 和 label 同时匹配，`ui.tap`、`ui.press`、`ui.type`、`ui.check` 和 `ui.scrollTo` 只能选一个选择器。`ui.point` 和 `ui.drag` 使用相对于目标 App 的 0 到 1 坐标。`ui.settle` 比较多次可访问性快照，不能替代业务断言。`ui.rotate` 请求旋转，应用支持的方向决定最终显示。`app.push` 使用带 aps 字段的模拟通知，取决于应用本身的通知处理。
+
+更改模拟器权限可能让 iOS 终止应用，应用中的未保存内容也会丢失。最好在 `app.install` 后、`app.launch` 前设置权限。`device.privacy` 成功时返回 `ok` 和观察到的 `appState`。若有 `nextOperation`，按提示用 `app.launch` 重新启动，或先用 `app.status` 检查退出原因。观察失败会保留已完成的授权回执，返回 `unknown` 和 `observationError`。不要因为观察失败重发授权操作。场景中的这一步也保存观察结果，宿主不会自动重启应用。上方示例显式冷启动了一次。
+
+遇到系统选择器或确认弹窗时，先等预期控件完整出现。若控件已出现但还在移动，可用 `ui.settle` 和 `ui.check` 确认位置、可交互性，再点按并断言结果。新照片入库是异步的，控件树短暂稳定不能证明新文件已出现。[回读相册的例子](../examples/Cutleaf/tools/roundtrip-ios)会同时核实原视频和新增视频。
 
 `media NAME FILE…` 从 Mac 导入测试图片、视频或 vCard 到当前设备，仅限本机终端使用。它不能模拟真实摄像头。`app.status` 在进程退出时会尝试匹配本机崩溃报告。`waitMs` 等待系统写入报告，最多 20 秒。报告缺失时返回 `APP_EXITED`，有证据才返回 `APP_CRASHED`。匹配符号后可读取出错文件与行号。网页在 Logs → Process 下展示这些信息。
 

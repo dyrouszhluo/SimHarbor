@@ -7,14 +7,208 @@ import sys
 from pathlib import Path
 from unittest.mock import Mock, patch
 
+from examples.Cutleaf.tools import acceptance, android_edits, ios_edits
 from simharbor import agent, assignment, common, delivery, host, interactions, scaffold
 from simharbor.common import mkdir, new_directory, parse_json
 from simharbor.contract import OPS, validate
 from simharbor.errors import Failure
+from simharbor.flows import validate_steps
 from simharbor.session import FULL, Session
 from simharbor.touchrig.debugger import _project_variables, _variable
 from simharbor.workspace import fingerprint
 from tests.base import Case, task
+
+
+class AndroidReimportTests(Case):
+    def test_choose_exact_injected_movie_then_assert_both_presentation_times(self):
+        name = "Harbor-012345abcdef.mp4"
+        steps = android_edits.reedit(name)
+        validate_steps(steps, acceptance=True)
+        selections = [s["args"] for s in steps if s["op"] == "ui.tap" and "label" in s["args"]]
+        self.assertEqual(selections, [{"label": name}])
+        waits = [s["args"] for s in steps if s["op"] == "ui.wait"]
+        self.assertEqual([w.get("label") for w in waits], [name, "00:03.75", f"Clip 1, {name}", "00:07.50", None])
+        self.assertEqual(waits[2]["target"], "clip_0")
+        self.assertEqual(waits[-1]["target"], "export_done")
+
+    def test_verify_injected_names_after_import_redo_and_append(self):
+        original, edited = "Harbor-012345abcdef.mp4", "Harbor-abcdef012345.mp4"
+        steps = android_edits.append_and_cancel(original, edited)
+        validate_steps(steps, acceptance=True)
+        waits = [s["args"] for s in steps if s["op"] == "ui.wait"]
+        self.assertEqual(
+            [(w["target"], w["label"]) for w in waits if w["target"] in ("player_total", "clip_0", "clip_1")],
+            [
+                ("player_total", "00:08.00"),
+                ("clip_0", f"Clip 1, {original}"),
+                ("player_total", "00:03.75"),
+                ("player_total", "00:08.00"),
+                ("clip_0", f"Clip 1, {original}"),
+                ("player_total", "00:11.75"),
+                ("clip_0", f"Clip 1, {original}"),
+                ("clip_1", f"Clip 2, {edited}"),
+            ],
+        )
+
+    def test_same_duration_with_an_old_copy_in_the_second_slot_fails(self):
+        steps = android_edits.append_and_cancel("Harbor-012345abcdef.mp4", "Harbor-abcdef012345.mp4")
+        check = next(s for s in steps if s["args"].get("target") == "clip_1")
+        stale = {
+            "nodes": [
+                {"id": "player_total", "label": "00:11.75"},
+                {"id": "clip_0", "label": "Clip 1, Harbor-012345abcdef.mp4"},
+                {"id": "clip_1", "label": "Clip 2, Harbor-000000000000.mp4"},
+            ]
+        }
+        device = Mock()
+        with patch.object(android_edits.android, "tree", return_value=stale):
+            self.raises(
+                "ASSERTION_FAILED",
+                android_edits.android.interact,
+                device,
+                check["op"],
+                {**check["args"], "timeoutMs": 0},
+            )
+        device.command.assert_not_called()
+
+    @staticmethod
+    def empty_picker():
+        return {
+            "package": "com.android.documentsui",
+            "truncated": False,
+            "nodes": [
+                {"id": "header_title", "label": "Recent files"},
+                {"id": "message", "label": "No items"},
+            ],
+        }
+
+    def test_single_reopen_after_two_empty_reads_without_selecting_any_file(self):
+        picker = self.empty_picker()
+        loading = {**picker, "nodes": picker["nodes"][:1]}
+        device = Mock()
+        with (
+            patch("time.sleep"),
+            patch.object(android_edits.android, "tree", side_effect=[loading, picker, picker]),
+            patch.object(android_edits.android, "interact") as interact,
+            patch.object(
+                android_edits.android,
+                "foreground",
+                side_effect=[acceptance.BUNDLE, picker["package"], acceptance.BUNDLE],
+            ),
+        ):
+            self.assertTrue(android_edits.open_import(device))
+        device.command.assert_called_once_with("shell", "input", "keyevent", "KEYCODE_BACK")
+        self.assertEqual([c.args[1] for c in interact.call_args_list], ["ui.tap", "ui.wait", "ui.tap"])
+        self.assertEqual([c.args[2]["target"] for c in interact.call_args_list], ["media_import"] * 3)
+
+    def test_title_only_resets_empty_count_and_does_not_hide_a_loaded_file(self):
+        picker = self.empty_picker()
+        loading = {**picker, "nodes": picker["nodes"][:1]}
+        loaded = {**picker, "nodes": [*loading["nodes"], {"id": "android:id/title", "label": "movie.mp4"}]}
+        device = Mock()
+        with (
+            patch("time.sleep"),
+            patch.object(android_edits.android, "tree", side_effect=[picker, loading, picker, loaded]) as tree,
+            patch.object(android_edits.android, "interact") as interact,
+            patch.object(android_edits.android, "foreground", return_value=acceptance.BUNDLE),
+        ):
+            self.assertFalse(android_edits.open_import(device))
+        self.assertEqual(tree.call_count, 4)
+        device.command.assert_not_called()
+        interact.assert_called_once_with(device, "ui.tap", {"target": "media_import"})
+
+    def test_never_back_out_of_a_changed_or_partially_loaded_picker(self):
+        picker = self.empty_picker()
+        for other in (
+            {**picker, "truncated": True},
+            {**picker, "nodes": [{"id": "header_title", "label": "Downloads"}]},
+            {**picker, "nodes": picker["nodes"] + [{"id": "android:id/title", "label": "unrelated.mp4"}]},
+            {**picker, "nodes": [picker["nodes"][0], {"id": "message", "label": "Access denied"}]},
+        ):
+            device = Mock()
+            with (
+                patch("time.sleep"),
+                patch.object(android_edits.android, "tree", side_effect=[picker, other]),
+                patch.object(android_edits.android, "interact") as interact,
+                patch.object(android_edits.android, "foreground", return_value=acceptance.BUNDLE),
+            ):
+                self.assertFalse(android_edits.open_import(device))
+            device.command.assert_not_called()
+            interact.assert_called_once_with(device, "ui.tap", {"target": "media_import"})
+
+    def test_foreground_must_still_be_the_video_picker_before_back(self):
+        picker = self.empty_picker()
+        device = Mock()
+        with (
+            patch("time.sleep"),
+            patch.object(android_edits.android, "tree", side_effect=[picker, picker]),
+            patch.object(android_edits.android, "interact"),
+            patch.object(android_edits.android, "foreground", return_value=acceptance.BUNDLE),
+        ):
+            self.raises("INVALID_ARGUMENT", android_edits.open_import, device)
+        device.command.assert_not_called()
+
+    def test_reject_missing_or_unchanged_reexport_even_if_ui_says_done(self):
+        device = Mock()
+        device.command.side_effect = ["", "304:450:110", "305:450:115"]
+        for _ in range(2):
+            self.raises("STALE_MOVIE", acceptance.require_android_export, device, "304:450:110")
+        acceptance.require_android_export(device, "304:450:110")
+
+
+class PhotosPickerTests(Case):
+    def setUp(self):
+        super().setUp()
+        self.choose = ios_edits.saved_tile
+        self.picker = ios_edits.picker
+        self.timecode = ios_edits.timecode
+        self.original = {
+            "role": "Image",
+            "label": "视频，十二秒",
+            "id": ios_edits.TILE,
+            "frame": [30, 450, 100, 100],
+        }
+        self.new = {**self.original, "label": "视频，二十四秒", "frame": [50, 230, 120, 100]}
+        self.grid = {"screen": [10, 80, 400, 800], "nodes": [self.original, self.new], "truncated": False}
+
+    def test_select_new_movie_from_geometry_and_prior_label(self):
+        for order in ([self.original, self.new], [self.new, self.original]):
+            self.grid["nodes"] = order
+            self.assertEqual(self.choose(self.grid, self.original["label"]), {"x": 0.25, "y": 0.25})
+
+    def test_wait_for_indexing_and_use_last_stable_position(self):
+        source_only = {**self.grid, "nodes": [self.original]}
+        old_frame = {**self.grid, "nodes": [self.original, {**self.new, "frame": [50, 250, 120, 100]}]}
+        box = Mock()
+        box.call.side_effect = [
+            source_only,
+            source_only,
+            old_frame,
+            {**self.grid, "truncated": True},
+            self.grid,
+            self.grid,
+        ]
+        with patch("time.sleep"):
+            self.assertEqual(self.picker(box, self.original["label"]), self.grid)
+        self.assertEqual(box.call.call_count, 6)
+
+    def test_timeline_uses_measured_track_time(self):
+        self.assertEqual(self.timecode(11.733333), "00:11.73")
+        self.assertEqual(self.timecode(11.733333 * 2), "00:23.47")
+        self.assertEqual(self.timecode(11.75 * 2), "00:23.50")
+
+    def test_refuse_ambiguous_or_incomplete_picker(self):
+        for nodes in (
+            [self.original],
+            [self.new, self.new],
+            [self.original, self.original],
+            [self.original, self.new, self.new],
+            [self.new, {**self.original, "label": ""}],
+        ):
+            self.raises("PICKER_AMBIGUOUS", self.choose, {**self.grid, "nodes": nodes}, self.original["label"])
+        self.raises("PICKER_AMBIGUOUS", self.choose, {**self.grid, "truncated": True}, self.original["label"])
+        self.new["frame"] = [55, -60, 50, 40]
+        self.raises("INVALID_ARGUMENT", self.choose, self.grid, self.original["label"])
 
 
 class ProjectTests(Case):

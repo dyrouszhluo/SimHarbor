@@ -1,4 +1,5 @@
 import contextlib
+import hashlib
 import http.client
 import json
 import threading
@@ -176,3 +177,147 @@ class LocalToolsTests(Case):
                 self.assertEqual(self.request("/local/action", data)[0], 200)
                 check.assert_called_once()
         self.assertEqual(self.request("/local/ios.mp4?file=other")[0], 404)
+
+    def pair(self):
+        self.video = b"\0\0\0\x14ftypisom"
+        self.digest = hashlib.sha256(self.video).hexdigest()
+        self.device = Mock(state={"avd": "managed", "project": "editor", "package": "app.test"})
+        self.staging = self.root / "android" / "artifacts"
+        self.staging.mkdir(parents=True)
+
+        def snapshot(file):
+            file.write_bytes(self.video)
+            return {"sha256": hashlib.sha256(self.video).hexdigest(), "path": str(file)}
+
+        def pull(session, name, file, limit):
+            self.assertIs(session, self.local.session)
+            self.assertEqual(name, "demo.mp4")
+            return snapshot(file)
+
+        def artifact(device, filename):
+            self.assertIs(device, self.device)
+            self.assertEqual(filename, "demo.mp4")
+            return snapshot(self.staging / "private.mp4")
+
+        def stub(target, **kwargs):
+            patched = patch("simharbor." + target, **kwargs)
+            self.addCleanup(patched.stop)
+            return patched.start()
+
+        stub("android_console.Device", return_value=self.device)
+        self.ios_pull = stub("delivery.pull", side_effect=pull)
+        self.android_pull = stub("android.artifact", side_effect=artifact)
+        self.android_media = stub("android.media", return_value={"name": "Harbor-abc.mp4", "bytes": 12})
+        self.ios_media = stub("host.media", return_value={"imported": 1})
+        self.server.local = self.local = LocalConsole(
+            self.local.session, android_home=self.root, movie="demo.mp4", transfer=True
+        )
+
+    def transfer(self, platform, **extra):
+        return {"op": "movie.transfer", "args": {"platform": platform, "sha256": self.digest, **extra}}
+
+    def test_transfer_requires_explicit_pair_movie_auth_and_exact_arguments(self):
+        self.pair()
+        session = self.local.session
+        self.assertTrue(self.local.features()["transfer"])
+        for console in (
+            LocalConsole(session, android_home=self.root, movie="demo.mp4"),
+            LocalConsole(session, transfer=True, movie="demo.mp4"),
+            LocalConsole(session, transfer=True, android_home=self.root),
+        ):
+            self.assertFalse(console.features()["transfer"])
+            self.raises("UNAVAILABLE", console.call, self.transfer("ios"))
+        self.assertEqual(self.request("/local/action", self.transfer("ios"), auth=False)[0], 401)
+        for body in (
+            self.transfer("other"),
+            self.transfer("ios", sha256="abcd"),
+            self.transfer("ios", sha256="z" * 64),
+            self.transfer("ios", path="/tmp/file.mp4"),
+            self.transfer("android", url="https://example.org"),
+            self.transfer("ios", serial="other"),
+            {"op": "android.media", "args": {}},
+            {"op": "android.import_movie", "args": {}},
+        ):
+            self.assertEqual(self.request("/local/action", body)[0], 400)
+        self.raises("INVALID_ARGUMENT", self.local.android.action, "import_movie", {})
+        self.ios_pull.assert_not_called()
+        self.android_pull.assert_not_called()
+        self.ios_media.assert_not_called()
+        self.android_media.assert_not_called()
+
+    def test_transfer_both_directions_rechecks_export_and_cleans_up(self):
+        self.pair()
+        for replayed in (False, True):
+            for source, destination, name in (("ios", "android", "Harbor-abc.mp4"), ("android", "ios", None)):
+                status, body = self.request("/local/action", self.transfer(source))
+                self.assertEqual(status, 200, body)
+                self.assertEqual(
+                    parse_json(body)["data"], {"destination": destination, "name": name, "replayed": replayed}
+                )
+        self.android_media.assert_called_once()
+        device, file = self.android_media.call_args.args
+        self.assertIs(device, self.device)
+        self.assertFalse(file.exists())
+        self.ios_media.assert_called_once_with(self.local.session, [self.staging / "private.mp4"])
+        self.assertEqual(list(self.staging.iterdir()), [])
+        self.video += b"changed"
+        self.raises("DOCUMENT_CHANGED", self.local.call, self.transfer("ios"))
+        self.video = b"not a video"
+        self.raises("INVALID_ARGUMENT", self.local.call, self.transfer("android"))
+        self.assertEqual(list(self.staging.iterdir()), [])
+
+    def test_transfer_held_until_import_finishes_and_rejects_replaced_devices(self):
+        self.pair()
+        body = self.transfer("ios")
+        self.device.state["avd"] = "replacement"
+        self.raises("UNOWNED_DEVICE", self.local.call, body)
+        self.android_media.assert_not_called()
+        self.device.state["avd"] = "managed"
+
+        def importing(device, file):
+            self.assertEqual(file.read_bytes(), self.video)
+            self.raises("BUSY", self.local.call, self.transfer("android"))
+            return {"name": "Harbor-test.mp4"}
+
+        self.android_media.side_effect = importing
+        self.assertFalse(self.local.call(body)["replayed"])
+        self.device.state["avd"] = "replacement"
+        self.raises("UNOWNED_DEVICE", self.local.call, body)
+        self.android_media.assert_called_once()
+        self.local.session.identity = "replacement"
+        self.raises("INSTANCE_CHANGED", self.local.call, self.transfer("android"))
+        self.android_pull.assert_not_called()
+        self.ios_media.assert_not_called()
+
+    def test_unconfirmed_import_is_not_retried_or_leaked(self):
+        self.pair()
+        self.android_media.side_effect = Failure("COMMAND_FAILED", "/private/output.mp4")
+        self.ios_media.side_effect = Failure("MEDIA_UNCONFIRMED", "/private/output.mp4", written="unknown")
+        for source in ("ios", "android"):
+            for _ in range(2):
+                status, body = self.request("/local/action", self.transfer(source))
+                self.assertEqual(status, 409)
+                self.assertNotIn(b"/private", body)
+                self.assertEqual(parse_json(body)["error"]["code"], "MEDIA_UNCONFIRMED")
+                self.assertIn(b"Check the destination", body)
+        self.ios_media.assert_called_once()
+        self.android_media.assert_called_once()
+        self.assertEqual(list(self.staging.iterdir()), [])
+
+    @patch("simharbor.local_console.MAX_RECEIPTS", 1)
+    def test_full_transfer_cache_preserves_existing_receipts(self):
+        self.pair()
+        body = self.transfer("ios")
+        self.assertFalse(self.local.call(body)["replayed"])
+        self.raises("TRANSFER_LIMIT", self.local.call, self.transfer("android"))
+        self.assertTrue(self.local.call(body)["replayed"])
+        self.android_media.assert_called_once()
+        self.ios_media.assert_not_called()
+
+    def test_transfer_never_accepts_unexpected_receipts(self):
+        self.pair()
+        self.android_media.return_value = {"name": "/private/file.mp4"}
+        self.ios_media.return_value = None
+        for source in ("ios", "android"):
+            error = self.raises("MEDIA_UNCONFIRMED", self.local.call, self.transfer(source))
+            self.assertNotIn("/private", str(error))

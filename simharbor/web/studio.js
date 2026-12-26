@@ -43,6 +43,67 @@ function asset(title, blob, movie, filename) {
   )
   return { info, actions }
 }
+function offerTransfer(platform, sha256, actions, inspect) {
+  const toAndroid = platform === 'ios'
+  const target = toAndroid ? 'Android' : 'iOS'
+  const library = toAndroid ? 'Movies' : 'Photos'
+  const message = el('div')
+  message.setAttribute('role', 'status')
+  const panel = el('div', 'movie-transfer', message)
+  panel.hidden = true
+  actions.after(panel)
+  actions.classList.add('movie-actions')
+
+  const copy = button(
+    'Copy to ' + target,
+    'copy',
+    () => {
+      copy.disabled = inspect.disabled = true
+      message.className = ''
+      message.textContent = `Copy this MP4 to ${library} on ${target}? Your current edit won’t change.`
+      panel.append(choices)
+      panel.hidden = false
+      cancel.focus()
+    },
+    'border movie-copy',
+  )
+  const cancel = button('Cancel', null, () => {
+    panel.hidden = true
+    copy.disabled = inspect.disabled = false
+    copy.focus()
+  })
+  const send = button(
+    'Copy to ' + library,
+    'copy',
+    async () => {
+      if (!choices.isConnected) return
+      choices.remove()
+      message.textContent = `Copying to ${library} on ${target}…`
+      try {
+        const result = await local('movie.transfer', { platform, sha256 })
+        const outcome = result.replayed ? 'Already copied' : 'Copied'
+        const item = result.destination === 'android' && result.name ? result.name : 'the video'
+        message.textContent = `${outcome} to ${target}. Your edit is unchanged. Tap Import on ${target} and select ${item} in ${library}.`
+        message.className = 'good-text'
+      } catch (error) {
+        message.textContent =
+          error.code === 'DOCUMENT_CHANGED'
+            ? 'The export changed. Reopen the latest MP4 before copying.'
+            : 'Couldn’t confirm the copy. ' + error.message
+        message.className = 'bad-text'
+      } finally {
+        copy.disabled = inspect.disabled = false
+        if (panel.isConnected) panel.scrollIntoView({ block: 'nearest' })
+        else notify(message.textContent, message.className === 'bad-text')
+      }
+    },
+    'primary',
+  )
+  const choices = row(cancel, send)
+  actions.insertBefore(copy, actions.lastElementChild)
+  return copy
+}
+
 async function playback(platform, features, expected) {
   const title = platform === 'ios' ? 'iOS' : 'Android'
   const { blob, sha256 } = await request('/local/' + platform + '.mp4')
@@ -51,9 +112,9 @@ async function playback(platform, features, expected) {
       'The export changed after acceptance. Run checks again or open the latest export from the device toolbar.',
     )
   const { info, actions } = asset(title + ' export', blob, true, platform + '-' + features.movie)
-  if (!features.inspectMovie) return
   const inspect = button('Check tracks', 'test', async () => {
     inspect.disabled = true
+    if (copy) copy.disabled = true
     try {
       const report = await local('movie.inspect', { platform, sha256 }),
         m = report.media
@@ -79,9 +140,11 @@ async function playback(platform, features, expected) {
       inspect.remove()
     } finally {
       inspect.disabled = false
+      if (copy) copy.disabled = false
     }
   })
-  actions.insertBefore(inspect, actions.lastElementChild)
+  const copy = features.transfer === true && offerTransfer(platform, sha256, actions, inspect)
+  if (features.inspectMovie) actions.insertBefore(inspect, actions.lastElementChild)
 }
 
 function planner(current, perform, android, features) {

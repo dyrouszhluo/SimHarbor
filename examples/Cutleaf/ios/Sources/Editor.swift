@@ -353,7 +353,7 @@ final class Editor: ObservableObject {
     }
 
     func export() {
-        guard let source else { return }
+        guard let source, session == nil, !showExport, !loading, !saving else { return }
         pause()
         let output = URL.documentsDirectory.appendingPathComponent("Cutleaf.mp4")
         let temporary = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".mp4")
@@ -366,23 +366,23 @@ final class Editor: ObservableObject {
             showExport = true
             publish()
             rendering = Task { [self] in
-                guard !Task.isCancelled else { return }
+                defer { try? FileManager.default.removeItem(at: temporary) }
+                guard !Task.isCancelled, session === job else { return }
                 background = UIApplication.shared.beginBackgroundTask(withName: "Cutleaf export") { [weak self] in
                     guard let self, self.session === job else { return }
                     self.cancelExport()
                     self.errorMessage = MediaError.interrupted.localizedDescription
                 }
                 let monitor = Task {
-                    while !Task.isCancelled {
+                    while !Task.isCancelled && session === job {
                         exportProgress = Double(job.progress)
                         try? await Task.sleep(for: .milliseconds(100))
                     }
                 }
                 await job.export()
                 monitor.cancel()
-                if session === job { endBackgroundTask() }
-                defer { try? FileManager.default.removeItem(at: temporary) }
-                guard !Task.isCancelled else { return }
+                guard !Task.isCancelled, session === job else { return }
+                endBackgroundTask()
                 do {
                     guard job.status == .completed else { throw job.error ?? MediaError.render }
                     let manager = FileManager.default
@@ -399,6 +399,7 @@ final class Editor: ObservableObject {
                     errorMessage = error.localizedDescription
                 }
                 session = nil
+                rendering = nil
             }
         } catch { errorMessage = error.localizedDescription }
     }
@@ -411,6 +412,7 @@ final class Editor: ObservableObject {
 
     func cancelExport() {
         rendering?.cancel()
+        rendering = nil
         endBackgroundTask()
         session?.cancelExport()
         session = nil
@@ -420,7 +422,7 @@ final class Editor: ObservableObject {
     }
 
     func save() {
-        guard let exported else { return }
+        guard let exported, !saving, !saved else { return }
         saving = true
         Task {
             defer { saving = false }

@@ -84,6 +84,8 @@ def run_flow(state, steps, *, folder=None):
             if op in ASSERTIONS:
                 report["assertions"] += 1
                 record["observation"] = redact(result)
+            if op == "device.privacy":
+                record["observation"] = result
             if "observe" in args:
                 for field in ("observation", "observationError"):
                     if field in result:

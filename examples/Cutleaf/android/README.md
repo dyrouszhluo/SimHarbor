@@ -39,7 +39,19 @@ The script saves the square export to Movies, injects fresh copies of the origin
 
 A successful run prints JSON with `passed: true` and a unique evidence directory under `$SIMHARBOR_HOME/android/artifacts`. Open `summary.json` there for report paths and decode results. The final `portrait.mp4` should be an 11.75-second moving H.264 video in 9:16 with no audio track. The script checks for colour before the eight-second splice and monochrome afterward.
 
-The final export replaces the app's private `Cutleaf.mp4`. The square backup and any previous export remain in the evidence directory. The new Movies entries remain on the test device until it is discarded. If a picker does not display a new filename, the script stops without selecting another file.
+The final export replaces the app's private `Cutleaf.mp4`. The square backup and any previous export remain in the evidence directory. The new Movies entries remain on the test device until it is discarded. On a fresh AOSP emulator, Recent files can be empty even though MediaStore indexed a movie. On two consecutive empty reads the helper verifies that the bound app still owns the video picker, returns to the editor and opens Import once more. It records `pickerReopened`. A nonempty list, ambiguous state or another app never triggers this action. If the expected filename stays missing, the script stops without picking anything else.
+
+## Re-edit an iOS export
+
+With the same disposable AVD and `SIMHARBOR_HOME`, use the 3.75-second iOS square from the Cutleaf demo bundle or `ios/Cutleaf.mp4` in the paired check's evidence directory. This replaces unsaved edits and the app's private export.
+
+```sh
+examples/Cutleaf/tools/extra-android --ios-export /path/to/Cutleaf-iOS.mp4
+```
+
+The test selects the fresh filename in Documents, checks the 3.75-second timeline, applies a square crop and half speed, then verifies the 7.50-second timeline. It requires a new file and compares decoded frames and audio with the expected edit. A 113-frame output at 15 fps lasts about 7.533 seconds. The AAC track lasts about 7.5 seconds.
+
+Some MP4 files contain extra encoded audio outside the edited presentation window. The importer reads Media3's timeline on its worker thread. It falls back to system metadata when the window is unavailable or the request exceeds three seconds. This path and the existing editing rules have 12 JVM tests in total.
 
 ## Edit a video
 

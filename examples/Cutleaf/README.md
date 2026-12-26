@@ -61,6 +61,63 @@ Android 按每段自己的源范围修剪。分割后向外延伸可能重复相
 
 在 iOS 用顶部导入按钮从照片选择。在 Android 点 **Import** 替换，或点片名旁的 **+** 追加。Android CLI 会把 MP4 导入 Movies 并返回新的文件名。也可以直接使用各自的系统选择器。素材只在本机处理。
 
+### 把成片送到另一端
+
+用 `./scripts/cutleaf` 启动两台设备后，打开任一端的 **View export**。先核对预览，再按下面的步骤复制。
+
+| 来源 | 在预览中确认 | 去目标设备继续编辑 |
+| --- | --- | --- |
+| iOS | **Copy to Android** → **Copy to Movies** | 在 Android 点 **Import** 或 **+**，在 Movies 里选择页面返回的 `Harbor-….mp4` |
+| Android | **Copy to iOS** → **Copy to Photos** | 在 iOS 点顶部导入按钮，从照片选择新视频。已有剪辑时按提示确认替换 |
+
+两端均在本机处理。复制不会自动替换正在剪辑的内容。每次请求只接受当前预览的文件摘要，内容有变化时必须重新打开。单个控制台进程按来源和内容去重，最多记录 128 次不同的传输。同一份视频再次复制时显示原回执。导入结果不明时先检查目标媒体库。重新启动服务后去重记录会清空。该功能无需 FFmpeg，在 iOS 单端模式、普通 `harbor serve` 和 Docker 网关中关闭。
+
+### 一条命令验收双向复剪
+
+从仓库根目录运行。需要完整的两端工具链、FFmpeg 和 ffprobe。首次运行要创建两台设备，通常需要数分钟。无需模型账号，也无需预先运行控制台。
+
+```sh
+./scripts/cutleaf --cross-check
+```
+
+命令在 `$SIMHARBOR_HOME/runs` 下创建独立的工作目录。未设置时使用 `~/.simharbor/runs`。它复用两端的构建工具和缓存，用新的模拟器及 AVD 运行以下步骤。已登记的日常开发设备和媒体库会保留。回收时逐台核对创建时记录的身份，同名的替代设备会保留。使用 `--profile bazel` 时，临时 iOS 工程继续使用调用方信任域的磁盘缓存，应用输出和设备状态保留在独立目录。
+
+| 报告字段 | 成功条件 | 要看的文件 |
+| --- | --- | --- |
+| `paired` | 原生测试和两端剪辑场景通过，两个 3.75 秒方形文件均为本轮新导出 | `paired.evidence` 下的 `ios/Cutleaf.mp4` 和 `android/Cutleaf.mp4` |
+| `append` | Android 保存、导入、撤销和重做后拼接，取消一次导出时仍保留原成片，再导出彩色接黑白的 9∶16 视频 | `append/portrait.mp4` |
+| `iosToAndroid` | Android 导入已核对摘要的 iOS 方形成片，半速导出并检查音视频 | `ios-to-android/roundtrip.mp4` |
+| `androidToIos` | iOS 导入 Android 竖屏视频，裁为 4∶5 并以半速导出，存入照片。取消另一次导出后重新导入，按原速输出并复验画面和时序 | `android-to-ios/roundtrip.mp4` 和 `android-to-ios/reimported.mp4` |
+
+通过后打开 `preview` 所指的 `index.html`，即可查看原片、同步对照两端的导出、预览两次复剪与相册回读。页面不联网，移动报告时须保留目录结构。若仅查看器写入失败，报告会附带 `previewError`，仍可查阅 `cross-check.json` 和各份影片。
+
+![同步查看 iOS 和 Android 实际导出的同一画面](../../docs/images/cutleaf-compare.png)
+
+终端标准输出和 `evidence` 下的 `cross-check.json` 含相同结果。Agent 先看 `phase` 和 `stage`。`verified` 返回 0，行为或产物不符的 `failed` 返回 1，环境或回收阻塞的 `blocked` 返回 3。失败停止后续剪辑，保留已完成的证据。`cleanup.removed` 表示临时设备已回收。若回收失败，可用报告中的 `evidence` 作为 `SIMHARBOR_HOME` 检查这组设备。请勿把本地报告中的私有路径原样公开。
+
+以下两项独立脚本可用来定位单向问题或复测指定文件。
+
+### 在 Android 上再剪辑 iOS 成片
+
+在[专用测试 AVD](android/README.md#run-the-sample)上启动 Cutleaf，保留启动时显式指定的 `SIMHARBOR_HOME`。选用 `./scripts/cutleaf --check` 输出的 `evidence` 目录中的 `ios/Cutleaf.mp4`，或示例包中的 `Cutleaf-iOS.mp4`。要复测最初触发问题的文件，可用示例包中的 `Cutleaf-AAC-Regression.mp4`。脚本会重启 Android 应用并替换私有导出，先保存当前编辑。
+
+```sh
+examples/Cutleaf/tools/extra-android --ios-export /path/to/Cutleaf-iOS.mp4
+```
+
+脚本先解码确认样片，再用系统选择器按新文件名导入。它要求时间线先显示 3.75 秒，选择 1∶1 和 0.5 倍速后显示 7.50 秒。最后检查新生成的 `roundtrip.mp4`，包括变速后的声音、画面和运动时序。Android 优先读取播放器的展示时长，让 AAC 编码填充留在剪辑范围之外。读取失败、超时或未得到有效时长时使用系统元数据。
+
+### 在 iOS 上再剪辑 Android 成片
+
+使用示例包里的 `Cutleaf-Portrait.mp4` 或 [Android 扩展验收](tools/extra-android)生成的 `portrait.mp4`。将路径换成实际位置。以下两条命令任选一条，分别用源码和已构建的 iOS 模拟器软件包验证。
+
+```sh
+examples/Cutleaf/tools/roundtrip-ios /path/to/Cutleaf-Portrait.mp4
+examples/Cutleaf/tools/roundtrip-ios /path/to/Cutleaf-Portrait.mp4 --app /path/to/Cutleaf-iOS-Simulator.zip
+```
+
+脚本在单独的数据目录创建新模拟器。先安装并授予向模拟器相册添加视频的权限，再冷启动应用。从系统选择器导入 11.75 秒竖屏成片，裁为 4∶5，降到 0.5 倍速，导出、保存到相册，再取消另一次导出。最后从相册选回新视频，确认它在正常速度下长 23.5 秒，再以原速导出，比较回读与存入前的画面和运动时序。校验会根据实际轨道时长计算预期。结束后自动移除这台临时模拟器，输出目录保留截图、MP4 和 JSON。需要 FFmpeg、ffprobe 和受信任的样片。系统照片选择器的辅助功能 ID 在 iOS 27.3 上验证过，其他系统若不匹配会停止，不猜测点击位置。
+
 ## 让宿主验收
 
 **Acceptance** 从内置样片重新开始，运行固定场景，检查新文件，保留截图、报告和 MP4。结果卡片中的回放会核对导出指纹。直接点设备工具栏的 **View export** 可以看后来生成的新文件。
@@ -70,7 +127,7 @@ Android 按每段自己的源范围修剪。分割后向外延伸可能重复相
 ./scripts/cutleaf --stop
 ```
 
-这个命令包含 Xcode XCTest、Android JUnit、15 项 iOS UI 和运行时断言、7 项 Android UI 断言，以及每端 11 项媒体检查。输出 `phase`、各平台分项和本地 `evidence` 目录。`verified` 表示全部通过，`failed` 表示行为或产物不符合预期，`blocked` 表示环境或工具阻塞。验收后设备仍可用于排查。
+默认 Xcode 配置的验收命令包含 2 项 XCTest、12 项 Android JUnit、15 项 iOS UI 和运行时断言、7 项 Android UI 断言，以及每端 11 项媒体检查。输出 `phase`、各平台分项和本地 `evidence` 目录。`verified` 表示全部通过，`failed` 表示行为或产物不符合预期，`blocked` 表示环境或工具阻塞。验收后设备仍可用于排查。
 
 如果需要提取和单独验证刚才的成片，请在停机前运行，输出文件必须尚不存在。
 

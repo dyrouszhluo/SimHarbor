@@ -1,0 +1,61 @@
+#!/usr/bin/env python3
+"""Re-edit Android's 11.75 s portrait export on a fresh iOS simulator, then read it back from Photos."""
+
+import argparse
+import os
+import sys
+import tempfile
+import uuid
+from pathlib import Path
+
+SAMPLE = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(SAMPLE.parents[1]))
+from examples.Cutleaf.tools.ios_edits import exercise  # noqa: E402
+from simharbor import devices, media_check  # noqa: E402
+from simharbor.common import encode, write_json  # noqa: E402
+from simharbor.errors import Failure, require  # noqa: E402
+from simharbor.session import manage, provision  # noqa: E402
+from simharbor.workspace import configure  # noqa: E402
+
+NAME = "roundtrip"
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("portrait", type=Path, help="portrait.mp4 from extra-android, or Cutleaf-Portrait.mp4")
+    parser.add_argument(
+        "--app", type=Path, help="trusted Simulator .app or ZIP, defaults to building from source"
+    )
+    parser.add_argument("--device", help="simulator model, e.g. iPhone 18 Pro")
+    args = parser.parse_args()
+    require(media_check.available(), "FFmpeg and ffprobe")
+    source = args.portrait.expanduser().resolve(strict=True)
+    expected = media_check.check(source, duration=11.75, ratio="9:16", motion=True, silent=True, color=True)
+    require(expected["passed"], "Android portrait fixture")
+    cfg = configure(app=args.app, touchrig=["runtime"]) if args.app else configure(SAMPLE / "ios")
+    folder = Path(tempfile.mkdtemp(prefix="cutleaf-roundtrip-")).resolve()
+    os.environ["SIMHARBOR_HOME"] = str(folder)
+    print(f"Evidence: {folder}", file=sys.stderr, flush=True)
+    identity = uuid.uuid4().hex
+    try:
+        box = provision(NAME, cfg, args.device, identity=identity)
+        box.call("build")
+        box.call("app.install")
+        result = exercise(box, source, folder, expected["media"]["duration"])
+    finally:
+        if (devices.path_for(NAME) / "state.json").is_file():
+            manage(NAME, "rm", identity=identity)
+    write_json(folder / "summary.json", result)
+    print(encode({**result, "evidence": str(folder)}))
+
+
+if __name__ == "__main__":
+    os.umask(0o077)
+    try:
+        main()
+    except Failure as exc:
+        print(encode(exc.public()), file=sys.stderr)
+        sys.exit(exc.exit_code)
+    except OSError as exc:
+        print(str(exc), file=sys.stderr)
+        sys.exit(3)

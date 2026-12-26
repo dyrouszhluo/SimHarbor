@@ -8,6 +8,8 @@ import stat
 import time
 import uuid
 import zipfile
+from contextlib import contextmanager
+from contextvars import ContextVar
 from pathlib import Path, PurePosixPath
 from urllib.parse import unquote, urlparse
 
@@ -201,8 +203,21 @@ def bazel_tool():
     return command
 
 
+_cache_home = ContextVar("simharbor_bazel_cache_home", default=None)
+
+
+@contextmanager
+def retain_bazel_cache():
+    """New devices in a trusted local run can keep the caller's cache, never its output base."""
+    token = _cache_home.set(_cache_home.get() or home())
+    try:
+        yield
+    finally:
+        _cache_home.reset(token)
+
+
 def bazel_cache():
-    return mkdir(mkdir(home() / "cache") / "bazel")
+    return mkdir(mkdir((_cache_home.get() or home()) / "cache") / "bazel")
 
 
 def bazel_events(path):

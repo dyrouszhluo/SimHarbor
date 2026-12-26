@@ -24,6 +24,8 @@
 需要完整 Xcode、iOS 模拟器和 [Android 工具链](docs/android.md#准备工具)。终端打印私有链接，在浏览器打开即可。只装了 Xcode 时用 `./scripts/cutleaf --ios-only`。在 Apple Silicon 上，`setup-media` 优先用已有 FFmpeg 和 ffprobe，缺少时用 npm 安装至项目内。只做编辑和回放可以略过。
 
 - 在页面点 **Acceptance** 运行双端场景并检查新导出的 MP4。`./scripts/cutleaf --check` 还会运行 XCTest 和 Android 单元测试，输出 JSON。复跑会重置示例时间线并替换示例导出，请先保存需要的作品。
+- `./scripts/cutleaf --cross-check` 在一对新设备上执行完整验收，验证追加、取消、两端复剪和相册回读，然后回收本轮设备。返回 JSON 中的 `preview` 指向[离线对照页](examples/Cutleaf/README.md#一条命令验收双向复剪)，可以同步拖动两端的真实成片。加 `--profile bazel` 可复用本工作区的 Bazel 磁盘缓存。
+- 打开 **View export**，选择 **Copy to Android** 或 **Copy to iOS**，确认复制到目标模拟器媒体库，再在目标应用里选片。当前剪辑保持原样。两端都有用对方导出文件做二次剪辑的回归脚本。[双向传片和再剪辑](examples/Cutleaf/README.md#把成片送到另一端)
 - 加 `--codex-cli` 可在页面用 **Astra CLI** 预览并确认一条构建、运行或测试指令。默认关闭，不需要 Codex 桌面端或 SDK。编译由 Xcode、Bazel 或 Gradle 完成。
 - 用 `Ctrl+C` 关闭网页服务。`./scripts/cutleaf --stop` 关闭示例设备并保留数据，使用与启动时相同的 `--profile` 和 `--ios-only` 设置。
 

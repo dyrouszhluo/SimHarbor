@@ -36,7 +36,7 @@ export interface Operations {
   'device.statusBar': { mode: 'preview' | 'clear' }
   /** Set a location in degrees, or clear it by omitting both fields. */
   'device.location': { latitude?: number; longitude?: number }
-  /** Change a simulator permission for this app. */
+  /** Change a simulator permission. iOS may stop the app. Prefer before launch. Inspect appState and nextOperation. */
   'device.privacy': { action: 'grant' | 'revoke' | 'reset'; service: 'calendar' | 'contacts' | 'contacts-limited' | 'location' | 'location-always' | 'photos' | 'photos-add' | 'media-library' | 'microphone' | 'motion' | 'reminders' | 'siri' }
   /** Save a native resolution PNG artifact. */
   'screenshot': Record<string,never>

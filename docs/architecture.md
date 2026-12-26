@@ -63,6 +63,10 @@ flowchart TB
 
 `./scripts/isolated start` 可预热引擎。`status` 查看虚拟机状态，`stop` 停机但保留虚拟机磁盘。首次使用需联网获取[指定版本的 Lima、Docker CLI、Buildx](../scripts/isolated)、Alpine、Docker Engine 和基础镜像。校验下载摘要，程序位于 `.tools/engine`，虚拟机数据放在当前数据根的 `lima/harbor`。不会写入全局的 Docker context。
 
+新建虚拟机只安装 Docker 引擎和启动服务，命令行工具和 Buildx 使用 Mac 端的副本。已有虚拟机保留自己的配置。首次安装可能超过十分钟，Lima 的最后一次启动探测也可能先于 Alpine 安装结束。若虚拟机仍为 Running，启动器会在本次 30 分钟的时限内继续检查私有 Docker 连接。`status` 分别显示虚拟机状态和引擎版本。若首次启动中断，重新执行 `./scripts/isolated start` 可复用正在安装的虚拟机。
+
+容器镜像另有 30 分钟构建时限。`IMAGE_BUILD_FAILED` 会带上原因和本地日志位置，`TIMEOUT` 时可检查网络后重试。若网络恢复后引擎仍不可用，且本数据根没有其他活跃网关或驱动，可先 `./scripts/isolated stop` 再 `./scripts/isolated start`。脚本不会自动删除虚拟磁盘。
+
 [专用 VZ 配置](../deploy/lima.yaml)提供 2 vCPU、2 GiB 内存、10 GiB 虚拟磁盘，不挂载 Mac 项目目录。容器以非 root 用户、只读文件系统、受限资源和移除额外 capabilities 的配置运行。Docker 网关仅在宿主 127.0.0.1 发布端口。驱动模式禁用容器网络。参见 [Lima VZ](https://lima-vm.io/docs/config/vmtype/vz/)、[Lima Docker](https://lima-vm.io/docs/examples/containers/docker/)、[Docker 运行参数](https://docs.docker.com/engine/containers/run/)和[端口发布](https://docs.docker.com/engine/network/port-publishing/)。
 
 [Dockerfile](../Dockerfile)只打包网页、请求代理和示例驱动，并使用 [.dockerignore](../.dockerignore)限制构建上下文。镜像通过标准输入接收短期令牌、端口和宿主响应。单独 `docker run` 缺少宿主会话，不会得到一台 iOS 设备。现有 Docker 方式应选本地 daemon。
@@ -91,6 +95,7 @@ flowchart TB
 ```
 
 - `SIMHARBOR_HOME` 可改数据根。使用短路径，避开源仓库，按信任域划分。`./harbor path NAME` 输出具体目录。
+- `./scripts/cutleaf --cross-check` 在 `runs/` 下为本次设备、工作区和构建输出建立独立数据根。使用 Bazel 时，`retain_bazel_cache` 仅在本次调用范围内引用原数据根的磁盘缓存。不同信任域应先设置不同的 `SIMHARBOR_HOME`。设备清理会核对创建时的 iOS 实例 ID 和 Android AVD 名称，发现同名替代设备则保留它并报告阻塞。
 - 每个名称使用独占文件锁。写入时检查实例 ID、模拟器 UDID 和创建时的唯一名称。连接还会固定任务 ID。锁内不会同时执行两个修改，独立实例可并发。状态、日志和图像读取允许查看构建中的信息。
 - 录屏和 LLDB 等长状态由独立进程维护。默认空闲 180 秒退出，持有调试器时为 900 秒。一个实例只附加一个调试器。重装之前关闭旧 XCTest 代理，启动新 PID 时重新绑定，避免把点击送到旧应用。
 - 写请求的去重只能覆盖已提交的回执。遇到断线、进程被杀或部分写入时先检查状态。宿主可通过 `recover` 收尾中断的验收，保留阻塞记录。

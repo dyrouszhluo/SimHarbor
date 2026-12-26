@@ -3,7 +3,8 @@ RUFF ?= uvx ruff@0.17.8
 SCRIPTS := harbor scripts/compare-agents scripts/compare-cache scripts/contracts scripts/smoke-ios \
            scripts/cutleaf scripts/android-offline examples/Cutleaf/tools/seed-ios \
            examples/Cutleaf/tools/replay-task examples/Cutleaf/tools/debug-ios \
-           examples/Cutleaf/tools/extra-android examples/Cutleaf/tools/record-edit
+           examples/Cutleaf/tools/extra-android examples/Cutleaf/tools/record-edit \
+           examples/Cutleaf/tools/roundtrip-ios
 
 .PHONY: test contracts lint format smoke
 

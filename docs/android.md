@@ -77,6 +77,8 @@ export SIMHARBOR_HOME="$PWD/.simharbor/cutleaf"
 
 运行 `./harbor android media examples/Cutleaf/Media/Coast.mp4`，将一个本地 MP4（最大 512 MiB）复制到当前专用设备的 Movies，等待 MediaStore 确认索引，并返回随机文件名。`media` 仅供本机 CLI 使用。运行 `./harbor android tap --id media_import` 打开系统视频选择器。查看 `tree` 后运行 `./harbor android tap --label Harbor-xxxxxxxxxxxx.mp4`，名称替换为刚才的返回值。应用外部只允许该应用用 `OPEN_DOCUMENT` 打开的 AOSP 视频选择器。
 
+新 AVD 首次打开“最近使用”时，MediaStore 已收录文件，界面仍可能暂时为空。在英文 AOSP 界面能确认此状态时，`tree` 与等待超时的诊断里会附带 `diagnosis.code = PICKER_EMPTY`。先核对是否仍在目标应用的选择器内。若确认已经完成索引，可返回应用再打开一次导入。仍只选择注入时返回的完整文件名。普通读取和等待不会执行恢复动作。
+
 拖动时间线可用 `./harbor android swipe --x1 850 --y1 1300 --x2 200 --y2 1300 --duration 500`。坐标按原始截图像素计算，拖动时长为 50 至 5000 毫秒。先通过 `tree` 或截图确认实际位置。
 
 ## 操作界面与验收

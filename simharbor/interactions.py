@@ -174,6 +174,32 @@ def post_action(state, observe):
     return result
 
 
+def privacy(state, args):
+    """A successful simctl change can terminate the app. Never repeat the change to observe it."""
+    app = runtime.installed(state)
+    sim("privacy", state["udid"], args["action"], args["service"], app["bundleId"])
+    try:
+        # A termination signal can arrive just after simctl returns.
+        if app.get("pid"):
+            for _ in range(10):
+                if not runtime.alive(app["pid"]):
+                    break
+                time.sleep(0.05)
+        observed = runtime.process_status(state, waitMs=0)
+    except (Failure, OSError, ValueError) as exc:
+        return {
+            "ok": True,
+            "appState": "unknown",
+            "nextOperation": "app.status",
+            "observationError": {"code": exc.code if isinstance(exc, Failure) else "LOCAL_ERROR"},
+        }
+    result = {"ok": True, "appState": observed["state"]}
+    if observed["state"] != "running":
+        crashed = observed.get("diagnosis", {}).get("code") == "APP_CRASHED"
+        result["nextOperation"] = "app.status" if crashed else "app.launch"
+    return result
+
+
 def interaction(state, op, args):
     udid = state["udid"]
     if op in ("ui.wait", "runtime.wait"):
@@ -236,7 +262,7 @@ def interaction(state, op, args):
     elif op == "device.appearance":
         sim("ui", udid, "appearance", args["style"])
     elif op == "device.privacy":
-        sim("privacy", udid, args["action"], args["service"], runtime.installed(state)["bundleId"])
+        return privacy(state, args)
     elif op == "device.location":
         if args:
             require(len(args) == 2, "latitude and longitude")

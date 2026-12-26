@@ -1,0 +1,947 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="dark" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' file: data:; media-src 'self' file:; base-uri 'none'; form-action 'none'"
+    />
+    <title>Cutleaf · 双端剪辑实录</title>
+    <style>
+      :root {
+        --lime: #d6fb62;
+        --ink: #111315;
+        --paper: #f6f7f5;
+        --muted: #a1a5aa;
+        --line: #2d3034;
+        --panel: #191b1f;
+        --mono: ui-monospace, SFMono-Regular, Consolas, monospace;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      body {
+        margin: 0;
+        background: #101114;
+        color: var(--paper);
+        font:
+          14px/1.5 -apple-system,
+          BlinkMacSystemFont,
+          'PingFang SC',
+          'Microsoft YaHei',
+          sans-serif;
+        -webkit-font-smoothing: antialiased;
+      }
+      main,
+      header,
+      footer {
+        width: min(1440px, 92vw);
+        margin: auto;
+      }
+      header,
+      .brand,
+      .eyebrow,
+      .actions,
+      .controls,
+      .downloads,
+      .row,
+      .tags,
+      .badge,
+      footer,
+      .titleline {
+        display: flex;
+        align-items: center;
+      }
+      header,
+      footer,
+      .titleline {
+        justify-content: space-between;
+      }
+      header {
+        min-height: 76px;
+        border-bottom: 1px solid var(--line);
+        gap: 16px;
+      }
+      .brand {
+        font-weight: 700;
+        font-size: 22px;
+        letter-spacing: -1px;
+        gap: 9px;
+      }
+      .brand svg {
+        width: 27px;
+        height: 27px;
+        color: var(--lime);
+      }
+      .brand span {
+        font:
+          500 13px/1.5 -apple-system,
+          BlinkMacSystemFont,
+          'PingFang SC',
+          sans-serif;
+        letter-spacing: 0.01em;
+        color: var(--muted);
+        border-left: 1px solid #3c3f44;
+        padding-left: 16px;
+        margin-left: 8px;
+      }
+      a {
+        color: inherit;
+        text-decoration: none;
+      }
+      button {
+        font: inherit;
+        background: none;
+        cursor: pointer;
+        color: inherit;
+        border: 0;
+      }
+      button:focus-visible,
+      a:focus-visible,
+      input:focus-visible {
+        outline: 2px solid var(--lime);
+        outline-offset: 3px;
+      }
+      a:hover {
+        color: var(--lime);
+      }
+      a,
+      button {
+        touch-action: manipulation;
+      }
+      .actions {
+        gap: 25px;
+        font-size: 13px;
+        color: #d7d9db;
+      }
+      .actions a,
+      .downloads a {
+        display: inline-flex;
+        gap: 7px;
+        align-items: center;
+      }
+      .badge {
+        gap: 7px;
+        color: var(--lime);
+        font-weight: 600;
+      }
+      .badge:before {
+        content: '';
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background: currentColor;
+      }
+      svg {
+        display: block;
+        width: 18px;
+        height: 18px;
+        stroke: currentColor;
+        stroke-width: 1.7;
+        fill: none;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+        flex-shrink: 0;
+      }
+      .titleline {
+        margin: 30px 0 23px;
+        gap: 14px;
+        flex-wrap: wrap;
+      }
+      h1,
+      h2,
+      p {
+        margin: 0;
+      }
+      h1 {
+        font-size: clamp(26px, 2.35vw, 36px);
+        font-weight: 650;
+        line-height: 1.3;
+        letter-spacing: -0.04em;
+      }
+      .titleline p {
+        color: var(--muted);
+        font-size: 14px;
+        margin-top: 7px;
+      }
+      .tags {
+        gap: 28px;
+        color: var(--muted);
+        font-size: 13px;
+      }
+      .tags span {
+        white-space: nowrap;
+        display: flex;
+        align-items: center;
+        gap: 9px;
+      }
+      .tags b {
+        font: 500 24px/1 var(--mono);
+        letter-spacing: -0.03em;
+        color: var(--paper);
+      }
+      .layout {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) clamp(320px, 25vw, 370px);
+        gap: 22px;
+        align-items: start;
+      }
+      .player,
+      .scene-list {
+        border: 1px solid var(--line);
+        border-radius: 18px;
+        background: var(--panel);
+        overflow: hidden;
+      }
+      .viewer {
+        background: #070809;
+        min-width: 0;
+      }
+      .viewer:fullscreen {
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+      }
+      .viewer:fullscreen .media {
+        height: calc(100vh - 62px);
+      }
+      .media {
+        display: flex;
+        align-items: stretch;
+        position: relative;
+        justify-content: center;
+        gap: 2px;
+        isolation: isolate;
+        height: clamp(390px, min(38vw, 57vh), 690px);
+      }
+      .reel {
+        position: relative;
+        flex: 1;
+        min-width: 0;
+        overflow: hidden;
+        background: #070809;
+        display: grid;
+        place-items: center;
+      }
+      .reel video {
+        display: block;
+        position: absolute;
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+        cursor: pointer;
+      }
+      .media.dual {
+        background: #27292c;
+      }
+      .dual .reel {
+        padding: 10px;
+      }
+      .reel span {
+        display: none;
+        position: absolute;
+        top: 12px;
+        left: 12px;
+        background: #191a1ed9;
+        backdrop-filter: blur(8px);
+        border: 1px solid #ffffff29;
+        border-radius: 8px;
+        color: white;
+        font: 600 12px/1 var(--mono);
+        padding: 8px 11px;
+        pointer-events: none;
+      }
+      .dual .reel span {
+        display: block;
+      }
+      .controls {
+        gap: 13px;
+        padding: 14px 19px;
+        background: #0a0b0d;
+      }
+      .controls button {
+        display: grid;
+        place-items: center;
+        width: 32px;
+        height: 34px;
+        padding: 0;
+        border-radius: 8px;
+        flex-shrink: 0;
+      }
+      .controls button:hover {
+        background: #ffffff11;
+        color: var(--lime);
+      }
+      #play {
+        color: var(--ink);
+        background: var(--lime);
+        border-radius: 50%;
+        width: 36px;
+        height: 36px;
+      }
+      #play:hover {
+        background: #e6ff96;
+      }
+      #play svg {
+        width: 17px;
+        height: 17px;
+        fill: currentColor;
+      }
+      #counter {
+        font: 500 12px/1 var(--mono);
+        font-variant-numeric: tabular-nums;
+        color: white;
+        white-space: nowrap;
+      }
+      #counter span {
+        color: #9ca0a6;
+      }
+      #timeline {
+        border: 0;
+        flex: 1;
+        cursor: pointer;
+        min-width: 55px;
+        appearance: none;
+        height: 24px;
+        margin: 0;
+        --at: 0%;
+        background: transparent;
+      }
+      #timeline::-webkit-slider-runnable-track {
+        height: 4px;
+        border-radius: 10px;
+        background: linear-gradient(to right, var(--lime) var(--at), #40434a var(--at));
+      }
+      #timeline::-webkit-slider-thumb {
+        appearance: none;
+        width: 13px;
+        height: 13px;
+        background: var(--lime);
+        border-radius: 50%;
+        margin-top: -4.5px;
+      }
+      #timeline::-moz-range-track {
+        height: 4px;
+        border-radius: 10px;
+        background: linear-gradient(to right, var(--lime) var(--at), #40434a var(--at));
+      }
+      #timeline::-moz-range-thumb {
+        width: 12px;
+        height: 12px;
+        background: var(--lime);
+        border: none;
+        border-radius: 50%;
+      }
+      .details {
+        padding: 21px 24px 22px;
+        display: grid;
+        grid-template-columns: 1fr auto;
+        gap: 8px 17px;
+        align-items: center;
+      }
+      .details h2 {
+        font-size: 20px;
+        letter-spacing: -0.015em;
+        font-weight: 600;
+      }
+      .details p {
+        grid-column: 1/-1;
+        font-size: 14px;
+        color: #b1b5bb;
+        line-height: 1.75;
+      }
+      .downloads {
+        gap: 10px;
+        flex-wrap: wrap;
+      }
+      .downloads a {
+        background: #26292e;
+        color: #eef0f2;
+        padding: 7px 13px;
+        font-size: 12px;
+        border: 1px solid #383a3f;
+        border-radius: 9px;
+      }
+      .downloads a:hover {
+        color: var(--lime);
+        border-color: #6b7653;
+      }
+      .downloads svg {
+        width: 14px;
+        height: 14px;
+      }
+      .scene-list {
+        padding: 9px 10px 12px;
+      }
+      .eyebrow {
+        font-size: 12px;
+        letter-spacing: 0.04em;
+        color: var(--muted);
+        font-weight: 500;
+        margin: 12px 11px 9px;
+        gap: 13px;
+      }
+      .eyebrow:after {
+        content: '';
+        height: 1px;
+        flex: 1;
+        background: #32353a;
+      }
+      .row {
+        width: 100%;
+        text-align: left;
+        padding: 14px 13px;
+        border: 1px solid transparent;
+        gap: 15px;
+        border-radius: 12px;
+        transition: background 0.15s;
+      }
+      .row:hover {
+        background: #22252a;
+      }
+      .row[aria-pressed='true'] {
+        background: #292f21;
+        border-color: #56673a;
+      }
+      .num {
+        font: 500 12px/1 var(--mono);
+        color: #8a8f96;
+        letter-spacing: 0.02em;
+      }
+      .row strong {
+        display: block;
+        font-weight: 550;
+        font-size: 15px;
+        letter-spacing: -0.01em;
+      }
+      .row small {
+        display: block;
+        color: var(--muted);
+        font-size: 12px;
+        line-height: 1.5;
+        margin-top: 3px;
+        font-variant-numeric: tabular-nums;
+      }
+      .row svg {
+        margin-left: auto;
+        width: 16px;
+        color: #737881;
+      }
+      .row[aria-pressed='true'] :is(.num, strong, svg) {
+        color: var(--lime);
+      }
+      #notice {
+        position: absolute;
+        inset: 20% 6%;
+        display: grid;
+        place-content: center;
+        text-align: center;
+        color: #d4d6d7;
+        background: #171a1eeb;
+        border-radius: 14px;
+        padding: 22px;
+      }
+      footer {
+        border-top: 1px solid var(--line);
+        margin-top: 32px;
+        padding: 19px 0 30px;
+        color: #8e9299;
+        font-size: 12px;
+        gap: 12px;
+      }
+      footer strong {
+        color: #d4d6d8;
+        font-weight: 650;
+        letter-spacing: -0.02em;
+      }
+      @media (max-width: 1020px) {
+        .layout {
+          grid-template-columns: 1fr;
+        }
+        .media {
+          height: clamp(320px, 58vw, 565px);
+        }
+        .group {
+          display: grid;
+          grid-template-columns: repeat(2, 1fr);
+          column-gap: 6px;
+        }
+        .row {
+          padding: 11px 12px;
+        }
+        .titleline {
+          margin: 22px 0;
+        }
+        .titleline p {
+          font-size: 13px;
+        }
+        .tags {
+          gap: 15px;
+        }
+        .tags b {
+          font-size: 20px;
+        }
+        .tags span {
+          gap: 6px;
+        }
+      }
+      @media (max-width: 630px) {
+        header {
+          min-height: 60px;
+        }
+        .brand {
+          font-size: 20px;
+          gap: 6px;
+        }
+        .brand svg {
+          width: 23px;
+          height: 23px;
+        }
+        .brand span {
+          display: none;
+        }
+        .actions {
+          gap: 15px;
+          font-size: 12px;
+        }
+        .titleline {
+          display: block;
+          margin: 23px 0 17px;
+        }
+        .titleline p {
+          line-height: 1.55;
+        }
+        .tags {
+          margin-top: 17px;
+          gap: 19px;
+          font-size: 11px;
+        }
+        .tags b {
+          font-size: 17px;
+        }
+        .layout {
+          gap: 15px;
+        }
+        .player,
+        .scene-list {
+          border-radius: 14px;
+        }
+        .media {
+          height: clamp(250px, 75vw, 415px);
+        }
+        .media.dual {
+          height: clamp(168px, 53vw, 341px);
+        }
+        .controls {
+          gap: 7px;
+          padding: 10px;
+        }
+        #counter {
+          font-size: 10px;
+        }
+        #play {
+          width: 32px;
+          height: 32px;
+        }
+        .controls button {
+          width: 27px;
+        }
+        .details {
+          display: flex;
+          gap: 10px;
+          flex-direction: column;
+          align-items: flex-start;
+          padding: 16px;
+        }
+        .details h2 {
+          font-size: 18px;
+        }
+        .details p {
+          font-size: 13px;
+        }
+        .downloads {
+          order: 2;
+        }
+        .group {
+          display: block;
+        }
+        .row {
+          padding: 10px 12px;
+        }
+        .row strong {
+          font-size: 14px;
+        }
+        .dual .reel span {
+          top: 7px;
+          left: 7px;
+          font-size: 10px;
+          padding: 5px;
+        }
+        footer {
+          margin-top: 22px;
+          padding-bottom: 25px;
+          flex-wrap: wrap;
+          gap: 6px;
+        }
+      }
+      @media (max-width: 365px) {
+        .tags {
+          gap: 11px;
+        }
+        .controls {
+          gap: 5px;
+        }
+        #end {
+          display: none;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        * {
+          transition: none !important;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="brand">
+        <svg viewBox="0 0 30 30" aria-hidden="true">
+          <path
+            fill="currentColor"
+            stroke="none"
+            d="M2 21C2 8 8 2 21 2h7L2 28Zm26-12c0 13-6 19-19 19H5L28 5Z"
+          /></svg
+        >Cutleaf<span>多端开发实例</span>
+      </div>
+      <div class="actions">
+        <div class="badge">验收通过</div>
+        <a id="evidence" download
+          >验收数据
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v12m-5-5 5 5 5-5M4 17v3h16v-3" /></svg
+        ></a>
+      </div>
+    </header>
+    <main>
+      <div class="titleline">
+        <div>
+          <h1>同一段原片，两端剪辑</h1>
+          <p>对照 iOS 和 Android 的真实导出，再看另一端如何接着剪。</p>
+        </div>
+        <div class="tags" aria-label="主流程验收结果">
+          <span><b id="tests"></b>原生测试</span><span><b id="asserts"></b>交互断言</span
+          ><span><b id="checks"></b>成片检查</span>
+        </div>
+      </div>
+      <div class="layout">
+        <article class="player">
+          <div class="viewer" id="viewer">
+            <div class="media" id="media">
+              <div class="reel"><video id="film" playsinline preload="auto"></video><span>iOS</span></div>
+              <div class="reel" id="second" hidden>
+                <video id="peer" muted playsinline preload="auto" aria-label="Android 对比成片"></video
+                ><span>Android</span>
+              </div>
+              <p id="notice" role="alert" hidden></p>
+            </div>
+            <div class="controls">
+              <button id="play" aria-label="播放"></button>
+              <div id="counter"><b id="now">0:00.00</b><span id="end"></span></div>
+              <input aria-label="播放进度" id="timeline" type="range" min="0" max="1" step="0.001" value="0" />
+              <button id="mute" aria-label="静音"></button>
+              <button id="full" aria-label="全屏">
+                <svg viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5M9 20H4v-5" /></svg>
+              </button>
+            </div>
+          </div>
+          <div class="details" aria-live="polite">
+            <h2 id="name"></h2>
+            <div class="downloads" id="links"></div>
+            <p id="description"></p>
+          </div>
+        </article>
+        <nav class="scene-list" aria-label="选择剪辑步骤" id="scenes"></nav>
+      </div>
+      <noscript>请启用 JavaScript 浏览对照页，或用系统播放器直接打开目录中的 MP4 文件。</noscript>
+    </main>
+    <footer>
+      <span><strong>SimHarbor</strong>　/　Cutleaf</span><span id="tools"></span>
+    </footer>
+    <script id="data" type="application/json">
+      __CUTLEAF__
+    </script>
+    <script>
+      ;(() => {
+        const by = (id) => document.getElementById(id)
+        const config = JSON.parse(by('data').textContent)
+        const assets = config.media
+        const film = by('film'),
+          peer = by('peer'),
+          bar = by('timeline'),
+          play = by('play')
+        const mark = (shape) => '<svg aria-hidden="true" viewBox="0 0 24 24">' + shape + '</svg>'
+        const icons = {
+          play: mark('<path d="M7 4 20 12 7 20Z"/>'),
+          pause: mark('<path d="M6 5h3v14H6zM15 5h3v14h-3z"/>'),
+          muted: mark('<path d="M11 4 6 9H3v6h3l5 5zM16 9l6 6m0-6-6 6"/>'),
+          sound: mark('<path d="M11 4 6 9H3v6h3l5 5zM15 9a5 5 0 0 1 0 6m3-9a9 9 0 0 1 0 12"/>'),
+          link: mark('<path d="M12 3v12m-5-5 5 5 5-5M4 17v3h16v-3"/>'),
+          arrow: mark('<path d="m9 5 7 7-7 7"/>'),
+        }
+        const tracks = [
+          [
+            'source',
+            '原始素材',
+            '8 秒 · 彩色 · 有声',
+            '海岸动画是两端共用的输入。观察帆船、灯塔和太阳的位置，也可以听到随片导出的海浪声。',
+          ],
+          [
+            'pair',
+            '双端成片对比',
+            'iOS 30 fps · Android 60 fps',
+            '在第 4 秒分割，剪去最后半秒，居中裁方、加黑白滤镜并调到 2 倍速。两端成片都长 3.75 秒。拖动进度条同步查看，声音取自 iOS。',
+          ],
+          [
+            'portrait',
+            'Android 竖屏拼接',
+            '9∶16 · 彩色接黑白',
+            '在 Android 时间线上把原片与方形成片前后拼接，裁成竖屏并静音。第 8 秒从彩色切换为黑白。',
+          ],
+          [
+            'onAndroid',
+            'iOS → Android',
+            '1∶1 · 半速 · 有声',
+            'Android 按 iOS 文件的播放时间线导入，再以半速输出。对照画面与音频轨，检查 AAC 编码填充是否影响了剪辑范围。',
+          ],
+          [
+            'onIOS',
+            'Android → iOS',
+            '4∶5 · 半速 · 静音',
+            '在 iOS 照片中选取 Android 竖屏成片，居中裁成 4∶5 并降到半速。第 16 秒开始播放黑白片段。',
+          ],
+          [
+            'readback',
+            '相册回读',
+            'iOS · 原速重导出',
+            '将保存到照片的成片重新选入，保持 1 倍速再次导出。宿主将这份新文件与保存前的成片对比，检查时长、画幅、构图和运动时序。',
+          ],
+        ]
+        if (assets.walkthrough)
+          tracks.unshift([
+            'walkthrough',
+            '双端操作实录',
+            '46 秒 · 同步录屏',
+            '左边是 iOS，右边是 Android。两台模拟设备依次执行分割、修剪、裁画幅、加滤镜、调色和变速。演示录像静音。',
+          ])
+        by('tests').textContent = config.tests
+        by('asserts').textContent = config.assertions
+        by('checks').textContent = config.checks
+        by('tools').textContent = config.profile + ' + Gradle　·　AVFoundation / Media3'
+        by('evidence').href = config.evidence
+        let dual = false,
+          generation = 0,
+          frame
+        const buttons = []
+        function clock(seconds) {
+          const value = Math.floor(Math.max(0, Number.isFinite(seconds) ? seconds : 0) * 100 + 0.0001)
+          return (
+            Math.floor(value / 6000) +
+            ':' +
+            String(Math.floor(value / 100) % 60).padStart(2, '0') +
+            '.' +
+            String(value % 100).padStart(2, '0')
+          )
+        }
+        function sync(force = false) {
+          if (dual && peer.readyState >= 1 && (force || Math.abs(peer.currentTime - film.currentTime) > 0.075))
+            peer.currentTime = film.currentTime
+        }
+        function trace() {
+          const max = Number.isFinite(film.duration) ? film.duration : 0
+          bar.max = max || 1
+          bar.value = film.currentTime
+          bar.style.setProperty('--at', (max > 0 ? (film.currentTime / max) * 100 : 0) + '%')
+          bar.setAttribute('aria-valuetext', clock(film.currentTime) + ' / ' + clock(max))
+          by('now').textContent = clock(film.currentTime)
+          by('end').textContent = ' / ' + clock(max)
+        }
+        function tick() {
+          sync()
+          trace()
+          if (!film.paused && !film.ended) frame = requestAnimationFrame(tick)
+        }
+        function display() {
+          play.innerHTML = film.paused ? icons.play : icons.pause
+          play.setAttribute('aria-label', film.paused ? '播放' : '暂停')
+          by('mute').innerHTML = film.muted ? icons.muted : icons.sound
+          by('mute').setAttribute('aria-label', film.muted ? '打开声音' : '静音')
+        }
+        function stop() {
+          cancelAnimationFrame(frame)
+          film.pause()
+          peer.pause()
+          sync(true)
+          trace()
+          display()
+        }
+        function notice(message) {
+          stop()
+          by('notice').textContent = message
+          by('notice').hidden = false
+        }
+        async function toggle() {
+          if (!film.paused) return stop()
+          const id = generation
+          by('notice').hidden = true
+          if (film.ended) film.currentTime = 0
+          sync(true)
+          try {
+            await Promise.all([film.play(), dual ? peer.play() : Promise.resolve()])
+            if (id !== generation) return
+            cancelAnimationFrame(frame)
+            tick()
+            display()
+          } catch (error) {
+            if (id === generation && error.name !== 'AbortError')
+              notice('无法播放。请完整解压文件夹，或下载 MP4 后用系统播放器打开。')
+          }
+        }
+        function change(item, index) {
+          generation++
+          stop()
+          const [key, title, , text] = item
+          by('notice').hidden = true
+          dual = key === 'pair'
+          by('second').hidden = !dual
+          by('media').classList.toggle('dual', dual)
+          by('name').textContent = title
+          by('description').textContent = text
+          film.setAttribute('aria-label', dual ? 'iOS 对比成片' : title)
+          buttons.forEach((b, i) => b.setAttribute('aria-pressed', String(i === index)))
+          film.src = dual ? assets.ios : assets[key]
+          if (dual) peer.src = assets.android
+          else {
+            peer.removeAttribute('src')
+            peer.load()
+          }
+          by('links').replaceChildren()
+          for (const [file, label] of dual
+            ? [
+                ['ios', 'iOS'],
+                ['android', 'Android'],
+              ]
+            : [[key, 'MP4']]) {
+            const a = document.createElement('a')
+            a.href = assets[file]
+            a.download = ''
+            a.innerHTML = icons.link
+            a.append('下载 ' + label)
+            by('links').append(a)
+          }
+          trace()
+          display()
+        }
+        let group
+        tracks.forEach((item, index) => {
+          if (index === 0 || item[0] === 'onAndroid') {
+            const heading = document.createElement('h2')
+            heading.className = 'eyebrow'
+            heading.textContent = index === 0 ? '剪辑与导出' : '跨端复剪'
+            group = document.createElement('div')
+            group.className = 'group'
+            by('scenes').append(heading, group)
+          }
+          const b = document.createElement('button')
+          b.className = 'row'
+          b.innerHTML =
+            '<span class="num">' +
+            String(index + 1).padStart(2, '0') +
+            '</span><span><strong>' +
+            item[1] +
+            '</strong><small>' +
+            item[2] +
+            '</small></span>' +
+            icons.arrow
+          b.onclick = () => {
+            change(item, index)
+            if (by('viewer').getBoundingClientRect().top < 0) by('viewer').scrollIntoView({ block: 'start' })
+          }
+          group.append(b)
+          buttons.push(b)
+        })
+        film.onloadedmetadata = trace
+        film.onended = stop
+        film.onpause = () => {
+          peer.pause()
+          display()
+          trace()
+        }
+        film.onplay = display
+        film.onseeked = () => {
+          sync(true)
+          trace()
+        }
+        film.onwaiting = () => {
+          if (dual) peer.pause()
+        }
+        film.onplaying = () => {
+          if (dual && peer.paused && !film.paused) {
+            sync(true)
+            const id = generation
+            peer.play().catch((err) => {
+              if (id === generation && err.name !== 'AbortError') notice('对照影片加载失败，请检查两份 MP4。')
+            })
+          }
+        }
+        film.onerror = () => notice('找不到视频。请把整个文件夹解压到同一位置。')
+        peer.onerror = () => {
+          if (dual && peer.hasAttribute('src')) notice('没有加载 Android 成片，请核对目录中的文件。')
+        }
+        bar.oninput = () => {
+          if (Number.isFinite(film.duration)) {
+            film.currentTime = Number(bar.value)
+            sync(true)
+            trace()
+          }
+        }
+        film.onclick = peer.onclick = play.onclick = toggle
+        by('mute').onclick = () => {
+          film.muted = !film.muted
+          display()
+        }
+        const viewer = by('viewer')
+        by('full').hidden = !(document.fullscreenEnabled || film.webkitEnterFullscreen)
+        by('full').onclick = async () => {
+          try {
+            if (document.fullscreenElement) await document.exitFullscreen()
+            else if (document.fullscreenEnabled) await viewer.requestFullscreen()
+            else if (film.webkitEnterFullscreen) film.webkitEnterFullscreen()
+          } catch {}
+        }
+        document.addEventListener('fullscreenchange', () =>
+          by('full').setAttribute('aria-label', document.fullscreenElement ? '退出全屏' : '全屏'),
+        )
+        document.addEventListener('keydown', (e) => {
+          if (e.target !== document.body || e.altKey || e.ctrlKey || e.metaKey) return
+          if (e.code === 'Space') {
+            e.preventDefault()
+            toggle()
+          }
+          if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+            e.preventDefault()
+            if (Number.isFinite(film.duration))
+              film.currentTime = Math.min(
+                film.duration,
+                Math.max(0, film.currentTime + (e.key === 'ArrowRight' ? 0.5 : -0.5)),
+              )
+          }
+        })
+        change(tracks[0], 0)
+      })()
+    </script>
+  </body>
+</html>

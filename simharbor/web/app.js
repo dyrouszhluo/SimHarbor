@@ -167,7 +167,7 @@ async function perform(op, args = {}, title, success) {
     $('progress').hidden = true
     current.busy = false
     controls()
-    if (['run', 'app.launch', 'app.terminate', 'boot', 'test', 'agent.verify', 'debug'].includes(op))
+    if (['run', 'app.launch', 'app.terminate', 'boot', 'test', 'agent.verify', 'debug', 'device.privacy'].includes(op))
       await refresh()
     else await tools.refresh()
   }
@@ -422,7 +422,9 @@ $('privacy').onclick = () =>
       Service: select([
         'microphone',
         'photos',
+        'photos-add',
         'contacts',
+        'contacts-limited',
         'location',
         'location-always',
         'calendar',
@@ -434,8 +436,16 @@ $('privacy').onclick = () =>
       Action: select(['grant', 'revoke', 'reset']),
     },
     'Apply',
-    (service, action) =>
-      perform('device.privacy', { service, action }, 'Setting permission', 'Permission updated'),
+    async (service, action) => {
+      const result = await perform('device.privacy', { service, action }, 'Setting permission')
+      if (!result) return
+      if (result.nextOperation === 'app.launch')
+        notify('Permission updated. App stopped. Use Relaunch app to continue.')
+      else if (result.nextOperation === 'app.status')
+        notify('Permission updated. Check Logs → Process before relaunching.')
+      else notify('Permission updated')
+    },
+    'Changing a permission can close the app. Save your work before applying.',
   )
 $('build-log').onclick = () => {
   current.log = 'build.log'

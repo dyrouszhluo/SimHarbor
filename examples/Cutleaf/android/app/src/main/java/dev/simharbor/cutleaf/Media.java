@@ -10,28 +10,65 @@ import android.net.Uri;
 import android.provider.MediaStore;
 import android.provider.OpenableColumns;
 
+import androidx.media3.common.C;
 import androidx.media3.common.Effect;
 import androidx.media3.common.MediaItem;
+import androidx.media3.common.Timeline;
 import androidx.media3.common.audio.AudioProcessor;
 import androidx.media3.common.audio.SonicAudioProcessor;
 import androidx.media3.effect.Presentation;
 import androidx.media3.effect.RgbMatrix;
 import androidx.media3.effect.SpeedChangeEffect;
+import androidx.media3.exoplayer.MetadataRetriever;
 import androidx.media3.transformer.Composition;
 import androidx.media3.transformer.EditedMediaItem;
 import androidx.media3.transformer.EditedMediaItemSequence;
 import androidx.media3.transformer.Effects;
 
-import java.io.InputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.OutputStream;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 
 import static android.media.MediaMetadataRetriever.*;
 
 final class Media {
     private Media() {}
+
+    // The system duration can include AAC priming and padding outside the MP4 edit list.
+    // Use the same presentation window as ExoPlayer, on the existing import worker.
+    private static long presentationMs(Context context, Uri uri) throws IOException {
+        try (MetadataRetriever reader = new MetadataRetriever.Builder(context, MediaItem.fromUri(uri)).build()) {
+            var pending = reader.retrieveTimeline();
+            try {
+                Timeline timeline = pending.get(3, TimeUnit.SECONDS);
+                if (timeline.isEmpty()) return C.TIME_UNSET;
+                Timeline.Window window = timeline.getWindow(0, new Timeline.Window());
+                return window.isPlaceholder ? C.TIME_UNSET : window.getDurationMs();
+            } finally {
+                // Media3 defers close until all returned futures finish.
+                if (!pending.isDone()) pending.cancel(false);
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IOException("Video import interrupted", e);
+        } catch (ExecutionException | TimeoutException | RuntimeException e) {
+            return C.TIME_UNSET;
+        }
+    }
+
+    static long durationMs(long presentationMs, String systemMs) throws IOException {
+        if (presentationMs > 0) return presentationMs;
+        try {
+            return Long.parseLong(systemMs);
+        } catch (NumberFormatException e) {
+            throw new IOException("Video duration unavailable", e);
+        }
+    }
 
     static Project.Source inspect(Context context, Uri uri) throws IOException {
         String name = "Imported video";
@@ -39,9 +76,10 @@ final class Media {
                 new String[]{OpenableColumns.DISPLAY_NAME}, null, null, null)) {
             if (rows != null && rows.moveToFirst() && !rows.isNull(0)) name = rows.getString(0);
         }
+        long presentation = presentationMs(context, uri);
         try (MediaMetadataRetriever retriever = new MediaMetadataRetriever()) {
             retriever.setDataSource(context, uri);
-            long duration = Long.parseLong(retriever.extractMetadata(METADATA_KEY_DURATION));
+            long duration = durationMs(presentation, retriever.extractMetadata(METADATA_KEY_DURATION));
             if (retriever.extractMetadata(METADATA_KEY_HAS_VIDEO) == null || duration < Project.MIN_CLIP) {
                 throw new IOException("No usable video track");
             }

@@ -17,12 +17,15 @@ def build():
         raise Failure("DOCKER_MISSING", "Start a local Docker engine or omit --docker.", 3)
     log = mkdir(home()) / "docker-build.log"
     try:
-        run(["docker", "build", "--tag", TAG, "."], cwd=ROOT, timeout=600, log=log)
+        run(["docker", "build", "--tag", TAG, "."], cwd=ROOT, timeout=1800, log=log)
     except Failure as exc:
         raise Failure(
             "IMAGE_BUILD_FAILED",
-            "The local Docker build failed. Check the engine and build log.",
+            "The local Docker build exceeded 30 minutes. Check the registry connection and retry."
+            if exc.code == "TIMEOUT"
+            else "The local Docker build failed. Check the engine and build log.",
             3,
+            reason=exc.code,
             log=str(log),
         ) from exc
 

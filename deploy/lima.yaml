@@ -14,10 +14,13 @@ provision:
   script: |
     #!/bin/sh
     set -eu
-    apk add --no-cache docker
-    addgroup "{{.User}}" docker
-    rc-update add docker default
-    rc-service docker start
+    # The CLI and Buildx run on the Mac. Skip package downloads on later boots.
+    if ! apk info -e docker-engine docker-openrc >/dev/null; then
+      apk add --no-cache docker-engine docker-openrc
+    fi
+    id -Gn "{{.User}}" | grep -qw docker || addgroup "{{.User}}" docker
+    test -e /etc/runlevels/default/docker || rc-update add docker default
+    rc-service docker status || rc-service docker start
 portForwards:
 - guestSocket: /var/run/docker.sock
   hostSocket: "{{.Dir}}/sock/docker.sock"

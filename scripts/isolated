@@ -63,15 +63,55 @@ start_engine() {
     limactl create --name="$name" --tty=false --mount-none "$root/deploy/lima.yaml" >&2
   fi
   if ! docker info >/dev/null 2>&1; then
-    limactl start --tty=false "$name" >&2
+    # A slow first boot can outlive limactl or the caller. Reuse the running
+    # guest and wait for the private socket instead of restarting provisioning.
+    deadline=$(($(date +%s) + 1800))
+    state="$(limactl list --format '{{.Status}}' "$name")"
+    if [ "$state" != Running ]; then
+      if ! limactl start --tty=false --timeout=30m "$name" >&2; then
+        if [ "$(limactl list --format '{{.Status}}' "$name")" != Running ]; then
+          echo "Lima did not finish starting. Check ./scripts/isolated status and retry start to resume." >&2
+          exit 3
+        fi
+        # Lima can time out on its final boot probe while apk is still downloading.
+        echo "Lima reported a degraded boot. Checking the private Docker socket before proceeding." >&2
+      fi
+    fi
+    if ! docker info >/dev/null 2>&1; then
+      echo "Waiting for the private Docker engine. The first boot installs Alpine packages." >&2
+      until docker info >/dev/null 2>&1; do
+        if [ "$(date +%s)" -ge "$deadline" ] || [ "$(limactl list --format '{{.Status}}' "$name")" != Running ]; then
+          echo "Docker is unavailable. Check ./scripts/isolated status and your network, then retry start." >&2
+          exit 3
+        fi
+        sleep 5
+      done
+    fi
   fi
   docker version --format 'Private Docker engine {{.Server.Version}}' >&2
 }
 
 case "$*" in
   start) start_engine ;;
-  status) "$tools/bin/limactl" list "$name" ;;
-  stop) "$tools/bin/limactl" stop "$name" ;;
+  status|stop)
+    if [ ! -f "$LIMA_HOME/$name/lima.yaml" ]; then
+      echo 'No private engine configured. Use ./scripts/isolated start to create one.'
+      exit 0
+    fi
+    if [ ! -x "$tools/bin/limactl" ]; then
+      echo 'Use the checkout with the private engine tools, or run ./scripts/isolated start to install them.' >&2
+      exit 3
+    fi
+    if [ "$1" = status ]; then
+      "$tools/bin/limactl" list "$name"
+      if engine=$("$tools/bin/docker" version --format '{{.Server.Version}}' 2>/dev/null); then
+        echo "Private Docker engine $engine"
+      else
+        echo 'Private Docker engine is not ready.'
+      fi
+    else
+      "$tools/bin/limactl" stop "$name"
+    fi ;;
   "serve "*|"loop "*|"matrix "*)
     start_engine
     exec "$root/harbor" "$@" --docker ;;

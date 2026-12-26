@@ -128,6 +128,25 @@ def process_matches(pid, pattern):
     return True
 
 
+def wait_for_exit(running, attempts, interval, message):
+    """Only poll after a confirmed shutdown request. Never send a second stop."""
+    for _ in range(attempts):
+        time.sleep(interval)
+        try:
+            if not running():
+                return
+        except Failure as exc:
+            # ps can lose the command while a process is exiting. Accept only
+            # confirmed absence on a second observation. No action on an unknown PID.
+            if exc.code not in {"UNOWNED_DEVICE", "PROCESS_UNKNOWN"}:
+                raise
+            time.sleep(0.2)
+            if running():
+                raise
+            return
+    raise Failure("STOP_FAILED", message, 3)
+
+
 class Device:
     def __init__(self, data_home=None):
         self.root = mkdir((data_home or home()) / "android")
@@ -409,20 +428,12 @@ class Device:
                 # Closing the transport can interrupt the reply. Require confirmed exit
                 # of both processes instead of relying on the final adb response.
                 self.command("emu", "kill", check=False)
-                for _ in range(60):
-                    time.sleep(0.5)
-                    if not self.running():
-                        break
-                if self.running():
-                    raise Failure("STOP_FAILED", "AVD still running. Keeping instance data.")
+                wait_for_exit(self.running, 60, 0.5, "AVD still running. Keeping instance data.")
             if self.server_running():
                 self.adb("kill-server", check=False)
-                for _ in range(40):
-                    if not self.server_running():
-                        break
-                    time.sleep(0.1)
-                if self.server_running():
-                    raise Failure("STOP_FAILED", "Private adb is still running. Instance data retained.", 3)
+                wait_for_exit(
+                    self.server_running, 40, 0.1, "Private adb is still running. Instance data retained."
+                )
             if self.running():
                 raise Failure("STOP_FAILED", "Emulator still running. Instance data retained.", 3)
             self.state.pop("emulator", None)

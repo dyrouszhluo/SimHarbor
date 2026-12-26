@@ -23,6 +23,10 @@ Install Xcode and an iOS runtime as described below. For Android, use JDK 17, Gr
 
 Open the private link and click **Acceptance**, or run `./scripts/cutleaf --check` to include native tests and get a JSON report. Each run resets the demo timeline and replaces the private export. Save work you want to keep. Stop the web console with Ctrl+C and shut down the sample devices with `./scripts/cutleaf --stop` using the same profile and platform flags.
 
+With both apps running, open **View export**, choose **Copy to Android** or **Copy to iOS** and confirm. The console checks that the file still matches the preview. Open Import in the destination app to select the copy in Movies or Photos. The current timeline stays intact until you choose a replacement.
+
+Run `./scripts/cutleaf --cross-check` to run native tests and both UI flows on a fresh device pair, then re-edit each platform's output on the other. It checks hashes between stages, compares the exported frames with the original, encodes the movie read back from Photos, then removes the test devices. The JSON verdict includes an `evidence` directory and a portable `preview` page with synchronized playback. Existing demo devices keep their data. Add `--profile bazel` to share the local disk cache across isolated runs.
+
 Pass `--codex-cli` to enable an optional **Astra CLI** button. The console sends your instruction and the list of supported actions through a one-shot CLI process, then shows a preview before execution. Native build tools do the work. The project has no Codex SDK or desktop dependency.
 
 ## Start on a Mac

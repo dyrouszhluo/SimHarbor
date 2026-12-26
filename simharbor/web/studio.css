@@ -148,6 +148,45 @@ body[data-scene='pair'] #run kbd {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+.movie-actions {
+  flex-wrap: wrap;
+  margin-top: 14px;
+  gap: 8px;
+}
+.movie-actions .stretch {
+  display: none;
+}
+.movie-actions small {
+  flex-basis: 100%;
+  overflow-wrap: anywhere;
+}
+.movie-actions button,
+.movie-transfer button {
+  gap: 6px;
+  padding-inline: 9px;
+  white-space: normal;
+}
+.movie-actions button {
+  flex: 1 1 auto;
+}
+.movie-transfer {
+  margin-top: 12px;
+  border-radius: 10px;
+  padding: 12px;
+  background: var(--pale);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.movie-transfer .row {
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  margin-top: 10px;
+}
+@media (max-width: 460px) {
+  .movie-actions .movie-copy {
+    flex-basis: 100%;
+  }
+}
 @media (max-height: 810px) {
   #android-side section {
     padding: 16px 0;
