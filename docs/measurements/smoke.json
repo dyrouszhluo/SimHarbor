@@ -1,0 +1,29 @@
+{
+  "passed": true,
+  "removed": true,
+  "device": "iPhone 18 Pro",
+  "ios": "27.3",
+  "ui": true,
+  "runtime": true,
+  "gatt": true,
+  "debugger": {
+    "stoppedAt": "Sources/HarborStore.swift",
+    "line": 51,
+    "value": true,
+    "localFrame": true,
+    "entry": true
+  },
+  "nativeLLDB": true,
+  "assertions": [
+    5,
+    5
+  ],
+  "builder": "xcode",
+  "symbols": "matched",
+  "xcresult": {
+    "passedTests": 2,
+    "failedTests": 0,
+    "skippedTests": 0,
+    "totalTestCount": 2
+  }
+}

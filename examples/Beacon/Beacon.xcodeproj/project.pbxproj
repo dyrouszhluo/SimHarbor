@@ -1,0 +1,60 @@
+// !$*UTF8*$!
+{
+ archiveVersion = 1;
+ classes = {};
+ objectVersion = 77;
+ objects = {
+  D00000000000000000000001 = {
+   isa = PBXProject; buildConfigurationList = D00000000000000000000002;
+   compatibilityVersion = "Xcode 14.0"; developmentRegion = en; knownRegions = (en, Base);
+   mainGroup = D00000000000000000000003; productRefGroup = D00000000000000000000004;
+   projectDirPath = ""; projectRoot = "";
+   targets = (D00000000000000000000005,D00000000000000000000006);
+  };
+  D00000000000000000000002 = {isa = XCConfigurationList; buildConfigurations = (D00000000000000000000010,D00000000000000000000011); defaultConfigurationName = Debug;};
+  D00000000000000000000003 = {isa = PBXGroup; children = (D00000000000000000000020,D00000000000000000000023,D00000000000000000000024,D00000000000000000000025,D00000000000000000000026,D00000000000000000000004); sourceTree = "<group>";};
+  D00000000000000000000004 = {isa = PBXGroup; children = (D00000000000000000000007,D00000000000000000000008); name = Products; sourceTree = "<group>";};
+  D00000000000000000000005 = {
+   isa = PBXNativeTarget; buildConfigurationList = D00000000000000000000009;
+   buildPhases = (D00000000000000000000040); buildRules = (); dependencies = ();
+   fileSystemSynchronizedGroups = (D00000000000000000000020);
+   name = Beacon; productName = Beacon; productReference = D00000000000000000000007;
+   productType = "com.apple.product-type.application";
+  };
+  D00000000000000000000006 = {
+   isa = PBXNativeTarget; buildConfigurationList = D0000000000000000000000A;
+   buildPhases = (D00000000000000000000041); buildRules = (); dependencies = (D00000000000000000000042);
+   name = BeaconUITests; productName = BeaconUITests; productReference = D00000000000000000000008;
+   productType = "com.apple.product-type.bundle.ui-testing";
+  };
+  D00000000000000000000007 = {isa = PBXFileReference; explicitFileType = wrapper.application; path = Beacon.app; sourceTree = BUILT_PRODUCTS_DIR;};
+  D00000000000000000000008 = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; path = BeaconUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR;};
+  D00000000000000000000009 = {isa = XCConfigurationList; buildConfigurations = (D00000000000000000000012,D00000000000000000000013); defaultConfigurationName = Debug;};
+  D0000000000000000000000A = {isa = XCConfigurationList; buildConfigurations = (D00000000000000000000014,D00000000000000000000015); defaultConfigurationName = Debug;};
+  D00000000000000000000010 = {isa = XCBuildConfiguration; name = Debug; buildSettings = {
+   ALWAYS_SEARCH_USER_PATHS = NO; IPHONEOS_DEPLOYMENT_TARGET = 17.0; SDKROOT = iphoneos; SWIFT_VERSION = 5.0; SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+   SWIFT_OPTIMIZATION_LEVEL = "-Onone"; DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym"; ONLY_ACTIVE_ARCH = YES; TARGETED_DEVICE_FAMILY = "1,2";
+  };};
+  D00000000000000000000011 = {isa = XCBuildConfiguration; name = Release; buildSettings = {
+   ALWAYS_SEARCH_USER_PATHS = NO; IPHONEOS_DEPLOYMENT_TARGET = 17.0; SDKROOT = iphoneos; SWIFT_VERSION = 5.0; TARGETED_DEVICE_FAMILY = "1,2";
+  };};
+  D00000000000000000000012 = {isa = XCBuildConfiguration; name = Debug; buildSettings = {INFOPLIST_FILE = Info.plist; GENERATE_INFOPLIST_FILE = YES; PRODUCT_BUNDLE_IDENTIFIER = dev.simharbor.Beacon; PRODUCT_NAME = "$(TARGET_NAME)";};};
+  D00000000000000000000013 = {isa = XCBuildConfiguration; name = Release; buildSettings = {INFOPLIST_FILE = Info.plist; GENERATE_INFOPLIST_FILE = YES; PRODUCT_BUNDLE_IDENTIFIER = dev.simharbor.Beacon; PRODUCT_NAME = "$(TARGET_NAME)";};};
+  D00000000000000000000014 = {isa = XCBuildConfiguration; name = Debug; buildSettings = {TEST_TARGET_NAME = Beacon; GENERATE_INFOPLIST_FILE = YES; PRODUCT_BUNDLE_IDENTIFIER = dev.simharbor.BeaconUITests; PRODUCT_NAME = "$(TARGET_NAME)";};};
+  D00000000000000000000015 = {isa = XCBuildConfiguration; name = Release; buildSettings = {TEST_TARGET_NAME = Beacon; GENERATE_INFOPLIST_FILE = YES; PRODUCT_BUNDLE_IDENTIFIER = dev.simharbor.BeaconUITests; PRODUCT_NAME = "$(TARGET_NAME)";};};
+  D00000000000000000000020 = {isa = PBXFileSystemSynchronizedRootGroup; path = Sources; sourceTree = "<group>";};
+  D00000000000000000000023 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TouchRig/RuntimeKit.swift; sourceTree = "<group>";};
+  D00000000000000000000024 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TouchRig/RuntimeBridge.swift; sourceTree = "<group>";};
+  D00000000000000000000025 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TouchRig/AppLoopGATT.swift; sourceTree = "<group>";};
+  D00000000000000000000026 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Tests/BeaconUITests.swift; sourceTree = "<group>";};
+  D00000000000000000000033 = {isa = PBXBuildFile; fileRef = D00000000000000000000023;};
+  D00000000000000000000034 = {isa = PBXBuildFile; fileRef = D00000000000000000000024;};
+  D00000000000000000000035 = {isa = PBXBuildFile; fileRef = D00000000000000000000025;};
+  D00000000000000000000036 = {isa = PBXBuildFile; fileRef = D00000000000000000000026;};
+  D00000000000000000000040 = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (D00000000000000000000033,D00000000000000000000034,D00000000000000000000035); runOnlyForDeploymentPostprocessing = 0;};
+  D00000000000000000000041 = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (D00000000000000000000036); runOnlyForDeploymentPostprocessing = 0;};
+  D00000000000000000000042 = {isa = PBXTargetDependency; target = D00000000000000000000005; targetProxy = D00000000000000000000043;};
+  D00000000000000000000043 = {isa = PBXContainerItemProxy; containerPortal = D00000000000000000000001; proxyType = 1; remoteGlobalIDString = D00000000000000000000005; remoteInfo = Beacon;};
+ };
+ rootObject = D00000000000000000000001;
+}

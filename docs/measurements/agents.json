@@ -1,0 +1,51 @@
+{
+  "fixture": "bookmark_driver.py",
+  "matched": true,
+  "passed": true,
+  "results": [
+    {
+      "experiment": "control",
+      "verified": true,
+      "driver": "local",
+      "profile": "xcode",
+      "device": "iPhone 18 Pro",
+      "runtime": "27.3",
+      "source": "3758ea3d80f79e28532d9e1d70b196bd7f17c237f697f795834d23b98bf2916b",
+      "repairedSource": "3e952c69d1b5a3e2588867d7a300ac9d329781c186b1c27ae8db5a0fc902aa4c",
+      "taskDigest": "3a60e91f33e76a06182b084397a022fd465b953f30f3625eeebe63c5be6f008f",
+      "failure": "b8464a921c80554559f3b59bf976530568fa77be82dccd6ae5e619f069e6d7c0",
+      "failedAt": 6,
+      "hintFirst": false,
+      "reads": 2,
+      "readBytes": 9693,
+      "decisions": 4,
+      "checks": [
+        5,
+        5
+      ],
+      "error": null
+    },
+    {
+      "experiment": "retrieval",
+      "verified": true,
+      "driver": "local",
+      "profile": "xcode",
+      "device": "iPhone 18 Pro",
+      "runtime": "27.3",
+      "source": "3758ea3d80f79e28532d9e1d70b196bd7f17c237f697f795834d23b98bf2916b",
+      "repairedSource": "3e952c69d1b5a3e2588867d7a300ac9d329781c186b1c27ae8db5a0fc902aa4c",
+      "taskDigest": "3a60e91f33e76a06182b084397a022fd465b953f30f3625eeebe63c5be6f008f",
+      "failure": "b8464a921c80554559f3b59bf976530568fa77be82dccd6ae5e619f069e6d7c0",
+      "failedAt": 6,
+      "hintFirst": true,
+      "reads": 1,
+      "readBytes": 2869,
+      "decisions": 3,
+      "checks": [
+        5,
+        5
+      ],
+      "error": null
+    }
+  ]
+}

@@ -1,0 +1,167 @@
+#!/usr/bin/env python3
+"""Opt-in end-to-end check on a disposable native iOS simulator."""
+
+import argparse
+import json
+import os
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+from simharbor import devices, host, mcp  # noqa: E402
+from simharbor.common import run  # noqa: E402
+from simharbor.errors import Failure  # noqa: E402
+from simharbor.session import manage, provision  # noqa: E402
+from simharbor.workspace import configure  # noqa: E402
+
+
+def check(condition, message):
+    if not condition:
+        raise AssertionError(message)
+
+
+def verify_debugger(box):
+    def debug(action, **params):
+        return box.call("debug", {"action": action, "params": params})
+
+    source = "Sources/HarborStore.swift"
+    lines = (host.EXAMPLE / source).read_text().splitlines()
+    line = next(i + 1 for i, v in enumerate(lines) if v.strip() == "saved = value")
+    try:
+        debug("attach", breakpoints=[{"path": source, "line": line}])
+        try:
+            box.call("ui.tap", {"target": "place.save"})
+        except Failure as exc:
+            if exc.code != "DEBUGGER_STOPPED":
+                raise
+        deadline = time.monotonic() + 12
+        status = debug("status")
+        while status["state"] != "stopped" and time.monotonic() < deadline:
+            time.sleep(0.15)
+            status = debug("status")
+        check(status["state"] == "stopped", "Expected the bookmark breakpoint.")
+        stop = status["stopId"]
+        frame = debug("stack", stopId=stop)["frames"][0]
+        check(frame.get("line") == line, "Expected a source breakpoint.")
+        visible = []
+        for scope in debug("scopes", stopId=stop, frameId=frame["id"])["scopes"]:
+            visible.extend(
+                debug("variables", stopId=stop, variablesReference=scope["variablesReference"])["variables"]
+            )
+        check(any(v["name"] == "value" and v["value"] is True for v in visible), "Expected a true save request.")
+        raw = host.inspect(box, stop, command="frame info")
+        check("setSaved" in raw["output"], "Local frame inspection failed.")
+        debug("continue", stopId=stop)
+        debug("detach")
+        started = debug("launch")
+        check(started["state"] == "stopped" and started["reason"] == "entry", "Expected an entry stop.")
+        check(started["stopId"] != stop, "The previous stop ID must not survive relaunch.")
+        debug("continue", stopId=started["stopId"])
+        return {"stoppedAt": source, "line": line, "value": True, "localFrame": True, "entry": True}
+    finally:
+        debug("detach")
+
+
+def check_native_symbols(box, location):
+    file = Path(location["stoppedAt"]).name
+    line = location["line"]
+    output = run(
+        [
+            ROOT / "harbor",
+            "lldb",
+            box.name,
+            "--",
+            "--batch",
+            "-o",
+            f"breakpoint set --file {file} --line {line}",
+            "-o",
+            f"source list -f {file} -l {line}",
+            "-o",
+            "process detach",
+        ],
+        timeout=120,
+    )
+    check("setSaved" in output and "saved = value" in output, "Native LLDB did not resolve the app source.")
+
+
+def validate(box, debug):
+    box.call("runtime.reset")
+    box.call("ui.wait", {"target": "place.save", "label": "Save to journal", "timeoutMs": 15000})
+    discovery = box.call("describe")
+    check({"runtime", "gatt"} == set(discovery["plugins"]), "Expected both TouchRig channels.")
+    box.call("ui.rotate", {"direction": "portrait"})
+    box.call("ui.settle", {"timeoutMs": 15000})
+    box.call("ui.scrollTo", {"target": "place.save"})
+    box.call("runtime.mock", {"endpoint": "forecast", "outcome": "http-500"})
+    box.call("runtime.perform", {"name": "refresh"})
+    box.call("runtime.wait", {"where": {"storage.forecast": "error", "network.forecast.hits": 1}})
+    box.call("runtime.reset")
+    for action in ("reset", "advertise", "scan", "connect"):
+        box.call("gatt", {"action": action})
+    box.call("gatt", {"action": "subscribe", "params": {"characteristic": "2A37"}})
+    sample = box.call("gatt", {"action": "notify", "params": {"characteristic": "2A37", "value": 86}})
+    check(sample["characteristics"]["2A37"]["value"] == 86, "GATT event missing.")
+    box.call("gatt", {"action": "reset"})
+    details = verify_debugger(box) if debug else None
+    if debug:
+        box.call("ui.wait", {"target": "place.save", "timeoutMs": 15000})
+        check_native_symbols(box, details)
+    box.call("runtime.reset")
+    return {
+        "device": discovery["sandbox"]["device"],
+        "ios": discovery["sandbox"]["runtime"],
+        "ui": True,
+        "runtime": True,
+        "gatt": True,
+        "debugger": details,
+        "nativeLLDB": debug,
+    }
+
+
+def acceptance(box):
+    spec = json.loads((ROOT / "examples/tasks/bookmark.json").read_text())
+    host.assign(box, spec, "smoke", False)
+    report = box.call("agent.verify")
+    check(report["phase"] == "verified", str(report["last"].get("failure")))
+    checks = [r["assertions"] for r in report["last"]["checks"]]
+    check(checks == [5, 5], "Expected five assertions per round.")
+    details = box.call("agent.evidence", {"sequence": 1, "round": 2, "scenario": "cold-launch"})
+    capture = mcp.invoke(box, "harbor_observe", {"proof": details["image"]})
+    check(capture["content"][1]["mimeType"] == "image/png", "Expected native PNG evidence.")
+    return checks
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--profile", choices=("xcode", "bazel"), default="xcode")
+    parser.add_argument("--device")
+    parser.add_argument("--runtime")
+    parser.add_argument("--skip-debug", action="store_true", help="skip only the LLDB checks")
+    args = parser.parse_args()
+    with tempfile.TemporaryDirectory(prefix="simharbor-smoke-") as scratch:
+        os.environ["SIMHARBOR_HOME"] = scratch
+        try:
+            box = provision(
+                "smoke", configure(host.EXAMPLE, mode="copy", profile=args.profile), args.device, args.runtime
+            )
+            build = box.call("run")["build"]
+            check(build["symbolStatus"] == "matched", "Expected matching Debug symbols.")
+            observed = validate(box, not args.skip_debug)
+            observed["assertions"] = acceptance(box)
+            observed["builder"] = build["kind"]
+            observed["symbols"] = build["symbolStatus"]
+            if args.profile == "xcode":
+                observed["xcresult"] = box.call("test")["tests"]
+            else:
+                observed["diskHits"] = build["cache"]["diskHits"]
+        finally:
+            if (devices.path_for("smoke") / "state.json").is_file():
+                manage("smoke", "rm", discard=True)
+        print(json.dumps({"passed": True, "removed": True, **observed}, indent=2))
+
+
+if __name__ == "__main__":
+    main()

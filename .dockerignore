@@ -1,0 +1,12 @@
+**
+!Dockerfile
+!simharbor
+!simharbor/__init__.py
+!simharbor/api.py
+!simharbor/gateway.py
+!simharbor/common.py
+!simharbor/errors.py
+!simharbor/web
+!simharbor/web/**
+!examples
+!examples/bookmark_driver.py

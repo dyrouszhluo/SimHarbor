@@ -1,0 +1,80 @@
+#!/usr/bin/env python3
+"""Run two independent repair tasks with and without local, evidence-backed retrieval."""
+
+import argparse
+import json
+import os
+import sys
+import tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+from simharbor import devices, driver, host  # noqa: E402
+from simharbor.session import Session, manage  # noqa: E402
+
+
+def evaluate(args, recall):
+    name = "retrieval" if recall else "control"
+    try:
+        result = host.exercise(name, args.profile, name, recall, args.device, args.runtime)
+        session = Session(name)
+        baseline = result["task"]["last"]
+        repaired = driver.loop(session, [], example=True, docker=args.docker)
+        last = repaired["last"]
+        verified = repaired["phase"] == "verified" and last["regressionCleared"]
+        return {
+            "experiment": name,
+            "verified": verified,
+            "driver": "container" if args.docker else "local",
+            "profile": args.profile,
+            "device": session.state()["device"],
+            "runtime": session.state()["runtime"],
+            "source": baseline["source"],
+            "repairedSource": last["source"],
+            "taskDigest": result["task"]["frozenDigest"],
+            "failure": baseline["signature"],
+            "failedAt": baseline["failure"]["step"],
+            "hintFirst": repaired["hintFirst"],
+            "reads": repaired["reads"],
+            "readBytes": repaired["readBytes"],
+            "decisions": repaired["steps"],
+            "checks": [check["assertions"] for check in last["checks"]],
+            "error": last.get("failure", {}).get("code"),
+        }
+    finally:
+        # The temporary registry never contains a developer's existing box.
+        if (devices.path_for(name) / "state.json").is_file():
+            manage(name, "rm", discard=True)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--profile", choices=("xcode", "bazel"), default="xcode")
+    parser.add_argument("--docker", action="store_true")
+    parser.add_argument("--device")
+    parser.add_argument("--runtime")
+    args = parser.parse_args()
+    with tempfile.TemporaryDirectory(prefix="harbor-ab-") as scratch:
+        os.environ["SIMHARBOR_HOME"] = scratch
+        rows = [evaluate(args, recall) for recall in (False, True)]
+    keys = ("source", "taskDigest", "failure", "profile", "device", "runtime", "driver")
+    matched = all(rows[0][k] == rows[1][k] for k in keys)
+    passed = (
+        matched
+        and all(r["verified"] and r["checks"] == [5, 5] for r in rows)
+        and rows[0]["repairedSource"] == rows[1]["repairedSource"]
+        and not rows[0]["hintFirst"]
+        and rows[1]["hintFirst"]
+        and rows[1]["readBytes"] < rows[0]["readBytes"]
+    )
+    print(
+        json.dumps(
+            {"fixture": "bookmark_driver.py", "matched": matched, "passed": passed, "results": rows}, indent=2
+        )
+    )
+    return 0 if passed else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

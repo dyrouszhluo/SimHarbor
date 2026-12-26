@@ -1,0 +1,35 @@
+{
+  "sameInputs": true,
+  "results": [
+    {
+      "cache": "empty",
+      "durationMs": 41587,
+      "source": "3e952c69d1b5a3e2588867d7a300ac9d329781c186b1c27ae8db5a0fc902aa4c",
+      "bundleId": "dev.simharbor.Beacon",
+      "diskHits": 0,
+      "remoteHits": 0,
+      "incrementalHits": 0,
+      "runners": {
+        "total": 350,
+        "internal": 164,
+        "darwin-sandbox": 184,
+        "local": 1,
+        "worker": 1
+      }
+    },
+    {
+      "cache": "shared",
+      "durationMs": 6377,
+      "source": "3e952c69d1b5a3e2588867d7a300ac9d329781c186b1c27ae8db5a0fc902aa4c",
+      "bundleId": "dev.simharbor.Beacon",
+      "diskHits": 186,
+      "remoteHits": 0,
+      "incrementalHits": 0,
+      "runners": {
+        "total": 350,
+        "disk cache hit": 186,
+        "internal": 164
+      }
+    }
+  ]
+}

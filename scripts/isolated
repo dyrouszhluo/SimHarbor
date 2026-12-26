@@ -1,0 +1,81 @@
+#!/bin/sh
+# A private, optional Docker engine in a Lima Linux VM. No host directory is mounted in the VM.
+set -eu
+umask 077
+root="$(cd "$(dirname "$0")/.." && pwd -P)"
+tools="$root/.tools/engine"
+home="$(python3 -c 'import os,pathlib; print(pathlib.Path(os.environ.get("SIMHARBOR_HOME","~/.simharbor")).expanduser().resolve())')"
+name=harbor
+export LIMA_HOME="$home/lima"
+export DOCKER_HOST="unix://$LIMA_HOME/$name/sock/docker.sock"
+export DOCKER_CONFIG="$tools/docker-config"
+unset DOCKER_CONTEXT DOCKER_CERT_PATH DOCKER_TLS_VERIFY
+export PATH="$tools/bin:$PATH"
+case "$(uname -s)-$(uname -m)" in
+  Darwin-arm64)
+    cli_arch=aarch64
+    buildx_arch=arm64
+    lima_sha=40fcf4757d218735382c25ac69b82eb6cff87e85f55eb476352372080d92cf51
+    cli_sha=ea085271f99180b394de929d94f4962ee8d11c86bd18372ded0c5ae43f70ba72
+    buildx_sha=7a7f10602f0826d36b046e8db012b4cbfaa4ba56f9d2a5d374fe5bb7ae864fc4 ;;
+  Darwin-x86_64)
+    cli_arch=x86_64
+    buildx_arch=amd64
+    lima_sha=ee8fdd7001c04ae27056b212cef451a5453fa9533858a2d74773dc8a179f9f6f
+    cli_sha=c22e2b06e490f85d75ebca197f8150ccd1c3477872a5c36abff7c91ae599f7a7
+    buildx_sha=52f6c18ba57d1d103aaaecd9c38087af124909c83aa8aa66fd6f130fc6c0619d ;;
+  *) echo "Use this optional launcher on a Mac with Virtualization.framework." >&2; exit 1 ;;
+esac
+
+fetch_verified() {
+  output="$tools/downloads/$1"
+  if [ ! -f "$output" ]; then
+    curl -fLsS --retry 2 --proto '=https' --proto-redir '=https' -o "$output.part" "$2"
+    mv "$output.part" "$output"
+  fi
+  if ! printf '%s  %s\n' "$3" "$output" | shasum -a 256 -c - >&2; then
+    echo "Remove the invalid download at $output and retry." >&2
+    exit 1
+  fi
+}
+
+setup() {
+  if [ -x "$tools/bin/limactl" ] && [ -x "$tools/bin/docker" ] && [ -x "$DOCKER_CONFIG/cli-plugins/docker-buildx" ]; then
+    return
+  fi
+  mkdir -p "$tools/downloads" "$DOCKER_CONFIG/cli-plugins"
+  fetch_verified lima.tgz "https://github.com/lima-vm/lima/releases/download/v2.3.2/lima-2.3.2-Darwin-$(uname -m).tar.gz" "$lima_sha"
+  fetch_verified docker.tgz "https://download.docker.com/mac/static/stable/$cli_arch/docker-cli_29.10.2.tgz" "$cli_sha"
+  fetch_verified buildx "https://github.com/docker/buildx/releases/download/v0.39.1/buildx-v0.39.1.darwin-$buildx_arch" "$buildx_sha"
+  tar -xzf "$tools/downloads/lima.tgz" -C "$tools"
+  tar -xzf "$tools/downloads/docker.tgz" -C "$tools" bin/docker
+  install -m 755 "$tools/downloads/buildx" "$DOCKER_CONFIG/cli-plugins/docker-buildx"
+}
+
+start_engine() {
+  if [ "$(printf %s "$LIMA_HOME" | wc -c)" -gt 65 ]; then
+    echo 'Use a shorter private SIMHARBOR_HOME path for Unix sockets.' >&2
+    exit 1
+  fi
+  setup
+  mkdir -p "$LIMA_HOME"
+  if [ ! -f "$LIMA_HOME/$name/lima.yaml" ]; then
+    limactl create --name="$name" --tty=false --mount-none "$root/deploy/lima.yaml" >&2
+  fi
+  if ! docker info >/dev/null 2>&1; then
+    limactl start --tty=false "$name" >&2
+  fi
+  docker version --format 'Private Docker engine {{.Server.Version}}' >&2
+}
+
+case "$*" in
+  start) start_engine ;;
+  status) "$tools/bin/limactl" list "$name" ;;
+  stop) "$tools/bin/limactl" stop "$name" ;;
+  "serve "*|"loop "*|"matrix "*)
+    start_engine
+    exec "$root/harbor" "$@" --docker ;;
+  *)
+    echo "Usage: ./scripts/isolated start | status | serve NAME [--edit] | loop NAME --example | matrix TASK --project DIR --image IMAGE | stop" >&2
+    exit 2 ;;
+esac

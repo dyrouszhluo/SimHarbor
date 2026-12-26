@@ -1,0 +1,88 @@
+# SimHarbor
+
+**Mobile Agent Sandbox Harness · Local iOS development for coding agents**
+
+[简体中文](README.md) · [v1 operations](contracts/operations.v1.json) · [Agent instructions](AGENTS.md) · [Test evidence](docs/validation.md) · [MIT license](LICENSE)
+
+SimHarbor gives developers and agents a shared iOS Simulator, an app build, a debugger and a way to check proposed changes. Use a terminal, the browser console, MCP, the [Python client](simharbor/client.py) or the [TypeScript client](clients/node/index.mjs). The Mac owns the devices and runs acceptance scenarios.
+
+![Beacon running in the local console with a live hierarchy of accessible controls](docs/images/console.png)
+
+## Start on a Mac
+
+Install full Xcode with an iOS Simulator runtime and finish Xcode's first launch setup. You need Python 3.9+, rsync and Git. The examples target iOS 17+. The native test run used Xcode 27.3 and iOS 27.3 on Apple Silicon.
+
+```sh
+./harbor --pretty doctor
+./harbor demo
+./harbor serve demo
+```
+
+Open the private URL printed in your terminal. Keep the token in the link private. Click **Save to journal** or use a second terminal to control the same app.
+
+```sh
+./harbor describe demo
+./harbor tree demo --compact
+./harbor tap demo place.save
+./harbor call demo app.status
+./harbor test demo
+```
+
+Press Ctrl+C to close the server. Use `./harbor stop demo` to power down or `./harbor rm demo` to remove the device and its instance files.
+
+## Give an agent a reproducible problem
+
+```sh
+./harbor exercise repair
+./harbor connect repair --edit
+```
+
+The first command creates a private copy of Beacon and introduces a persistence defect. The host runs the scenario to confirm that saving fails across a cold launch. The second command prints a ready-to-use stdio MCP configuration bound to the instance and task.
+
+Ask your coding agent to call `harbor_discover` and `harbor_context`, inspect the failure, edit only the permitted source files and call `harbor_verify`. A successful task has `phase=verified` and evidence from two independent runs of every scenario. Use `--device-only` for a tester without source or build access.
+
+You can exercise the same protocol without a model. Use the untouched failed exercise from the previous commands.
+
+```sh
+./harbor loop repair --example
+./harbor --pretty score repair --cohorts
+./harbor export repair -o repair.patch
+./harbor serve repair --edit
+```
+
+Review the diff, first failure and proof images under **Agent**. The patch targets the broken copy. To discard the copy after review, close the server and run `./harbor rm repair --discard`. The [example driver](examples/bookmark_driver.py) is deterministic. The [Ollama adapter](examples/ollama_driver.py) expects a separately configured local model.
+
+## Develop across devices
+
+Create a SwiftUI app and try a feature task. Choose models from `./harbor devices`. The driver below adds a separate subtraction button and checks the lower bound.
+
+```sh
+./harbor new ./Tally
+./harbor matrix ./Tally/Tasks/feature.json --project ./Tally \
+  --device 'iPhone 16' --device 'iPad Pro 11-inch (M5)' \
+  --jobs 1 --experiment counter-fixture --no-recall -- \
+  python3 -m examples.add_feature --jsonl
+```
+
+Each job starts from a common project snapshot. A failed baseline can trigger a separate driver. The report includes the final source fingerprint, trace, patch and proof paths. Compare `sameSolution` as well as `passed`. A pair of different patches needs separate validation across the target set. Omit `-- COMMAND` to run verification only.
+
+Use `./harbor up inbox --project /path/to/Inbox.xcworkspace --scheme Inbox --mode copy --run` to work on an existing project. An owner can assign a [task file](contracts/task.v1.schema.json) using `./harbor task inbox task.json`. The local project [manifest](contracts/project.v1.schema.json) describes Xcode and Bazel profiles. An app can also opt into [TouchRig](THIRD_PARTY.md) runtime inspection, failure injection and virtual BLE.
+
+## Debug, build and isolate
+
+- Use the **Debug** tab to attach, set a source breakpoint and inspect a stopped thread. MCP and HTTP expose structured LLDB actions. Start native LLDB from a trusted local terminal with `./harbor lldb demo`. Detach before using a different debugger.
+- Run `./scripts/setup-bazelisk` then `./harbor demo fast --profile bazel`. Each instance has a separate output base. A disk cache is shared under the same data root. SimHarbor collects matching dSYMs and maps relative Bazel debug paths back to the working copy. Run `./scripts/compare-cache` to inspect hit counts.
+- Use `./scripts/isolated serve demo` for a Docker gateway inside a project-specific Lima Linux VM. Close the server and run `./scripts/isolated stop` when finished. An existing local Docker engine works with `./harbor serve demo --docker`.
+- **Only build trusted projects on this Mac.** The optional container isolates the gateway or driver. Xcode, build scripts, tests, CoreSimulator and LLDB run on macOS. A private working copy protects normal edits from overwriting your project. Hostile build code requires a disposable Mac environment. Keep the API on loopback. There is no public cloud scheduler or Android worker in this release.
+
+## Verify a change
+
+```sh
+make test
+./scripts/smoke-ios
+./scripts/compare-agents
+```
+
+The first command runs portable tests and checks generated files. The other commands run real, disposable simulators. The agent comparison uses two deterministic runs with matching inputs. It measures tool behavior, without claiming a change in model quality.
+
+See the [contribution guide](CONTRIBUTING.md), [protocol guide](docs/protocol.md), [design comparison with Limrun](docs/limrun.md) and [security boundaries](SECURITY.md) for details in Chinese.

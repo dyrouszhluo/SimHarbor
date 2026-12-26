@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "name": "bookmark",
+  "goal": "Save a place and keep it in the journal across a cold launch.",
+  "editable": ["Sources/Beacon.swift", "Sources/HarborStore.swift"],
+  "maxAttempts": 5,
+  "scenarios": [
+    {
+      "name": "cold-launch",
+      "steps": [
+        {"op": "runtime.reset"},
+        {"op": "ui.wait", "args": {"target": "place.save", "label": "Save to journal"}},
+        {"op": "ui.tap", "args": {"target": "place.save"}},
+        {"op": "ui.wait", "args": {"target": "place.save", "label": "Saved to journal"}},
+        {"op": "app.launch"},
+        {"op": "ui.wait", "args": {"target": "place.save", "label": "Saved to journal", "timeoutMs": 3000}},
+        {"op": "runtime.wait", "args": {"where": {"storage.saved": true}}},
+        {"op": "ui.tap", "args": {"target": "journal.toggle"}},
+        {"op": "ui.wait", "args": {"target": "journal.saved", "label": "Point Reyes"}}
+      ]
+    }
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "default": "xcode",
+  "bundleId": "dev.simharbor.Beacon",
+  "touchrig": ["runtime", "gatt"],
+  "profiles": {
+    "xcode": {"kind": "xcode", "path": "Beacon.xcodeproj", "scheme": "Beacon"},
+    "bazel": {"kind": "bazel", "target": "//:Beacon"}
+  }
+}

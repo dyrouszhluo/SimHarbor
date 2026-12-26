@@ -1,0 +1,31 @@
+#!/bin/sh
+# Install a pinned Bazel launcher locally. Nothing is written to /usr/local or shell profiles.
+set -eu
+cd "$(dirname "$0")/.."
+version=v1.31.0
+case "$(uname -s)-$(uname -m)" in
+  Darwin-arm64)
+    platform=darwin-arm64
+    digest=c3e737c6728970d967a9b0a06d1314fe1b829224f13ffc2360b9b97dae8db0d8 ;;
+  Darwin-x86_64)
+    platform=darwin-amd64
+    digest=27d346ae674aed387a9b6b8f3b6ebd2aca43af9cf0f751b9544def0c95aeda67 ;;
+  *) echo "The iOS build worker needs a Mac." >&2; exit 1 ;;
+esac
+mkdir -p .tools/bin
+target=.tools/bin/bazelisk
+verify() {
+  printf '%s  %s\n' "$digest" "$1" | shasum -a 256 -c - >/dev/null
+}
+if [ -x "$target" ] && verify "$target"; then
+  echo "$target $version is ready."
+  exit 0
+fi
+part="$(mktemp .tools/bin/bazelisk.XXXXXXXX)"
+trap 'rm -f "$part"' EXIT
+curl --fail --show-error --location --retry 2 --proto '=https' --proto-redir '=https' \
+  "https://github.com/bazelbuild/bazelisk/releases/download/$version/bazelisk-$platform" -o "$part"
+verify "$part"
+chmod 755 "$part"
+mv "$part" "$target"
+echo "$target $version is ready."

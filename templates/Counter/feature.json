@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "name": "undo",
+  "goal": "Add a Subtract one button with accessibility identifier count.subtract. Stop at zero. Keep the existing increment button. Put the new button in a new SwiftUI view.",
+  "editable": ["Sources/App.swift"],
+  "creatable": ["Sources/SubtractButton.swift"],
+  "maxAttempts": 5,
+  "scenarios": [
+    {
+      "name": "lower-bound",
+      "steps": [
+        {"op":"runtime.reset"},
+        {"op":"ui.wait","args":{"target":"count.subtract","label":"Subtract one","timeoutMs":2000}},
+        {"op":"ui.tap","args":{"target":"count.subtract"}},
+        {"op":"runtime.wait","args":{"where":{"storage.count":0}}},
+        {"op":"ui.tap","args":{"target":"count.add"}},
+        {"op":"ui.tap","args":{"target":"count.add"}},
+        {"op":"ui.wait","args":{"target":"count.value","label":"2"}},
+        {"op":"ui.tap","args":{"target":"count.subtract"}},
+        {"op":"ui.wait","args":{"target":"count.value","label":"1"}},
+        {"op":"runtime.wait","args":{"where":{"storage.count":1}}}
+      ]
+    }
+  ]
+}

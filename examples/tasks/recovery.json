@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "name": "recovery",
+  "goal": "Show a forecast error on a failed request, then recover on retry.",
+  "editable": ["Sources/Beacon.swift", "Sources/HarborStore.swift"],
+  "maxAttempts": 5,
+  "scenarios": [
+    {
+      "name": "offline-retry",
+      "steps": [
+        {"op": "runtime.reset"},
+        {"op": "runtime.mock", "args": {"endpoint": "forecast", "outcome": "http-500"}},
+        {"op": "ui.tap", "args": {"target": "forecast.refresh"}},
+        {"op": "ui.wait", "args": {"target": "forecast.error", "label": "Forecast unavailable"}},
+        {"op": "runtime.wait", "args": {"where": {"network.forecast.hits": 1, "storage.forecast": "error"}}},
+        {"op": "runtime.mock", "args": {"endpoint": "forecast", "outcome": "timeout"}},
+        {"op": "ui.tap", "args": {"target": "forecast.refresh"}},
+        {"op": "ui.wait", "args": {"target": "forecast.error", "label": "Forecast timed out"}},
+        {"op": "runtime.mock", "args": {"endpoint": "forecast", "outcome": "success"}},
+        {"op": "ui.tap", "args": {"target": "forecast.refresh"}},
+        {"op": "runtime.wait", "args": {"where": {"network.forecast.hits": 3, "storage.forecast": "clear"}}},
+        {"op": "ui.wait", "args": {"target": "forecast.clear", "label": "Clear"}},
+        {"op": "ui.wait", "args": {"target": "forecast.error", "gone": true}}
+      ]
+    }
+  ]
+}

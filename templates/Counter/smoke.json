@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "name": "counter",
+  "goal": "Show the count after adding one and reopening the app.",
+  "editable": ["Sources/App.swift"],
+  "scenarios": [
+    {
+      "name": "persist",
+      "steps": [
+        {"op":"runtime.reset"},
+        {"op":"ui.tap","args":{"target":"count.add"}},
+        {"op":"ui.wait","args":{"target":"count.value","label":"1"}},
+        {"op":"app.launch"},
+        {"op":"runtime.wait","args":{"where":{"storage.count":1}}},
+        {"op":"ui.wait","args":{"target":"count.value","label":"1"}}
+      ]
+    }
+  ]
+}

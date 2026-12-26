@@ -1,0 +1,95 @@
+# 本地部署和边界
+
+**v0.1 默认在一台 Mac 上运行。** 一个实例独占一台新建的 iOS Simulator、工作区、构建目录、调试状态和回执数据库。网页、MCP 服务、Python 客户端和 Node 客户端都使用同一份操作契约。没有注册中心、后台常驻调度集群或第三方账号依赖。
+
+```mermaid
+flowchart TB
+    dev[本机开发者] --> cli[宿主 CLI]
+    model[任意 MCP 客户端] --> mcp[stdio MCP]
+    browser[网页或 HTTP / Python 客户端] -->|127.0.0.1 与临时令牌| gateway[原生或 Docker 网关]
+    policy[可选的本地或容器驱动] <-->|JSONL| loop[编程循环]
+    cli --> session[Mac 会话校验与实例锁]
+    mcp --> session
+    gateway <-->|受限操作与媒体分块| session
+    loop --> session
+    session --> evaluator[任务授权与独立验收]
+    evaluator --> builder
+    session --> builder[Xcode 或 Bazel]
+    session --> broker[实例进程]
+    broker --> ui[XCTest 与 LLDB DAP]
+    builder --> app[独立 iOS 模拟器]
+    ui --> app
+    session -->|simctl 与 TouchRig| app
+    evaluator --> receipts[工作区、证据、SQLite]
+    builder --> cache[本机 Bazel 磁盘缓存]
+```
+
+## 代码地图
+
+| 模块 | 职责 |
+| --- | --- |
+| [cli](../simharbor/cli.py)、[host](../simharbor/host.py) | 创建、分支、删除、原生 LLDB、指定验收、补丁导出。只有本地操作者可以直接调用 |
+| [contract](../simharbor/contract.py)、[specs](../simharbor/specs.py) | 操作元数据、基本类型和公开 JSON Schema |
+| [session](../simharbor/session.py)、[history](../simharbor/history.py) | 固定实例与任务，权限判断，独占锁，写操作回执和状态查询 |
+| [devices](../simharbor/devices.py)、[matrix](../simharbor/matrix.py) | 按实际 runtime 分配机型，设备归属校验，临时矩阵执行和证据搬迁 |
+| [workspace](../simharbor/workspace.py)、[build](../simharbor/build.py) | 工作区同步，Xcode、Bazel 和外部包，构建日志、dSYM 归档及缓存统计 |
+| [worker](../simharbor/worker.py)、[xcui](../simharbor/xcui.py)、[video](../simharbor/video.py) | 暂存 XCTest、调试和录制会话，空闲后自动退出，避免每个点击都重新编译 |
+| [runtime](../simharbor/runtime.py)、[interactions](../simharbor/interactions.py) | 进程指纹、应用控制、崩溃证据、状态断言、结构化 UI 与 TouchRig 通道 |
+| [assignment](../simharbor/assignment.py)、[agent](../simharbor/agent.py)、[flows](../simharbor/flows.py) | 写入范围、不可变任务、验收、复现与故障恢复 |
+| [learning](../simharbor/learning.py)、[driver](../simharbor/driver.py) | 本地检索、基准对照、驱动边界和决策预算 |
+| [api](../simharbor/api.py)、[gateway](../simharbor/gateway.py)、[mcp](../simharbor/mcp.py) | 同一控制面连接原生网页、容器、MCP 与 SDK |
+
+## 启动和隔离选项
+
+| 部署 | 命令 | 实际位置 |
+| --- | --- | --- |
+| 纯本机 | `./harbor serve demo` | 网关和执行器在 Mac，共享进程内调用 |
+| 已有 Docker | `./harbor serve demo --docker` | 网关在容器，Mac 通过容器 stdin/stdout 收发有类型请求 |
+| 项目专用虚拟机 | `./scripts/isolated serve demo` | Lima 启动 VZ Linux 虚拟机，在其中运行 Docker 网关。无需 Docker Desktop |
+| 隔离编程驱动 | `./scripts/isolated loop repair --example` | JSONL 驱动在断网容器内运行。宿主执行受限操作和验收 |
+| 其他 Agent | `./harbor connect demo --device-only` | 客户端在本机启动 stdio 进程，绑定一个沙盒，适用于本地 MCP 集成 |
+
+`./scripts/isolated start` 可预热引擎。`status` 查看虚拟机状态，`stop` 停机但保留虚拟机磁盘。首次使用需联网获取[指定版本的 Lima、Docker CLI、Buildx](../scripts/isolated)、Alpine、Docker Engine 和基础镜像。校验下载摘要，程序位于 `.tools/engine`，虚拟机数据放在当前数据根的 `lima/harbor`。不会写入全局的 Docker context。
+
+[专用 VZ 配置](../deploy/lima.yaml)提供 2 vCPU、2 GiB 内存、10 GiB 虚拟磁盘，不挂载 Mac 项目目录。容器以非 root 用户、只读文件系统、受限资源和移除额外 capabilities 的配置运行。Docker 网关仅在宿主 127.0.0.1 发布端口。驱动模式禁用容器网络。参见 [Lima VZ](https://lima-vm.io/docs/config/vmtype/vz/)、[Lima Docker](https://lima-vm.io/docs/examples/containers/docker/)、[Docker 运行参数](https://docs.docker.com/engine/containers/run/)和[端口发布](https://docs.docker.com/engine/network/port-publishing/)。
+
+[Dockerfile](../Dockerfile)只打包网页、请求代理和示例驱动，并使用 [.dockerignore](../.dockerignore)限制构建上下文。镜像通过标准输入接收短期令牌、端口和宿主响应。单独 `docker run` 缺少宿主会话，不会得到一台 iOS 设备。现有 Docker 方式应选本地 daemon。
+
+**受信任的 Mac 仍是执行主体。** Linux 容器中没有 macOS、Apple SDK、CoreSimulator 或编译农场。容器中的 Agent 看不到整个源码目录，但验收构建会执行工程代码。运行不可信代码前请使用专用且可丢弃的 Mac 环境。详见 [SECURITY.md](../SECURITY.md)。
+
+## 数据、并发和故障
+
+```text
+~/.simharbor/
+  instances/<name>/
+    state.json          设备、安装产物和当前任务索引
+    work/               mirror 或 copy 的源码
+    derived/            Xcode 中间结果
+    bazel/              单实例 output base
+    artifacts/<id>/     构建日志、应用、符号、测试结果
+    captures/           PNG 与已完成的 MP4
+    reviews/            冻结页面、控件和评审意见
+    flows/              临时重现场景
+    tasks/<id>/         冻结任务、初始源码、按尝试分开的报告和补丁
+    history.sqlite      幂等回执
+  cache/bazel/          同一信任域的共享缓存
+  evaluations.sqlite    跨实例汇总指标和候选文件路径
+  runs/<id>/            矩阵的报告与证据
+  lima/                 可选虚拟机
+```
+
+- `SIMHARBOR_HOME` 可改数据根。使用短路径，避开源仓库，按信任域划分。`./harbor path NAME` 输出具体目录。
+- 每个名称使用独占文件锁。写入时检查实例 ID、模拟器 UDID 和创建时的唯一名称。连接还会固定任务 ID。锁内不会同时执行两个修改，独立实例可并发。状态、日志和图像读取允许查看构建中的信息。
+- 录屏和 LLDB 等长状态由独立进程维护。默认空闲 180 秒退出，持有调试器时为 900 秒。一个实例只附加一个调试器。重装之前关闭旧 XCTest 代理，启动新 PID 时重新绑定，避免把点击送到旧应用。
+- 写请求的去重只能覆盖已提交的回执。遇到断线、进程被杀或部分写入时先检查状态。宿主可通过 `recover` 收尾中断的验收，保留阻塞记录。
+- `matrix` 最多接收 32 项机型配置与 4 个并发作业。先冻结一份经过过滤的源码，再分配独立的设备和工作副本。默认只验收。显式传入 JSONL 命令或驱动镜像才会在基线失败的作业上调用它。调用成本可能随作业数增长。
+- 矩阵在每个作业结束前归档各次尝试、截图、补丁和驱动操作记录，随后按实例 ID 清理。归档失败时尝试关机保留源码。`removed` 为 false 时查看 `archiveError`、`cleanupError` 或初始化错误，结合名称和实例 ID 核对。`runs` 下的证据可能含业务数据或补丁，需要按项目保留策略自行清理。
+
+## 后续扩展边界
+
+当前 [gateway.Pipe](../simharbor/gateway.py) 已将授权后的请求与实例执行分开。容器不能为请求指定另一个实例。若下一步部署到服务器，可以沿用 v1 操作契约，把本地管道替换为由 Mac worker 主动建立的双向认证连接。部署前仍需建设下列部分。
+
+1. 服务端管理用户与组织、短期凭证、按实例授权、审计、撤销、配额和任务租期。管理入口与单设备操作分开。
+2. worker 调度基于真实的 Xcode、runtime、硬件与空闲容量。对不可信工程分配可销毁的 macOS 执行环境。退出后清理凭证、临时文件与模拟器。
+3. 缓存先按信任域隔离，再评估共享远程缓存和 Bazel RBE。媒体与构建日志单独授权，明确保存期限和删除策略。
+4. 其他移动端后端可以复用任务、回执和证据。需要自行实现应用生命周期、语义树、动作、构建、调试及能力发现。当前没有 Android worker，也没有公开互联网服务入口。

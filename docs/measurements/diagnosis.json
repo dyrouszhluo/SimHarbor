@@ -1,0 +1,19 @@
+{
+  "state": "exited",
+  "diagnosis": {
+    "code": "APP_CRASHED",
+    "message": "Simulator app crashed with SIGTRAP at App.swift:21.",
+    "crash": {
+      "signal": "SIGTRAP",
+      "frames": [
+        {
+          "file": "App.swift",
+          "line": 21
+        }
+      ],
+      "symbolication": "matched",
+      "exception": "EXC_BREAKPOINT",
+      "architecture": "arm64"
+    }
+  }
+}

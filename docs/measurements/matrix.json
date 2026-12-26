@@ -1,0 +1,31 @@
+{
+  "passed": true,
+  "results": [
+    {
+      "device": "iPhone 16",
+      "runtime": "27.3",
+      "removed": true,
+      "status": "verified",
+      "digest": "baaf721541a0d1b5f9c7c9948fab74b64aa1e0a57089eb7687c6437fdd2d1106",
+      "source": "3e952c69d1b5a3e2588867d7a300ac9d329781c186b1c27ae8db5a0fc902aa4c",
+      "durationMs": 59211,
+      "assertions": [
+        6,
+        6
+      ]
+    },
+    {
+      "device": "iPad Pro 11-inch (M5)",
+      "runtime": "27.3",
+      "removed": true,
+      "status": "verified",
+      "digest": "baaf721541a0d1b5f9c7c9948fab74b64aa1e0a57089eb7687c6437fdd2d1106",
+      "source": "3e952c69d1b5a3e2588867d7a300ac9d329781c186b1c27ae8db5a0fc902aa4c",
+      "durationMs": 55387,
+      "assertions": [
+        6,
+        6
+      ]
+    }
+  ]
+}

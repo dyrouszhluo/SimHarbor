@@ -1,0 +1,48 @@
+{
+  "mode": "coding",
+  "experiment": "counter-fixture",
+  "passed": true,
+  "source": "3efc0dc98b01959b22974f86d0f2a61241983ed73ef9f4b17c026b5dfa660741",
+  "sameInputs": true,
+  "sameSolution": true,
+  "results": [
+    {
+      "device": "iPhone 16",
+      "runtime": "27.3",
+      "phase": "verified",
+      "attempts": 2,
+      "removed": true,
+      "repairedSource": "79601dbf7e83e027ae7e60f7c1638e76dee377cbba08a94816f737fb4001aa17",
+      "files": [
+        "Sources/App.swift",
+        "Sources/SubtractButton.swift"
+      ],
+      "decisions": 4,
+      "reads": 1,
+      "checks": [
+        5,
+        5
+      ],
+      "applyCheck": true
+    },
+    {
+      "device": "iPad Pro 11-inch (M5)",
+      "runtime": "27.3",
+      "phase": "verified",
+      "attempts": 2,
+      "removed": true,
+      "repairedSource": "79601dbf7e83e027ae7e60f7c1638e76dee377cbba08a94816f737fb4001aa17",
+      "files": [
+        "Sources/App.swift",
+        "Sources/SubtractButton.swift"
+      ],
+      "decisions": 4,
+      "reads": 1,
+      "checks": [
+        5,
+        5
+      ],
+      "applyCheck": true
+    }
+  ]
+}

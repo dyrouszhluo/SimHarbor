@@ -1,0 +1,23 @@
+minimumLimaVersion: 2.0.0
+base:
+- template:_images/alpine-3.23
+vmType: vz
+cpus: 2
+memory: 2GiB
+disk: 10GiB
+mounts: []
+containerd:
+  system: false
+  user: false
+provision:
+- mode: system
+  script: |
+    #!/bin/sh
+    set -eu
+    apk add --no-cache docker
+    addgroup "{{.User}}" docker
+    rc-update add docker default
+    rc-service docker start
+portForwards:
+- guestSocket: /var/run/docker.sock
+  hostSocket: "{{.Dir}}/sock/docker.sock"

@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light" />
+    <meta name="referrer" content="no-referrer" />
+    <title>SimHarbor</title>
+    <link rel="icon" href="/mark.svg" />
+    <link rel="stylesheet" href="/style.css" />
+    <script src="/app.js" type="module"></script>
+  </head>
+  <body>
+    <header>
+      <div class="brand"><img src="/mark.svg" width="31" height="31" alt="" />SimHarbor</div>
+      <span class="slash">/</span
+      ><span class="crumb"><i data-icon="box"></i><strong id="box">Sandbox</strong></span>
+      <span class="stretch"></span>
+      <span id="worker" class="worker"><b class="dot"></b>Connecting</span>
+      <button class="border" id="connect"><i data-icon="terminal"></i>Connect agent</button>
+    </header>
+    <main>
+      <aside id="sidebar">
+        <section>
+          <h2>Application</h2>
+          <div class="app-profile">
+            <div class="app-icon" id="app-icon"><i data-icon="layers"></i></div>
+            <div class="truncate">
+              <strong id="app">No app</strong><small class="truncate" id="bundle">Waiting for worker</small>
+            </div>
+          </div>
+          <div class="recipe" id="recipe"></div>
+          <div class="row build">
+            <button class="primary" id="run">
+              <i data-icon="play"></i><span id="run-label">Build &amp; Run</span><kbd>⌘ ↵</kbd>
+            </button>
+            <button class="border icon" id="stop" title="Terminate app" aria-label="Terminate app">
+              <i data-icon="stop"></i>
+            </button>
+          </div>
+          <button class="action" id="launch"><i data-icon="restart"></i>Relaunch app</button>
+          <button class="action" id="test"><i data-icon="test"></i>Run tests</button>
+        </section>
+        <section>
+          <h2>Simulator</h2>
+          <div class="model">
+            <i data-icon="phone"></i>
+            <div><strong id="device">iOS Simulator</strong><small id="ios">—</small></div>
+            <b class="dot" id="power"></b>
+          </div>
+          <div class="action static">
+            <i data-icon="sun"></i>Appearance
+            <div class="switch compact" id="appearance">
+              <button title="Light" aria-label="Light" data-style="light"><i data-icon="sun"></i></button>
+              <button title="Dark" aria-label="Dark" data-style="dark"><i data-icon="moon"></i></button>
+            </div>
+          </div>
+          <button class="action" id="link"><i data-icon="link"></i>Open URL<i data-icon="right"></i></button>
+          <button class="action" id="location">
+            <i data-icon="location"></i>Location<i data-icon="right"></i>
+          </button>
+          <button class="action" id="privacy">
+            <i data-icon="shield"></i>Permissions<i data-icon="right"></i>
+          </button>
+        </section>
+        <section class="latest">
+          <h2>Last build</h2>
+          <div class="result" id="result">No builds yet</div>
+          <button class="action" id="build-log">
+            <i data-icon="file"></i>Build log<i data-icon="right"></i>
+          </button>
+        </section>
+      </aside>
+      <section id="stage">
+        <div class="stage-top">
+          <button class="live border" id="live"><b class="dot"></b><span>Connecting</span></button>
+          <div class="stretch"></div>
+          <button class="icon" id="expand" title="Toggle focus mode" aria-label="Toggle focus mode">
+            <i data-icon="expand"></i>
+          </button>
+        </div>
+        <div class="viewport" id="viewport">
+          <div id="phone" hidden>
+            <img id="screen" alt="Live iOS Simulator" draggable="false" />
+            <div id="highlight" hidden></div>
+          </div>
+          <div class="stage-message" id="loading">
+            <i data-icon="phone"></i><strong id="loading-title">Connecting to simulator</strong>
+            <p id="loading-detail"></p>
+          </div>
+        </div>
+        <div class="tray">
+          <button class="icon" id="home" title="Home screen" aria-label="Home screen">
+            <i data-icon="home"></i>
+          </button>
+          <button class="icon" id="activate" title="Bring app to front" aria-label="Bring app to front">
+            <i data-icon="focus"></i>
+          </button>
+          <span></span>
+          <button class="icon" id="comment" title="Add review note" aria-label="Add review note">
+            <i data-icon="comment"></i>
+          </button>
+          <button class="icon" id="shot" title="Save screenshot" aria-label="Save screenshot">
+            <i data-icon="camera"></i>
+          </button>
+          <button class="icon" id="video" title="Record video" aria-label="Record video">
+            <i data-icon="video"></i>
+          </button>
+        </div>
+        <div class="progress" id="progress" hidden><span></span><strong>Running</strong></div>
+      </section>
+      <aside id="details">
+        <nav id="tabs" aria-label="Tools">
+          <button data-tab="inspect" class="active">Inspect</button>
+          <button data-tab="agent">Agent</button>
+          <button data-tab="debug">Debug</button>
+          <button data-tab="logs">Logs</button>
+        </nav>
+        <div class="tab" id="inspect">
+          <div class="bar">
+            <div class="switch" id="inspect-mode">
+              <button class="active" data-mode="elements"><i data-icon="layers"></i>Elements</button>
+              <button data-mode="runtime"><i data-icon="pulse"></i>Runtime</button>
+            </div>
+            <button class="icon" id="refresh" title="Refresh inspector" aria-label="Refresh inspector">
+              <i data-icon="refresh"></i>
+            </button>
+          </div>
+          <div class="tab" id="elements">
+            <label class="search"
+              ><i data-icon="search"></i
+              ><input id="query" type="search" placeholder="Find by label or ID" aria-label="Filter elements"
+            /></label>
+            <div class="count">
+              <span id="count">Accessibility tree</span
+              ><label><input type="checkbox" id="named" />IDs only</label>
+            </div>
+            <div class="scroll" id="nodes"></div>
+          </div>
+          <div id="runtime" class="scroll padded" hidden></div>
+        </div>
+        <div class="tab scroll padded" id="agent" hidden></div>
+        <div class="tab scroll padded" id="debug" hidden></div>
+        <div class="tab" id="logs" hidden>
+          <div class="bar">
+            <div class="switch" id="log-mode">
+              <button class="active" data-log="events">Actions</button>
+              <button data-log="app.logs">App</button>
+              <button data-log="build.log">Build</button>
+              <button data-log="app.status">Process</button>
+            </div>
+            <button class="icon" id="reload" title="Refresh logs" aria-label="Refresh logs">
+              <i data-icon="refresh"></i>
+            </button>
+          </div>
+          <div class="scroll" id="log-list"></div>
+        </div>
+      </aside>
+    </main>
+    <nav id="layout" aria-label="Layout">
+      <button data-layout="project"><i data-icon="box"></i>Project</button>
+      <button data-layout="screen" class="active"><i data-icon="phone"></i>Simulator</button>
+      <button data-layout="tools"><i data-icon="layers"></i>Tools</button>
+    </nav>
+    <div id="toast" role="status" hidden></div>
+    <dialog id="dialog"><div id="dialog-body"></div></dialog>
+  </body>
+</html>

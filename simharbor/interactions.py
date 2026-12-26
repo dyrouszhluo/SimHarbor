@@ -1,0 +1,223 @@
+"""Typed interactions, bounded observations, and assertions over actual state."""
+
+import tempfile
+import time
+import uuid
+from pathlib import Path
+from urllib.parse import urlsplit
+
+from . import runtime
+from .common import encode, mkdir, sim
+from .devices import path_for
+from .errors import Failure, require
+from .video import record
+from .worker import debug, require_running, rpc
+
+
+def screenshot(state, destination=None):
+    path = destination or (mkdir(path_for(state["name"]) / "captures") / (uuid.uuid4().hex + ".png"))
+    sim("io", state["udid"], "screenshot", "--type=png", path)
+    return {"path": str(path), "size": path.stat().st_size}
+
+
+def frame(state):
+    # Some simctl versions treat "-" as a filename despite the help text.
+    with tempfile.TemporaryDirectory(prefix="frame-", dir=path_for(state["name"])) as folder:
+        path = Path(folder) / "screen.jpg"
+        sim("io", state["udid"], "screenshot", "--type=jpeg", path, timeout=10)
+        return path.read_bytes()
+
+
+def tree(state, compact=False, limit=500, **options):
+    result = rpc(state, "ui", command={"action": "tree"})
+    all_nodes = result["nodes"]
+    query = options.get("filter", "").casefold()
+    nodes = []
+    for node in all_nodes:
+        if compact and not (node["id"] or node["label"]):
+            continue
+        if query and query not in " ".join([node["id"], node["label"], node.get("value", "")]).casefold():
+            continue
+        nodes.append(
+            {
+                k: v
+                for k, v in node.items()
+                if not (compact and k in ("frame", "parent", "enabled") or (query and k == "parent"))
+            }
+        )
+    return {
+        "nodes": nodes[:limit],
+        "screen": result["screen"],
+        "total": len(all_nodes),
+        "truncated": result["truncated"] or len(nodes) > limit,
+    }
+
+
+def matches(row, args):
+    return all(
+        row.get(field) == args[key]
+        for key, field in (("target", "id"), ("label", "label"), ("value", "value"))
+        if key in args
+    )
+
+
+def read_path(data, key):
+    """Use exact paths, including literal dots in registered endpoint and storage names."""
+    if key in ("route", "login.status", "login.alias"):
+        return data["route"] if key == "route" else data["login"][key.split(".")[1]]
+    namespace, _, name = key.partition(".")
+    if namespace == "storage" and name in data["storage"]:
+        return data["storage"][name]
+    if namespace == "network":
+        endpoint, _, metric = name.rpartition(".")
+        if endpoint in data["network"] and metric in ("hits", "misses", "outcome"):
+            return data["network"][endpoint][metric]
+    raise Failure("UNKNOWN_FIELD", "The app did not register this public state path.", 2, field=key)
+
+
+def wait_for(state, op, args):
+    deadline = time.monotonic() + args.get("timeoutMs", 5000) / 1000
+    if op == "ui.wait":
+        require(args.get("target") or args.get("label"), "wait selector")
+    else:
+        require(
+            0 < len(args["where"]) <= 16
+            and all(type(v) in (str, bool, int, type(None)) for v in args["where"].values()),
+            "where",
+        )
+    while True:
+        if op == "ui.wait":
+            snapshot = tree(state)
+            found = [row for row in snapshot["nodes"] if matches(row, args)]
+            if not found and args.get("gone") and snapshot["truncated"]:
+                raise Failure("INCOMPLETE_TREE", "Cannot prove absence in a truncated tree.", 3)
+            if bool(found) != args.get("gone", False):
+                return {"matched": True, "count": len(found), "element": found[0] if found else None}
+            actual = [
+                row.get("label")
+                for row in snapshot["nodes"]
+                if row.get("label") and (not args.get("target") or row["id"] == args["target"])
+            ][:14]
+            expected = {k: v for k, v in args.items() if k != "timeoutMs"}
+        else:
+            data = runtime.sdk(state, "runtime", paused=lambda: require_running(debug(state)))
+            expected = args["where"]
+            actual = {k: read_path(data, k) for k in expected}
+            if all(type(actual[k]) is type(v) and actual[k] == v for k, v in expected.items()):
+                return {"matched": True, "observed": actual}
+        if time.monotonic() >= deadline:
+            raise Failure(
+                "ASSERTION_FAILED",
+                f"{op} did not match before its deadline.",
+                1,
+                expected=expected,
+                actual=actual,
+            )
+        time.sleep(0.15)
+
+
+def settle(state, stableMs=300, timeoutMs=5000):
+    require(timeoutMs >= stableMs, "stability window")
+    deadline = time.monotonic() + timeoutMs / 1000
+    prior, since, samples = None, 0.0, 0
+    while time.monotonic() <= deadline:
+        current = tree(state)
+        samples += 1
+        if current != prior:
+            prior, since = current, time.monotonic()
+        elif time.monotonic() - since >= stableMs / 1000:
+            return {
+                "stable": True,
+                "samples": samples,
+                "total": current["total"],
+                "truncated": current["truncated"],
+            }
+        time.sleep(0.1)
+    raise Failure("UI_NOT_STABLE", "The accessibility tree kept changing. Wait for a specific element.", 3)
+
+
+def scroll_to(state, args):
+    require(("target" in args) != ("label" in args), "one target ID or one label")
+    selector = {k: args[k] for k in ("target", "label") if k in args}
+    maximum = args.get("maxSwipes", 4)
+    for swipes in range(maximum + 1):
+        try:
+            rpc(state, "ui", command={"action": "check", **selector})
+            return {"matched": True, "swipes": swipes, **selector}
+        except Failure as exc:
+            if swipes:
+                exc.details["swipes"] = swipes
+                if exc.details.get("written") == "none":
+                    exc.details["written"] = "partial"
+            if swipes == maximum or exc.code not in ("ELEMENT_NOT_FOUND", "ELEMENT_NOT_HITTABLE"):
+                raise
+        rpc(state, "ui", command={"action": "swipe", "direction": args.get("direction", "up")})
+
+
+def interaction(state, op, args):
+    udid = state["udid"]
+    if op in ("ui.wait", "runtime.wait"):
+        return wait_for(state, op, args)
+    if op == "ui.settle":
+        return settle(state, **args)
+    if op == "ui.scrollTo":
+        return scroll_to(state, args)
+    if op == "ui.tree":
+        return tree(state, **args)
+    if op.startswith("ui."):
+        if op in ("ui.tap", "ui.press", "ui.type", "ui.check"):
+            require(("target" in args) != ("label" in args), "one target ID or one label")
+        return rpc(state, "ui", command={"action": op[3:], **args})
+    if op.startswith("runtime.") or op == "gatt":
+        channel, action, params = (
+            ("runtime", op[8:], args) if op != "gatt" else ("gatt", args["action"], args.get("params"))
+        )
+        return runtime.sdk(state, channel, action, params, paused=lambda: require_running(debug(state)))
+    if op == "app.status":
+        return runtime.process_status(state, **args)
+    if op == "app.logs":
+        return runtime.logs(state, **args)
+    if op == "app.url":
+        url = args["url"]
+        require(url.isprintable() and urlsplit(url).scheme not in ("", "file", "data", "javascript"), "app URL")
+        sim("openurl", udid, url)
+    elif op == "app.push":
+        payload = encode(args["payload"]).encode()
+        require("aps" in args["payload"] and len(payload) <= 4096, "push payload")
+        sim("push", udid, runtime.installed(state)["bundleId"], "-", stdin=payload)
+    elif op == "device.statusBar":
+        options = [
+            "override",
+            "--time",
+            "9:41",
+            "--batteryLevel",
+            "100",
+            "--batteryState",
+            "charged",
+            "--wifiMode",
+            "active",
+            "--wifiBars",
+            "3",
+            "--cellularMode",
+            "active",
+            "--cellularBars",
+            "4",
+        ]
+        sim("status_bar", udid, *(options if args["mode"] == "preview" else ["clear"]))
+    elif op == "device.appearance":
+        sim("ui", udid, "appearance", args["style"])
+    elif op == "device.privacy":
+        sim("privacy", udid, args["action"], args["service"], runtime.installed(state)["bundleId"])
+    elif op == "device.location":
+        if args:
+            require(len(args) == 2, "latitude and longitude")
+            sim("location", udid, "set", f"{args['latitude']},{args['longitude']}")
+        else:
+            sim("location", udid, "clear")
+    elif op == "screenshot":
+        return screenshot(state)
+    elif op == "record":
+        return record(state, args["seconds"])
+    else:
+        raise Failure("UNSUPPORTED_OPERATION", "Unknown device operation.")
+    return {"ok": True}

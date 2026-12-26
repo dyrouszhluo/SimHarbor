@@ -1,0 +1,44 @@
+#!/usr/bin/env python3
+"""Compare fresh output bases without disturbing an existing Bazel action cache."""
+
+import json
+import os
+import sys
+import tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+from simharbor.host import EXAMPLE  # noqa: E402
+from simharbor.session import manage, provision  # noqa: E402
+from simharbor.workspace import configure  # noqa: E402
+
+
+def compare():
+    # Only this probe uses the temporary home. It never boots the simulator.
+    rows = []
+    cfg = configure(EXAMPLE, profile="bazel", mode="copy")
+    for name in ["empty", "shared"]:
+        box = provision(name, cfg, start=False)
+        try:
+            build = box.call("build")
+            rows.append(
+                {
+                    "cache": name,
+                    "durationMs": build["durationMs"],
+                    "source": build["source"],
+                    "bundleId": build["bundleId"],
+                    **build["cache"],
+                }
+            )
+        finally:
+            manage(name, "rm", discard=True)
+    equal = rows[0]["source"] == rows[1]["source"] and rows[0]["bundleId"] == rows[1]["bundleId"]
+    print(json.dumps({"sameInputs": equal, "results": rows}, indent=2))
+    return equal and rows[1]["diskHits"] > 0
+
+
+if __name__ == "__main__":
+    with tempfile.TemporaryDirectory(prefix="simharbor-") as scratch:
+        os.environ["SIMHARBOR_HOME"] = scratch
+        raise SystemExit(0 if compare() else 1)

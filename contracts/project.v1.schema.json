@@ -1,0 +1,115 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "simharbor.json v1",
+  "type": "object",
+  "properties": {
+    "version": {
+      "const": 1
+    },
+    "profiles": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9_-]{1,48}$"
+      },
+      "minProperties": 1,
+      "additionalProperties": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "const": "xcode"
+              },
+              "path": {
+                "type": "string",
+                "pattern": "\\.(xcodeproj|xcworkspace)$"
+              },
+              "scheme": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 256
+              },
+              "configuration": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 256
+              },
+              "flags": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": [
+              "kind",
+              "path",
+              "scheme"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "const": "bazel"
+              },
+              "target": {
+                "type": "string",
+                "pattern": "^//[A-Za-z0-9_./+-]*(?::[A-Za-z0-9_./+-]+)?$"
+              },
+              "tests": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "^//[A-Za-z0-9_./+-]*(?::[A-Za-z0-9_./+-]+)?$"
+                }
+              },
+              "flags": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": [
+              "kind",
+              "target"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      }
+    },
+    "default": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]{1,48}$"
+    },
+    "bundleId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 256
+    },
+    "exclude": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "touchrig": {
+      "type": "array",
+      "items": {
+        "enum": [
+          "runtime",
+          "gatt"
+        ]
+      }
+    }
+  },
+  "required": [
+    "version",
+    "profiles"
+  ],
+  "additionalProperties": false
+}
