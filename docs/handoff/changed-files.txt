@@ -1,0 +1,123 @@
+ M Makefile
+ M clients/node/operations.d.mts
+ M contracts/call.v1.schema.json
+ M contracts/operations.v1.json
+ M contracts/task.v1.schema.json
+ M docs/android.md
+ M simharbor/Bridge/Bridge.swift
+ M simharbor/android.py
+ M simharbor/android_console.py
+ M simharbor/android_device.py
+ M simharbor/android_mcp.py
+ M simharbor/cli.py
+ M simharbor/contract.py
+ M simharbor/flows.py
+ M simharbor/interactions.py
+ M simharbor/runtime.py
+ M simharbor/scaffold.py
+ M simharbor/web/app.js
+ M simharbor/web/index.html
+ M simharbor/web/style.css
+ M simharbor/web/ui.js
+ M tests/test_android.py
+ M tests/test_android_mcp.py
+?? docs/harmony.md
+?? docs/ios-files.md
+?? docs/ios-notifications.md
+?? docs/ios-profiling.md
+?? docs/ios-storekit.md
+?? docs/onboarding.md
+?? docs/testing-tools.md
+?? examples/Relay/App.swift
+?? examples/Relay/arrival.apns
+?? examples/Storefront/Info.plist
+?? examples/Storefront/Products.storekit
+?? examples/Storefront/Sources/Storefront.swift
+?? examples/Storefront/Storefront.xcodeproj/project.pbxproj
+?? examples/Storefront/Storefront.xcodeproj/xcshareddata/xcschemes/Storefront.xcscheme
+?? examples/Storefront/Tests/StorefrontTests.swift
+?? examples/Storefront/simharbor.json
+?? examples/mobile-tests/daybook.test.mjs
+?? examples/mobile-tests/daybook.yaml
+?? scripts/mobile-test
+?? scripts/smoke-notifications
+?? scripts/storekit-test
+?? simharbor/android_actions.py
+?? simharbor/android_apk.py
+?? simharbor/android_files.py
+?? simharbor/android_monitor.py
+?? simharbor/android_record.py
+?? simharbor/harmony.py
+?? simharbor/harmony_device.py
+?? simharbor/harmony_emulator.py
+?? simharbor/harmony_mcp.py
+?? simharbor/harmony_tools.py
+?? simharbor/ios_apps.py
+?? simharbor/ios_device.py
+?? simharbor/ios_files.py
+?? simharbor/ios_profile.py
+?? simharbor/ios_storekit.py
+?? simharbor/ios_tools.py
+?? simharbor/mobile_test.py
+?? simharbor/notifications.py
+?? simharbor/pixelcheck.py
+?? simharbor/pngcodec.py
+?? simharbor/scan.py
+?? simharbor/trio.py
+?? simharbor/trio_journey.py
+?? simharbor/trio_project.py
+?? simharbor/trio_report.css
+?? simharbor/trio_report.py
+?? simharbor/trio_runner.py
+?? templates/Harmony/.gitignore
+?? templates/Harmony/AppScope/app.json5
+?? templates/Harmony/AppScope/resources/base/element/string.json
+?? templates/Harmony/AppScope/resources/base/media/app_icon.svg
+?? templates/Harmony/build-profile.json5
+?? templates/Harmony/entry/build-profile.json5
+?? templates/Harmony/entry/hvigorfile.ts
+?? templates/Harmony/entry/oh-package.json5
+?? templates/Harmony/entry/src/main/ets/entryability/EntryAbility.ets
+?? templates/Harmony/entry/src/main/ets/pages/Index.ets
+?? templates/Harmony/entry/src/main/module.json5
+?? templates/Harmony/entry/src/main/resources/base/element/color.json
+?? templates/Harmony/entry/src/main/resources/base/profile/main_pages.json
+?? templates/Harmony/hvigor/hvigor-config.json5
+?? templates/Harmony/hvigorfile.ts
+?? templates/Harmony/oh-package.json5
+?? templates/Trio/README.md
+?? templates/Trio/android/.gitignore
+?? templates/Trio/android/app/build.gradle
+?? templates/Trio/android/app/src/main/AndroidManifest.xml
+?? templates/Trio/android/app/src/main/java/dev/simharbor/shell/MainActivity.java
+?? templates/Trio/android/app/src/main/res/values/styles.xml
+?? templates/Trio/android/build.gradle
+?? templates/Trio/android/gradle.properties
+?? templates/Trio/android/settings.gradle
+?? templates/Trio/blank.json
+?? templates/Trio/blank/app.js
+?? templates/Trio/blank/style.css
+?? templates/Trio/ios/App.swift
+?? templates/Trio/ios/UITests.swift
+?? templates/Trio/ios/smoke.json
+?? templates/Trio/ledger.json
+?? templates/Trio/ledger/app.js
+?? templates/Trio/ledger/style.css
+?? templates/Trio/shared/Manrope-LICENSE.txt
+?? templates/Trio/shared/Manrope.woff2
+?? templates/Trio/shared/index.html
+?? tests/test_android_actions.py
+?? tests/test_android_monitor.py
+?? tests/test_harmony.py
+?? tests/test_harmony_emulator.py
+?? tests/test_harmony_mcp.py
+?? tests/test_ios_files.py
+?? tests/test_ios_notifications.py
+?? tests/test_ios_profile.py
+?? tests/test_ios_storekit.py
+?? tests/test_ios_tools.py
+?? tests/test_mobile_test.py
+?? tests/test_pixelcheck.py
+?? tests/test_pngcodec.py
+?? tests/test_scan.py
+?? tests/test_trio.py

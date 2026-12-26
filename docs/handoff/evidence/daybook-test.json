@@ -1,0 +1,18 @@
+{
+  "ok": true,
+  "data": {
+    "kind": "xcode",
+    "operation": "test",
+    "started": "2026-12-26T15:52:15.771+00:00",
+    "status": "passed",
+    "source": "8fc0a129906d15029fd384f05d240f192d5f9500b6606bd5970d6c5566b1c771",
+    "tests": {
+      "passedTests": 1,
+      "failedTests": 0,
+      "skippedTests": 0,
+      "totalTestCount": 1
+    },
+    "durationMs": 18513,
+    "replayed": false
+  }
+}

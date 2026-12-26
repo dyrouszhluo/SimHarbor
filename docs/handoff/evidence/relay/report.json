@@ -1,0 +1,45 @@
+{
+  "passed": true,
+  "observed": [
+    {
+      "target": "alerts.enable",
+      "label": "Enable notifications"
+    },
+    {
+      "target": "alerts.status",
+      "label": "On"
+    },
+    {
+      "target": "bag.pending",
+      "label": "Waiting for an assignment"
+    },
+    {
+      "target": "alerts.received",
+      "label": "RL204 baggage update"
+    },
+    {
+      "target": "alerts.opened",
+      "label": "No alert opened"
+    },
+    {
+      "target": "alerts.opened",
+      "label": "RL204 baggage update"
+    },
+    {
+      "target": "bag.destination",
+      "label": "Carousel B7"
+    },
+    {
+      "target": "alerts.opened",
+      "label": "RL204 carousel change"
+    },
+    {
+      "target": "bag.destination",
+      "label": "Carousel C2"
+    }
+  ],
+  "removed": true,
+  "device": "iPhone 18 Pro",
+  "ios": "27.3",
+  "durationMs": 179452
+}

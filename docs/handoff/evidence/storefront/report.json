@@ -1,0 +1,17 @@
+{
+  "passed": true,
+  "removed": true,
+  "productID": "dev.simharbor.Storefront.atlas",
+  "displayPrice": "4.99",
+  "device": "iPhone 18 Pro",
+  "ios": "27.3",
+  "cases": [
+    "testAskToBuyApproval",
+    "testAskToBuyDeclined",
+    "testCatalog",
+    "testPurchaseAndRestore",
+    "testPurchaseFailure",
+    "testRefundRevokesAccess"
+  ],
+  "durationMs": 354167
+}

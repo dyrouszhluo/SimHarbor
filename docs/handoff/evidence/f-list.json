@@ -1,0 +1,15 @@
+{
+  "ok": true,
+  "data": {
+    "bundleId": "dev.example.daybook",
+    "path": "Documents",
+    "entries": [
+      {
+        "path": "Documents/test-entry.json",
+        "kind": "file",
+        "bytes": 33
+      }
+    ],
+    "truncated": false
+  }
+}

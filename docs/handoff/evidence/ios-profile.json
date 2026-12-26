@@ -1,0 +1,42 @@
+{
+  "ok": true,
+  "data": {
+    "bundleId": "dev.example.daybook",
+    "started": "2026-12-26T16:15:16.058+00:00",
+    "seconds": 5,
+    "sections": {
+      "stacks": {
+        "status": "captured",
+        "truncated": false
+      },
+      "perf": {
+        "status": "captured",
+        "peakRssBytes": 388186112,
+        "samples": 6
+      },
+      "logs": {
+        "status": "captured",
+        "lines": 1
+      },
+      "memory": {
+        "status": "captured",
+        "truncated": false
+      },
+      "heap": {
+        "status": "captured",
+        "truncated": false
+      },
+      "lsof": {
+        "status": "captured",
+        "truncated": false
+      },
+      "leaks": {
+        "status": "captured",
+        "truncated": false,
+        "leakCount": 52
+      }
+    },
+    "phase": "captured",
+    "finished": "2026-12-26T16:15:55.106+00:00"
+  }
+}

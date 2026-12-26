@@ -1,0 +1,9 @@
+{
+  "ok": true,
+  "data": {
+    "bundleId": "dev.example.daybook",
+    "path": "Documents/test-entry.json",
+    "bytes": 33,
+    "sha256": "5c8b0ca73b3adb124ad1356dc0d845a0d6953bedede44c0ef73fc61c176b9ebf"
+  }
+}

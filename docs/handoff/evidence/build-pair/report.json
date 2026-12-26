@@ -1,0 +1,28 @@
+{
+  "action": "build",
+  "name": "Daybook",
+  "bundle": "dev.example.daybook",
+  "started": "2026-12-26T16:10:28.803+00:00",
+  "platforms": {
+    "ios": {
+      "phase": "built",
+      "device": "iPhone 18 Pro",
+      "runtime": "27.3",
+      "profile": "xcode",
+      "contentSha256": "0920497adfff159ca04af7005a6dc28a569369927b5b609408fd2a0711d02ee1",
+      "released": true,
+      "durationMs": 13364
+    },
+    "android": {
+      "phase": "built",
+      "runtime": "AOSP 35",
+      "contentSha256": "0920497adfff159ca04af7005a6dc28a569369927b5b609408fd2a0711d02ee1",
+      "sha256": "7782bca85e3aca57d2e8b3948e5b728f7c837da931c396626c98f5710a7aa717",
+      "released": true,
+      "durationMs": 6739
+    }
+  },
+  "phase": "built",
+  "source": "0920497adfff159ca04af7005a6dc28a569369927b5b609408fd2a0711d02ee1",
+  "finished": "2026-12-26T16:10:48.909+00:00"
+}

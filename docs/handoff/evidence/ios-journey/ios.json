@@ -1,0 +1,158 @@
+{
+  "started": "2026-12-26T16:13:42.176+00:00",
+  "source": "0920497adfff159ca04af7005a6dc28a569369927b5b609408fd2a0711d02ee1",
+  "steps": [
+    {
+      "expect": [
+        "$84.20",
+        "3 expenses",
+        "Add expense"
+      ],
+      "capture": "start"
+    },
+    {
+      "tap": "Add expense"
+    },
+    {
+      "expect": [
+        "Category",
+        "Travel",
+        "Backspace"
+      ]
+    },
+    {
+      "tap": "Travel"
+    },
+    {
+      "tap": "1"
+    },
+    {
+      "tap": "2"
+    },
+    {
+      "tap": "."
+    },
+    {
+      "tap": "5"
+    },
+    {
+      "tap": "0"
+    },
+    {
+      "expect": [
+        "12.50",
+        "Save expense"
+      ],
+      "capture": "amount"
+    },
+    {
+      "tap": "Save expense"
+    },
+    {
+      "expect": [
+        "$96.70",
+        "4 expenses",
+        "Travel Personal expense $12.50",
+        "21%"
+      ],
+      "capture": "saved"
+    },
+    {
+      "relaunch": true
+    },
+    {
+      "expect": [
+        "$96.70",
+        "4 expenses",
+        "Travel Personal expense $12.50",
+        "21%"
+      ],
+      "capture": "reopened"
+    },
+    {
+      "tap": "Travel Personal expense $12.50"
+    },
+    {
+      "expect": [
+        "$12.50",
+        "Remove expense"
+      ]
+    },
+    {
+      "tap": "Remove expense"
+    },
+    {
+      "expect": [
+        "$84.20",
+        "3 expenses",
+        "Undo"
+      ]
+    },
+    {
+      "tap": "Undo"
+    },
+    {
+      "expect": [
+        "$96.70",
+        "4 expenses",
+        "Travel Personal expense $12.50"
+      ],
+      "capture": "restored"
+    }
+  ],
+  "assertions": 24,
+  "captures": {
+    "start": {
+      "path": "start.ios.png",
+      "crop": [
+        0,
+        209,
+        1206,
+        2288
+      ],
+      "sha256": "e5630501b7267d99494dc4c8a63590f7023ed0c56144fc3273be844fa1091ab4"
+    },
+    "amount": {
+      "path": "amount.ios.png",
+      "crop": [
+        0,
+        209,
+        1206,
+        2288
+      ],
+      "sha256": "d106a70fae49dc5a30a4f97c02b7365d9f6d11631dba93455d598c01ffdf5cc8"
+    },
+    "saved": {
+      "path": "saved.ios.png",
+      "crop": [
+        0,
+        209,
+        1206,
+        2288
+      ],
+      "sha256": "8fa8b875b2ca308668e9226cfb2fe9dcf6001a6dc0e7caf1b3c84512eb683359"
+    },
+    "reopened": {
+      "path": "reopened.ios.png",
+      "crop": [
+        0,
+        209,
+        1206,
+        2288
+      ],
+      "sha256": "8fa8b875b2ca308668e9226cfb2fe9dcf6001a6dc0e7caf1b3c84512eb683359"
+    },
+    "restored": {
+      "path": "restored.ios.png",
+      "crop": [
+        0,
+        209,
+        1206,
+        2288
+      ],
+      "sha256": "8fa8b875b2ca308668e9226cfb2fe9dcf6001a6dc0e7caf1b3c84512eb683359"
+    }
+  },
+  "phase": "verified",
+  "durationMs": 73821
+}

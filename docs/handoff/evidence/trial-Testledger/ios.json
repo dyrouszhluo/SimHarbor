@@ -1,0 +1,17 @@
+{
+  "device": "iPhone 18 Pro",
+  "runtime": "27.3",
+  "profile": "xcode",
+  "contentSha256": "0920497adfff159ca04af7005a6dc28a569369927b5b609408fd2a0711d02ee1",
+  "phase": "running",
+  "steps": [],
+  "assertions": 0,
+  "captures": {},
+  "step": 1,
+  "released": true,
+  "error": {
+    "code": "APP_NOT_FOREGROUND",
+    "message": "XCTest could not complete tree. Read the current UI tree.",
+    "written": "none"
+  }
+}

@@ -1,0 +1,158 @@
+{
+  "started": "2026-12-26T16:18:18.406+00:00",
+  "source": "24749dc503272480c42984f2da7fafe81307bd5da1f03578a9498a992adbe520",
+  "steps": [
+    {
+      "expect": [
+        "$84.20",
+        "3 expenses",
+        "Add expense"
+      ],
+      "capture": "start"
+    },
+    {
+      "tap": "Add expense"
+    },
+    {
+      "expect": [
+        "Category",
+        "Travel",
+        "Backspace"
+      ]
+    },
+    {
+      "tap": "Travel"
+    },
+    {
+      "tap": "1"
+    },
+    {
+      "tap": "2"
+    },
+    {
+      "tap": "."
+    },
+    {
+      "tap": "5"
+    },
+    {
+      "tap": "0"
+    },
+    {
+      "expect": [
+        "12.50",
+        "Save expense"
+      ],
+      "capture": "amount"
+    },
+    {
+      "tap": "Save expense"
+    },
+    {
+      "expect": [
+        "$96.70",
+        "4 expenses",
+        "Travel Personal expense $12.50",
+        "21%"
+      ],
+      "capture": "saved"
+    },
+    {
+      "relaunch": true
+    },
+    {
+      "expect": [
+        "$96.70",
+        "4 expenses",
+        "Travel Personal expense $12.50",
+        "21%"
+      ],
+      "capture": "reopened"
+    },
+    {
+      "tap": "Travel Personal expense $12.50"
+    },
+    {
+      "expect": [
+        "$12.50",
+        "Remove expense"
+      ]
+    },
+    {
+      "tap": "Remove expense"
+    },
+    {
+      "expect": [
+        "$84.20",
+        "3 expenses",
+        "Undo"
+      ]
+    },
+    {
+      "tap": "Undo"
+    },
+    {
+      "expect": [
+        "$96.70",
+        "4 expenses",
+        "Travel Personal expense $12.50"
+      ],
+      "capture": "restored"
+    }
+  ],
+  "assertions": 24,
+  "captures": {
+    "start": {
+      "path": "start.android.png",
+      "crop": [
+        0,
+        150,
+        1080,
+        2049
+      ],
+      "sha256": "b08600f288a8a32ee27b22d54e3c9acd741a7fe4adaef52e641755d439334820"
+    },
+    "amount": {
+      "path": "amount.android.png",
+      "crop": [
+        0,
+        150,
+        1080,
+        2049
+      ],
+      "sha256": "77f7969f2845f8db31136f778267b374d55121188f02962924de8ca3edd25057"
+    },
+    "saved": {
+      "path": "saved.android.png",
+      "crop": [
+        0,
+        150,
+        1080,
+        2049
+      ],
+      "sha256": "b5777b2c7386faf45931f95b9476a512a438df4f135f513b702e3e7c0694ff82"
+    },
+    "reopened": {
+      "path": "reopened.android.png",
+      "crop": [
+        0,
+        150,
+        1080,
+        2049
+      ],
+      "sha256": "b5777b2c7386faf45931f95b9476a512a438df4f135f513b702e3e7c0694ff82"
+    },
+    "restored": {
+      "path": "restored.android.png",
+      "crop": [
+        0,
+        150,
+        1080,
+        2049
+      ],
+      "sha256": "b5777b2c7386faf45931f95b9476a512a438df4f135f513b702e3e7c0694ff82"
+    }
+  },
+  "phase": "verified",
+  "durationMs": 52094
+}

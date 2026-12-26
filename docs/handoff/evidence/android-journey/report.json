@@ -1,0 +1,191 @@
+{
+  "action": "verify",
+  "name": "Daybook",
+  "bundle": "dev.example.daybook",
+  "started": "2026-12-26T16:10:59.337+00:00",
+  "platforms": {
+    "android": {
+      "phase": "verified",
+      "runtime": "AOSP 35",
+      "contentSha256": "0920497adfff159ca04af7005a6dc28a569369927b5b609408fd2a0711d02ee1",
+      "sha256": "8ac21cad68bf0efbb859c8434961c25cc0c1eb95b30b7a8f40428adcf9ecd419",
+      "steps": [
+        {
+          "expect": [
+            "$84.20",
+            "3 expenses",
+            "Add expense"
+          ],
+          "capture": "start"
+        },
+        {
+          "tap": "Add expense"
+        },
+        {
+          "expect": [
+            "Category",
+            "Travel",
+            "Backspace"
+          ]
+        },
+        {
+          "tap": "Travel"
+        },
+        {
+          "tap": "1"
+        },
+        {
+          "tap": "2"
+        },
+        {
+          "tap": "."
+        },
+        {
+          "tap": "5"
+        },
+        {
+          "tap": "0"
+        },
+        {
+          "expect": [
+            "12.50",
+            "Save expense"
+          ],
+          "capture": "amount"
+        },
+        {
+          "tap": "Save expense"
+        },
+        {
+          "expect": [
+            "$96.70",
+            "4 expenses",
+            "Travel Personal expense $12.50",
+            "21%"
+          ],
+          "capture": "saved"
+        },
+        {
+          "relaunch": true
+        },
+        {
+          "expect": [
+            "$96.70",
+            "4 expenses",
+            "Travel Personal expense $12.50",
+            "21%"
+          ],
+          "capture": "reopened"
+        },
+        {
+          "tap": "Travel Personal expense $12.50"
+        },
+        {
+          "expect": [
+            "$12.50",
+            "Remove expense"
+          ]
+        },
+        {
+          "tap": "Remove expense"
+        },
+        {
+          "expect": [
+            "$84.20",
+            "3 expenses",
+            "Undo"
+          ]
+        },
+        {
+          "tap": "Undo"
+        },
+        {
+          "expect": [
+            "$96.70",
+            "4 expenses",
+            "Travel Personal expense $12.50"
+          ],
+          "capture": "restored"
+        }
+      ],
+      "assertions": 24,
+      "captures": {
+        "start": {
+          "path": "start.android.png",
+          "crop": [
+            0,
+            150,
+            1080,
+            2049
+          ],
+          "sha256": "765dbd172cf227ab4a44c3d6f8cb6251ea0a74153d7426d0496cb3d8bf194e7a"
+        },
+        "amount": {
+          "path": "amount.android.png",
+          "crop": [
+            0,
+            150,
+            1080,
+            2049
+          ],
+          "sha256": "c0465c7c2ba1d6e450f285f13a01cc829a54d7083b2d25904e366ae0137deac3"
+        },
+        "saved": {
+          "path": "saved.android.png",
+          "crop": [
+            0,
+            150,
+            1080,
+            2049
+          ],
+          "sha256": "904320c47fb45f95be7e640c919e9cca8595befec3089e04e70ebd50166a44bd"
+        },
+        "reopened": {
+          "path": "reopened.android.png",
+          "crop": [
+            0,
+            150,
+            1080,
+            2049
+          ],
+          "sha256": "904320c47fb45f95be7e640c919e9cca8595befec3089e04e70ebd50166a44bd"
+        },
+        "restored": {
+          "path": "restored.android.png",
+          "crop": [
+            0,
+            150,
+            1080,
+            2049
+          ],
+          "sha256": "904320c47fb45f95be7e640c919e9cca8595befec3089e04e70ebd50166a44bd"
+        }
+      },
+      "released": true,
+      "durationMs": 84632
+    }
+  },
+  "phase": "verified",
+  "source": "0920497adfff159ca04af7005a6dc28a569369927b5b609408fd2a0711d02ee1",
+  "flow": "c563ca94b248ebb3d345b61dafcd028fb415e61fb787c05a4a4cbdb184592aeb",
+  "checkpoints": [
+    "start",
+    "amount",
+    "saved",
+    "reopened",
+    "restored"
+  ],
+  "comparisons": [],
+  "comparisonSettings": {
+    "size": [
+      390,
+      740
+    ],
+    "tolerance": 20,
+    "max_fraction": 0.04,
+    "max_mean": 5.0
+  },
+  "consistent": null,
+  "finished": "2026-12-26T16:12:23.973+00:00",
+  "passed": true
+}
