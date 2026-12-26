@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "viewport": [390, 740],
+  "steps": [
+    {"expect": ["$84.20", "3 expenses", "Add expense"], "capture": "start"},
+    {"tap": "Add expense"},
+    {"expect": ["Category", "Travel", "Backspace"]},
+    {"tap": "Travel"},
+    {"tap": "1"},
+    {"tap": "2"},
+    {"tap": "."},
+    {"tap": "5"},
+    {"tap": "0"},
+    {"expect": ["12.50", "Save expense"], "capture": "amount"},
+    {"tap": "Save expense"},
+    {"expect": ["$96.70", "4 expenses", "Travel Personal expense $12.50", "21%"], "capture": "saved"},
+    {"relaunch": true},
+    {"expect": ["$96.70", "4 expenses", "Travel Personal expense $12.50", "21%"], "capture": "reopened"},
+    {"tap": "Travel Personal expense $12.50"},
+    {"expect": ["$12.50", "Remove expense"]},
+    {"tap": "Remove expense"},
+    {"expect": ["$84.20", "3 expenses", "Undo"]},
+    {"tap": "Undo"},
+    {"expect": ["$96.70", "4 expenses", "Travel Personal expense $12.50"], "capture": "restored"}
+  ]
+}

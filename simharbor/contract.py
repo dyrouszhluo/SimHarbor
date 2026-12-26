@@ -146,6 +146,13 @@ op(
     {"waitMs": integer(0, 20000)},
 )
 op("app.logs", "Read recent logs for the launched PID.", {"seconds": integer(1, 600), "lines": integer(1, 200)})
+op("app.info", "Confirm installed app identity and any published versions, excluding private container paths.")
+op(
+    "app.metrics",
+    "Sample macOS CPU percentage and resident bytes for the verified launch. CPU is smoothed, not a hang verdict.",
+    {"samples": integer(1, 20), "intervalMs": integer(100, 500)},
+    provider="harness",
+)
 op(
     "app.url",
     "Open an app link or web URL inside this simulator.",
@@ -153,12 +160,54 @@ op(
     ["url"],
     writes=True,
 )
-op("app.push", "Simulate a notification for the installed app.", {"payload": OBJECT}, ["payload"], writes=True)
+op(
+    "app.push",
+    "Inject an APNs JSON payload into the installed simulator app. Acceptance by simctl does not confirm delivery.",
+    {"payload": OBJECT},
+    ["payload"],
+    writes=True,
+)
 op(
     "device.appearance",
     "Set the simulator appearance.",
     {"style": string("light", "dark")},
     ["style"],
+    writes=True,
+)
+op(
+    "device.textSize",
+    "Set the simulator's Dynamic Type size and read it back.",
+    {
+        "size": string(
+            "extra-small",
+            "small",
+            "medium",
+            "large",
+            "extra-large",
+            "extra-extra-large",
+            "extra-extra-extra-large",
+            "accessibility-medium",
+            "accessibility-large",
+            "accessibility-extra-large",
+            "accessibility-extra-extra-large",
+            "accessibility-extra-extra-extra-large",
+        )
+    },
+    ["size"],
+    writes=True,
+)
+op(
+    "device.increaseContrast",
+    "Set Increase Contrast on the simulator and read it back.",
+    {"enabled": BOOL},
+    ["enabled"],
+    writes=True,
+)
+op(
+    "device.biometric",
+    "Simulate enrollment or respond to a pending Face ID or Touch ID prompt. Assert app behavior separately.",
+    {"action": string("enroll", "unenroll", "faceMatch", "faceNoMatch", "touchMatch", "touchNoMatch")},
+    ["action"],
     writes=True,
 )
 op(
@@ -174,6 +223,25 @@ op(
     {"latitude": number(-90, 90), "longitude": number(-180, 180)},
     writes=True,
 )
+op(
+    "device.route",
+    "Start 2–100 simulated location waypoints. Speed is in m/s, interval in seconds. Use device.routeStop to clear.",
+    {
+        "waypoints": {
+            "type": "array",
+            "items": schema(
+                {"latitude": number(-90, 90), "longitude": number(-180, 180)}, ["latitude", "longitude"]
+            ),
+            "minItems": 2,
+            "maxItems": 100,
+        },
+        "speed": number(0.1, 500),
+        "interval": number(0.2, 60),
+    },
+    ["waypoints"],
+    writes=True,
+)
+op("device.routeStop", "Stop any simulated route and clear the device's location override.", writes=True)
 op(
     "device.privacy",
     "Change a simulator permission. iOS may stop the app. Prefer before launch. Inspect appState and nextOperation.",
@@ -218,6 +286,22 @@ op(
     "Finish one recording and return the MP4 artifact path.",
     {"recordingId": string(limit=32)},
     ["recordingId"],
+    writes=True,
+)
+op(
+    "ui.notificationPermission",
+    "Answer the foreground app's visible iOS notification prompt. Supports English and Chinese.",
+    {"decision": string("allow", "deny")},
+    ["decision"],
+    provider="xcuitest",
+    writes=True,
+)
+op(
+    "ui.openNotification",
+    "Tap a visible notification banner for this app by exact title. Check the resulting screen separately.",
+    {"title": TEXT},
+    ["title"],
+    provider="xcuitest",
     writes=True,
 )
 op(
@@ -500,6 +584,13 @@ op(
 
 def details(name):
     """Compact, operation-specific hints discovered on demand by a model."""
+    if name == "app.push":
+        return {
+            "example": {"payload": {"aps": {"alert": {"title": "Arrival", "body": "Your flight landed."}}}},
+            "maxBytes": 4096,
+            "transport": "local simctl push",
+            "verify": "Prepare notification permission, then assert app state with ui.wait or runtime.wait.",
+        }
     if name == "debug":
         from .touchrig.debugger import OPTIONAL, REQUIRED
 

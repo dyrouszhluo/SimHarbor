@@ -17,6 +17,7 @@ GRADLE_VERSION = "8.11.1"
 TOOLS = Path(__file__).resolve().parents[1] / ".tools/android"
 PACKAGE = re.compile(r"[A-Za-z][A-Za-z0-9_]*(?:\.[A-Za-z][A-Za-z0-9_]*)+")
 AVD = re.compile(r"harbor_[0-9a-f]{16}")
+MODULE = re.compile(r"[A-Za-z][A-Za-z0-9_-]{0,63}")
 
 
 def tools():
@@ -78,6 +79,7 @@ def doctor():
             missing.append(f"Gradle {GRADLE_VERSION}")
     return {
         "ready": not missing,
+        "apkReady": not set(missing).difference({"gradle", f"Gradle {GRADLE_VERSION}", "javac", "platform"}),
         "gradleSource": None
         if "gradle" in missing
         else ("repository" if paths["gradle"] == TOOLS / f"gradle-{GRADLE_VERSION}/bin/gradle" else "PATH"),
@@ -130,20 +132,20 @@ def process_matches(pid, pattern):
 
 def wait_for_exit(running, attempts, interval, message):
     """Only poll after a confirmed shutdown request. Never send a second stop."""
+    uncertain = None
     for _ in range(attempts):
         time.sleep(interval)
         try:
             if not running():
                 return
         except Failure as exc:
-            # ps can lose the command while a process is exiting. Accept only
-            # confirmed absence on a second observation. No action on an unknown PID.
+            # Under load ps can lose the command for several samples as the process
+            # exits. Keep polling for absence within the original shutdown budget.
             if exc.code not in {"UNOWNED_DEVICE", "PROCESS_UNKNOWN"}:
                 raise
-            time.sleep(0.2)
-            if running():
-                raise
-            return
+            uncertain = uncertain or exc
+    if uncertain:
+        raise uncertain
     raise Failure("STOP_FAILED", message, 3)
 
 
@@ -161,6 +163,13 @@ class Device:
                 and AVD.fullmatch(state["avd"])
                 and isinstance(state.get("project"), str)
                 and Path(state["project"]).is_absolute()
+                and isinstance(state.get("module", "app"), str)
+                and MODULE.fullmatch(state.get("module", "app"))
+                and (
+                    "apkDigest" not in state
+                    or (isinstance(state["apkDigest"], str) and re.fullmatch("[0-9a-f]{64}", state["apkDigest"]))
+                )
+                and isinstance(state.get("tunnels", {}), dict)
                 and isinstance(state.get("package"), str)
                 and PACKAGE.fullmatch(state["package"])
                 and type(state.get("port")) is int
@@ -211,18 +220,31 @@ class Device:
             "ANDROID_SERIAL": self.serial,
         }
 
-    def create(self, project, package):
+    def create(self, project, package, *, module="app", apk_digest=None):
         require(PACKAGE.fullmatch(package), "package")
+        require(MODULE.fullmatch(module), "module")
         path = Path(project).expanduser().resolve()
-        require(any((path / f"app/build.gradle{ext}").is_file() for ext in ("", ".kts")), "project")
+        if apk_digest is None:
+            require(
+                any((path / module / f"build.gradle{ext}").is_file() for ext in ("", ".kts"))
+                and (path / module).resolve().parent == path,
+                "Gradle application module",
+            )
+        else:
+            require(module == "app" and re.fullmatch("[0-9a-f]{64}", apk_digest), "APK binding")
         if self.state:
-            if self.state["project"] != str(path) or self.state["package"] != package:
+            if (
+                self.state["project"] != str(path)
+                or self.state["package"] != package
+                or self.state.get("module", "app") != module
+                or self.state.get("apkDigest") != apk_digest
+            ):
                 raise Failure(
-                    "ALREADY_EXISTS", "A different Android project is bound. Use another SIMHARBOR_HOME."
+                    "ALREADY_EXISTS", "A different Android project or APK is bound. Use another SIMHARBOR_HOME."
                 )
             return
         report = doctor()
-        if not report["ready"]:
+        if not report["apkReady" if apk_digest else "ready"]:
             raise Failure("TOOL_MISSING", "Run scripts/android-setup first.", 3, missing=report["missing"])
         port, server = free_ports()
         self.state = {
@@ -232,6 +254,10 @@ class Device:
             "port": port,
             "serverPort": server,
         }
+        if apk_digest:
+            self.state["apkDigest"] = apk_digest
+        elif module != "app":
+            self.state["module"] = module
         self.base.mkdir(mode=0o700)
         (self.base / ".owner").write_text(self.state["avd"])
         mkdir(Path(self.env["ANDROID_AVD_HOME"]))
@@ -329,6 +355,7 @@ class Device:
                 ) from exc
         else:
             self.state["port"], self.state["serverPort"] = free_ports()
+        self.state.pop("tunnels", None)
         server = self.spawn(
             "server",
             [
@@ -438,6 +465,7 @@ class Device:
                 raise Failure("STOP_FAILED", "Emulator still running. Instance data retained.", 3)
             self.state.pop("emulator", None)
             self.state.pop("server", None)
+            self.state.pop("tunnels", None)
             write_json(self.file, self.state)
             if remove:
                 shutil.rmtree(self.base)

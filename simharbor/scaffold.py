@@ -33,7 +33,7 @@ def new(destination, name=None, bundle=None, *, template="counter", title=None, 
     require(
         all(
             p.is_file()
-            and p.suffix.lower() in {".mp4", ".mov", ".png", ".jpg", ".jpeg", ".wav", ".aac", ".m4a", ".json"}
+            and p.suffix.lower() in {".mp4", ".mov", ".png", ".jpg", ".jpeg", ".wav", ".aac", ".m4a", ".json", ".html"}
             for p in assets
         ),
         "resource",

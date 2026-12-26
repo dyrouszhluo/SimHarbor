@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "steps": [
+    {"expect": ["__APP__", "Start"], "capture": "start"},
+    {"tap": "Start"},
+    {"expect": ["__APP__", "Ready"], "capture": "ready"}
+  ]
+}

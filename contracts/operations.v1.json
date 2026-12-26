@@ -195,6 +195,41 @@
       "scope": "device",
       "writes": false
     },
+    "app.info": {
+      "description": "Confirm installed app identity and any published versions, excluding private container paths.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "provider": "simctl",
+      "scope": "device",
+      "writes": false
+    },
+    "app.metrics": {
+      "description": "Sample macOS CPU percentage and resident bytes for the verified launch. CPU is smoothed, not a hang verdict.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "samples": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 20
+          },
+          "intervalMs": {
+            "type": "integer",
+            "minimum": 100,
+            "maximum": 500
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "provider": "harness",
+      "scope": "device",
+      "writes": false
+    },
     "app.url": {
       "description": "Open an app link or web URL inside this simulator.",
       "inputSchema": {
@@ -216,7 +251,7 @@
       "writes": true
     },
     "app.push": {
-      "description": "Simulate a notification for the installed app.",
+      "description": "Inject an APNs JSON payload into the installed simulator app. Acceptance by simctl does not confirm delivery.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -231,7 +266,20 @@
       },
       "provider": "simctl",
       "scope": "device",
-      "writes": true
+      "writes": true,
+      "example": {
+        "payload": {
+          "aps": {
+            "alert": {
+              "title": "Arrival",
+              "body": "Your flight landed."
+            }
+          }
+        }
+      },
+      "maxBytes": 4096,
+      "transport": "local simctl push",
+      "verify": "Prepare notification permission, then assert app state with ui.wait or runtime.wait."
     },
     "device.appearance": {
       "description": "Set the simulator appearance.",
@@ -250,6 +298,86 @@
         },
         "required": [
           "style"
+        ],
+        "additionalProperties": false
+      },
+      "provider": "simctl",
+      "scope": "device",
+      "writes": true
+    },
+    "device.textSize": {
+      "description": "Set the simulator's Dynamic Type size and read it back.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "size": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256,
+            "enum": [
+              "extra-small",
+              "small",
+              "medium",
+              "large",
+              "extra-large",
+              "extra-extra-large",
+              "extra-extra-extra-large",
+              "accessibility-medium",
+              "accessibility-large",
+              "accessibility-extra-large",
+              "accessibility-extra-extra-large",
+              "accessibility-extra-extra-extra-large"
+            ]
+          }
+        },
+        "required": [
+          "size"
+        ],
+        "additionalProperties": false
+      },
+      "provider": "simctl",
+      "scope": "device",
+      "writes": true
+    },
+    "device.increaseContrast": {
+      "description": "Set Increase Contrast on the simulator and read it back.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "enabled"
+        ],
+        "additionalProperties": false
+      },
+      "provider": "simctl",
+      "scope": "device",
+      "writes": true
+    },
+    "device.biometric": {
+      "description": "Simulate enrollment or respond to a pending Face ID or Touch ID prompt. Assert app behavior separately.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256,
+            "enum": [
+              "enroll",
+              "unenroll",
+              "faceMatch",
+              "faceNoMatch",
+              "touchMatch",
+              "touchNoMatch"
+            ]
+          }
+        },
+        "required": [
+          "action"
         ],
         "additionalProperties": false
       },
@@ -297,6 +425,68 @@
             "maximum": 180
           }
         },
+        "required": [],
+        "additionalProperties": false
+      },
+      "provider": "simctl",
+      "scope": "device",
+      "writes": true
+    },
+    "device.route": {
+      "description": "Start 2–100 simulated location waypoints. Speed is in m/s, interval in seconds. Use device.routeStop to clear.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "waypoints": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "latitude": {
+                  "type": "number",
+                  "minimum": -90,
+                  "maximum": 90
+                },
+                "longitude": {
+                  "type": "number",
+                  "minimum": -180,
+                  "maximum": 180
+                }
+              },
+              "required": [
+                "latitude",
+                "longitude"
+              ],
+              "additionalProperties": false
+            },
+            "minItems": 2,
+            "maxItems": 100
+          },
+          "speed": {
+            "type": "number",
+            "minimum": 0.1,
+            "maximum": 500
+          },
+          "interval": {
+            "type": "number",
+            "minimum": 0.2,
+            "maximum": 60
+          }
+        },
+        "required": [
+          "waypoints"
+        ],
+        "additionalProperties": false
+      },
+      "provider": "simctl",
+      "scope": "device",
+      "writes": true
+    },
+    "device.routeStop": {
+      "description": "Stop any simulated route and clear the device's location override.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
         "required": [],
         "additionalProperties": false
       },
@@ -428,6 +618,50 @@
         "additionalProperties": false
       },
       "provider": "simctl",
+      "scope": "device",
+      "writes": true
+    },
+    "ui.notificationPermission": {
+      "description": "Answer the foreground app's visible iOS notification prompt. Supports English and Chinese.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "decision": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256,
+            "enum": [
+              "allow",
+              "deny"
+            ]
+          }
+        },
+        "required": [
+          "decision"
+        ],
+        "additionalProperties": false
+      },
+      "provider": "xcuitest",
+      "scope": "device",
+      "writes": true
+    },
+    "ui.openNotification": {
+      "description": "Tap a visible notification banner for this app by exact title. Check the resulting screen separately.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          }
+        },
+        "required": [
+          "title"
+        ],
+        "additionalProperties": false
+      },
+      "provider": "xcuitest",
       "scope": "device",
       "writes": true
     },
@@ -1232,9 +1466,14 @@
         "app.terminate",
         "app.url",
         "device.appearance",
+        "device.biometric",
+        "device.increaseContrast",
         "device.location",
         "device.privacy",
+        "device.route",
+        "device.routeStop",
         "device.statusBar",
+        "device.textSize",
         "gatt",
         "runtime.inspect",
         "runtime.mock",
@@ -1246,6 +1485,8 @@
         "ui.check",
         "ui.drag",
         "ui.home",
+        "ui.notificationPermission",
+        "ui.openNotification",
         "ui.point",
         "ui.press",
         "ui.rotate",

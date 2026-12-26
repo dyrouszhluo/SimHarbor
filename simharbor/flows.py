@@ -8,6 +8,7 @@ from . import devices, interactions, runtime
 from .common import mkdir, now, write_json
 from .contract import OPS, validate
 from .errors import Failure, require
+from .notifications import encoded_payload
 from .touchrig.reports import redact
 
 ASSERTIONS = {"ui.wait", "runtime.wait", "ui.check"}
@@ -31,6 +32,8 @@ def validate_steps(steps, *, acceptance=False):
         name = item["op"]
         args = item.get("args", {})
         validate(args, OPS[name].inputs)
+        if name == "app.push":
+            encoded_payload(args["payload"])
         if name == "ui.wait":
             require(args.get("target") or args.get("label"), "selector")
         if name == "runtime.wait":

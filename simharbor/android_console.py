@@ -18,13 +18,15 @@ class AndroidConsole:
             android.check_movie(movie)
         self.movie = movie
         self.home = Path(home).expanduser().resolve()
-        self.identity = self._identity(Device(self.home))
+        device = Device(self.home)
+        self.identity = self._identity(device)
+        self.apk_only = "apkDigest" in device.state
 
     @staticmethod
     def _identity(device):
         if not device.state:
             raise Failure("NOT_FOUND", "Run android up before opening the console.", 3)
-        return tuple(device.state[k] for k in ("avd", "project", "package"))
+        return tuple(device.state.get(k) for k in ("avd", "project", "package", "apkDigest", "module"))
 
     @contextlib.contextmanager
     def _device(self):

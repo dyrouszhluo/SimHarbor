@@ -1,0 +1,151 @@
+#!/usr/bin/env python3
+"""Run a real local notification round trip on a new disposable iOS Simulator."""
+
+import argparse
+import os
+import shutil
+import signal
+import sys
+import tempfile
+import time
+import uuid
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+from simharbor import devices, scaffold  # noqa: E402
+from simharbor.common import encode, parse_json, write_json  # noqa: E402
+from simharbor.errors import Failure  # noqa: E402
+from simharbor.session import manage, provision  # noqa: E402
+from simharbor.workspace import configure  # noqa: E402
+
+SAMPLE = ROOT / "examples/Relay"
+NAME = "relay"
+
+
+def create(path):
+    def customize(folder):
+        shutil.copyfile(SAMPLE / "App.swift", folder / "Sources/App.swift")
+        manifest = folder / "simharbor.json"
+        write_json(manifest, {**parse_json(manifest.read_bytes()), "touchrig": []})
+        smoke = folder / "Tasks/smoke.json"
+        task = parse_json(smoke.read_bytes())
+        task.update(name="relay", goal="Show a pending baggage assignment on launch.")
+        task["scenarios"][0]["steps"][0]["args"]["target"] = "bag.pending"
+        write_json(smoke, task)
+
+    return scaffold.new(path, "Relay", "dev.simharbor.Relay", template="blank", customize=customize)
+
+
+def exercise(box, folder, report):
+    def check(target, label):
+        box.call("ui.wait", {"target": target, "label": label, "timeoutMs": 30000})
+        report["observed"].append({"target": target, "label": label})
+
+    def capture(name):
+        shutil.copyfile(box.call("screenshot")["path"], folder / (name + ".png"))
+        report["captures"].append(name + ".png")
+
+    check("alerts.enable", "Enable notifications")
+    box.call("ui.tap", {"target": "alerts.enable"})
+    # On a freshly booted simulator usernotificationsd can still be initializing.
+    # Wait again only when XCTest confirmed that it never pressed a button.
+    deadline = time.monotonic() + 180
+    while True:
+        try:
+            box.call("ui.notificationPermission", {"decision": "allow"})
+            break
+        except Failure as exc:
+            if (
+                exc.code != "NOTIFICATION_NOT_FOUND"
+                or exc.details.get("written") != "none"
+                or time.monotonic() >= deadline
+            ):
+                raise
+    check("alerts.status", "On")
+    check("bag.pending", "Waiting for an assignment")
+    capture("authorized")
+    payload = parse_json((SAMPLE / "arrival.apns").read_bytes())
+    title = payload["aps"]["alert"]["title"]
+    box.call("app.push", {"payload": payload}, "arrived")
+    check("alerts.received", title)
+    check("alerts.opened", "No alert opened")
+    capture("banner")
+    box.call("ui.openNotification", {"title": title})
+    check("alerts.opened", title)
+    check("bag.destination", "Carousel B7")
+    capture("opened")
+
+    # A different title and destination rule out stale foreground state.
+    box.call("ui.home")
+    title = "RL204 carousel change"
+    payload["aps"]["alert"].update(title=title, body="Your claim area has changed.")
+    payload["carousel"] = "C2"
+    box.call("app.push", {"payload": payload}, "changed")
+    box.call("ui.openNotification", {"title": title})
+    check("alerts.opened", title)
+    check("bag.destination", "Carousel C2")
+    capture("updated")
+
+
+def run(args):
+    folder = Path(tempfile.mkdtemp(prefix="simharbor-notifications-")).resolve()
+    os.environ["SIMHARBOR_HOME"] = str(folder / "home")
+    identity = uuid.uuid4().hex
+    project = folder / "Relay"
+    report = {"passed": False, "folder": str(folder), "observed": [], "captures": [], "removed": False}
+    print(f"Notification evidence: {folder}", file=sys.stderr, flush=True)
+    started = time.monotonic()
+    box = None
+    completed = False
+    try:
+        create(project)
+        box = provision(NAME, configure(project), args.device, args.runtime, identity=identity)
+        state = box.state()
+        report.update(device=state["device"], ios=state["runtime"])
+        box.call("run")
+        # Warm XCTest before timing the first UI assertion.
+        box.call("ui.tree", {"limit": 1})
+        exercise(box, folder, report)
+        completed = True
+    except (Failure, OSError, KeyboardInterrupt) as exc:
+        report["error"] = exc.public() if isinstance(exc, Failure) else {"message": str(exc) or "Interrupted"}
+        if box and isinstance(exc, Failure):
+            try:
+                shutil.copyfile(box.call("screenshot")["path"], folder / "failed.png")
+            except (Failure, OSError):
+                pass
+    finally:
+        try:
+            if (devices.path_for(NAME) / "state.json").is_file():
+                manage(NAME, "rm", identity=identity)
+            report["removed"] = True
+        except (Failure, OSError) as exc:
+            report["cleanupError"] = str(exc)
+        report["durationMs"] = round((time.monotonic() - started) * 1000)
+        report["passed"] = completed and report["removed"] and "error" not in report
+        write_json(folder / "report.json", report)
+    print(encode(report))
+    return 0 if report["passed"] else 1
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--device")
+    parser.add_argument("--runtime")
+    parser.add_argument("--create", metavar="DIRECTORY", help="only generate a reusable Relay project")
+    args = parser.parse_args()
+    if args.create:
+        if args.device or args.runtime:
+            parser.error("--create does not use a simulator")
+        try:
+            print(encode(create(args.create)))
+        except (Failure, OSError) as exc:
+            parser.error(str(exc))
+        return 0
+    signal.signal(signal.SIGTERM, signal.default_int_handler)
+    return run(args)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

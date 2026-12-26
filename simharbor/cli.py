@@ -21,6 +21,7 @@ OPERATIONS = {
     "describe": "describe",
     "events": "events",
     "logs": "app.logs",
+    "appinfo": "app.info",
     "tree": "ui.tree",
     "tap": "ui.tap",
     "screenshot": "screenshot",
@@ -41,9 +42,13 @@ def parser():
     root.add_argument("--version", action="version", version=__version__)
     root.add_argument("--pretty", action="store_true", help="indent JSON results")
     commands = root.add_subparsers(dest="cmd", required=True)
-    from . import android
+    from . import android, harmony, ios_files, scan, trio
 
     android.register(commands)
+    harmony.register(commands)
+    ios_files.register(commands)
+    scan.register(commands)
+    trio.register(commands)
 
     def cmd(name, help_text, *, box=True):
         p = commands.add_parser(name, help=help_text, description=help_text)
@@ -111,6 +116,46 @@ def parser():
         p.add_argument("--mode", choices=("mirror", "copy", "live"), default="mirror")
     p = cmd("media", "Import local photos, movies or test vCards into this simulator library")
     p.add_argument("files", nargs="+")
+    p = cmd("push", "Simulate a notification for the installed app with local simctl, without contacting APNs")
+    source_args = p.add_mutually_exclusive_group(required=True)
+    source_args.add_argument("--file", metavar="PATH", help="raw .apns or JSON fixture, or - for stdin")
+    source_args.add_argument("--json", metavar="JSON", help="inline APNs object with an aps key")
+    source_args.add_argument("--alert", metavar="BODY", help="build a simple alert from its text")
+    p.add_argument("--title", help="optional title for --alert")
+    p.add_argument("--request-id", help="stable key for one simulated notification")
+    p = cmd("route", "Simulate waypoints on this iOS device or clear the simulated location")
+    route = p.add_mutually_exclusive_group(required=True)
+    route.add_argument(
+        "--point", nargs=2, action="append", type=float, metavar=("LAT", "LON"), help="repeat 2–100 times"
+    )
+    route.add_argument("--stop", action="store_true", help="stop any route and clear the location override")
+    p.add_argument("--speed", type=float, help="meters per second (default 20)")
+    p.add_argument("--interval", type=float, help="seconds per update (default 1)")
+    p.add_argument("--request-id", help="stable receipt key for one route action")
+    p = cmd("notify", "Post or get/set a Darwin notification under the installed app's bundle ID")
+    p.add_argument("action", choices=("post", "get", "set"))
+    p.add_argument("key", help="name suffix, for example demo.event")
+    p.add_argument("value", nargs="?", help="unsigned integer, only for set")
+    p = cmd("defaults", "Access one installed app preference in a development simulator")
+    p.add_argument("action", choices=("read", "write", "delete"))
+    p.add_argument("key")
+    p.add_argument("value", nargs="?", help="JSON string, integer or boolean, only for write")
+    p = cmd("clipboard", "Write text to the simulator pasteboard. Disable automatic pasteboard sync first.")
+    p.add_argument("--text", required=True)
+    p = cmd("profile", "Capture private diagnostics for a running development simulator app")
+    p.add_argument("--seconds", type=int, default=5, help="sampling window, 1–60 seconds (default 5)")
+    p.add_argument(
+        "--include",
+        default="perf",
+        help="comma-separated perf,stacks,logs,memory,heap,lsof,leaks or all (default perf)",
+    )
+    cmd("list-apps", "List user-installed apps on this managed simulator")
+    p = cmd("uninstall", "Delete the bound app and its local data from this development simulator")
+    p.allow_abbrev = False
+    p.add_argument("--confirm-bundle", required=True, help="exact installed bundle ID")
+    p = cmd("reset-keychain", "Erase the entire managed development simulator's keychain for all apps")
+    p.allow_abbrev = False
+    p.add_argument("--confirm-udid", required=True, help="exact simulator UDID from harbor status")
     p = cmd("install", "Stage and install a simulator package")
     p.add_argument("package")
     p = cmd("launch", "Launch the installed app with optional arguments or environment")
@@ -287,6 +332,22 @@ def operation(args):
 
 def handle(args, remainder):
     command = args.cmd
+    if command == "trio":
+        from . import trio
+
+        return trio.handle(args)
+    if command == "files":
+        from . import ios_files
+
+        return ios_files.handle(args)
+    if command == "scan":
+        from . import scan
+
+        return scan.handle(args)
+    if command == "harmony":
+        from . import harmony
+
+        return harmony.handle(args)
     if command == "android":
         from . import android
 
@@ -428,6 +489,27 @@ def handle(args, remainder):
         return host.recover(session)
     if command == "media":
         return host.media(session, args.files)
+    if command == "push":
+        from .notifications import cli_payload
+
+        return session.call("app.push", {"payload": cli_payload(args)}, args.request_id)
+    if command == "route":
+        from .ios_device import route_args
+
+        action, params = route_args(args)
+        return session.call(action, params, args.request_id)
+    if command in ("notify", "defaults", "clipboard"):
+        from .ios_tools import local
+
+        return local(session, args)
+    if command == "profile":
+        from .ios_profile import capture
+
+        return capture(session, args.seconds, args.include)
+    if command in ("list-apps", "uninstall", "reset-keychain"):
+        from .ios_apps import local
+
+        return local(session, args)
     if command == "install":
         return host.install(session, args.package)
     if command == "launch":
@@ -475,10 +557,12 @@ def main(argv=None):
     try:
         require(not remainder or args.cmd in ("loop", "matrix", "lldb"), "unexpected arguments after --")
         data = handle(args, remainder)
-        if args.cmd in ("mcp", "serve", "lldb") or getattr(args, "android_action", None) == "mcp":
+        if args.cmd in ("mcp", "serve", "lldb") or getattr(args, "android_action", None) == "mcp" or getattr(args, "harmony_action", None) == "mcp":
             return data or 0
-        if (args.cmd == "doctor" or getattr(args, "android_action", None) == "doctor") and not data["ready"]:
+        if (args.cmd == "doctor" or getattr(args, "android_action", None) == "doctor" or getattr(args, "harmony_action", None) == "doctor") and not data["ready"]:
             exit_code = 3
+        if args.cmd in ("trio", "harmony") and data.get("phase") in ("failed", "blocked"):
+            exit_code = 1 if data["phase"] == "failed" else 3
         if args.cmd in ("loop", "verify") or getattr(args, "op", None) == "agent.verify":
             if data["phase"] != "verified":
                 exit_code = 3 if data.get("last", {}).get("status") == "blocked" else 1

@@ -3,10 +3,10 @@
 import base64
 import sys
 
-from . import android, mcp
+from . import android, android_actions, mcp
 from .android_console import AndroidConsole
 from .common import home
-from .contract import integer, schema, string, validate
+from .contract import OPS, integer, schema, string, validate
 from .errors import Failure, require
 from .touchrig.reports import redact
 
@@ -16,7 +16,7 @@ INSTRUCTIONS = (
     "Use physical pixels from android_screenshot for gestures. After an uncertain write, "
     "inspect state before acting again. Only a verified phase means the fixed app flow passed."
 )
-READ_ONLY = {"discover", "status", "screenshot", "tree", "logs"}
+READ_ONLY = {"discover", "status", "screenshot", "tree", "logs", "wait", "app_status", "perf"}
 PIXEL = integer(0, 32767)
 DESCRIPTIONS = {
     "discover": "List available operations and the current Android binding.",
@@ -30,11 +30,24 @@ DESCRIPTIONS = {
     "back": "Send Android Back while the app or its video picker is in front.",
     "launch": "Cold launch the installed app, keeping its data.",
     "build": "Build the bound trusted Gradle project without installing.",
-    "run": "Build, install and cold launch the bound trusted Gradle app.",
+    "run": "Install and cold launch the pinned APK or a fresh debug build of the bound Gradle app.",
+    "perf": "Sample main app CPU, memory and frame statistics.",
+    "app_status": "Inspect the bound package, processes, memory and runtime permissions.",
+    "terminate": "Force-stop only the bound package. Its files are retained.",
+    "open_url": "Dispatch a link to the bound package only. Verify the outcome with android_wait.",
+    "key": "Send a navigation key while the app or its video picker is in front.",
+    "location": "Send a single GPS fix, in degrees, to the dedicated emulator.",
+    "appearance": "Set the emulator to light or dark mode.",
+    "network": "Inspect or change the emulator speed and latency preset. Use full to restore.",
+    "wait": "Assert the exact ID, label or both, optionally with a value. Use gone for absence.",
+    "press": "Long press a control by its unique target ID or label.",
+    "type": "Type plain ASCII into a unique editable control by target or label. Do not send secrets.",
     "test": "Run the project's debug unit tests.",
     "verify": "Execute the host project's fixed flow.json on the current app and report the verdict.",
 }
 INPUTS = {
+    **android_actions.INPUTS,
+    **{op: OPS["ui." + op].inputs for op in ("press", "type", "wait")},
     "logs": schema({"lines": integer(1, 1000)}),
     "tap": schema({"target": string(), "label": string()}),
     "point": schema({"x": PIXEL, "y": PIXEL}, ["x", "y"]),
@@ -57,7 +70,8 @@ class Session:
                 "annotations": {"readOnlyHint": op in READ_ONLY},
             }
             for op, description in DESCRIPTIONS.items()
-            if not read_only or op in READ_ONLY
+            if (not read_only or op in READ_ONLY)
+            and not (console.apk_only is True and op in ("build", "test", "verify"))
         }
 
     def invoke(self, name, args):
@@ -80,10 +94,16 @@ class Session:
                 {"type": "image", "mimeType": "image/png", "data": base64.b64encode(png).decode()}
             )
             return result
-        if op == "tap":
-            require(len(args) == 1, "one target or label")
+        if op in ("tap", "press", "type", "wait"):
+            if op == "wait":
+                require("target" in args or "label" in args, "selector")
+            else:
+                require(("target" in args) != ("label" in args), "one target or label")
             with console._device() as device:
-                data = android.interact(device, "ui.tap", args)
+                data = android.interact(device, "ui." + op, args)
+        elif op in android_actions.INPUTS:
+            with console._device() as device:
+                data = android_actions.execute(device, op, args)
         elif op == "build":
             with console._device() as device:
                 data = android.build(device)

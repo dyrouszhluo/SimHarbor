@@ -1,5 +1,6 @@
 // All data from a project, device or tool goes through textContent or a text node.
 const paths = {
+  bell: 'M18 10a6 6 0 1 0-12 0q0 4-3 7h18q-3-3-3-7M10 20q2 3 4 0M12 2v2',
   box: 'M12 2 3 7v10l9 5 9-5V7zM3 7l9 5 9-5m-9 5v10M7.5 4.5l9 5',
   leaf: 'M3 12Q3 2 14 2H22L3 21ZM6 22L22 6V12Q22 22 12 22Z',
   terminal: 'm4 5 7 7-7 7m9 0h7',

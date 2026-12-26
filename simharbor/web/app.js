@@ -117,6 +117,9 @@ function controls() {
     link: 'app.url',
     location: 'device.location',
     privacy: 'device.privacy',
+    push: 'app.push',
+    accessibility: 'device.textSize',
+    biometric: 'device.biometric',
   }
   for (const [id, op] of Object.entries(permissions)) {
     const button = $(id)
@@ -446,6 +449,181 @@ $('privacy').onclick = () =>
       else notify('Permission updated')
     },
     'Changing a permission can close the app. Save your work before applying.',
+  )
+$('push').onclick = () => {
+  const bundle = current.info.sandbox.installed.bundleId
+  const example =
+    bundle === 'dev.simharbor.Relay'
+      ? {
+          aps: { alert: { title: 'RL204 baggage update', body: 'Tap for your carousel.' } },
+          flight: 'RL204',
+          carousel: 'B7',
+        }
+      : { aps: { alert: { title: 'Test message', body: 'Hello from SimHarbor.' } } }
+  const editor = el('textarea')
+  editor.rows = 10
+  editor.spellcheck = false
+  editor.value = JSON.stringify(example, null, 2)
+  const status = el('small')
+  const file = el('input')
+  file.type = 'file'
+  file.accept = '.apns,.json'
+  let loading = false
+  function parse() {
+    const payload = JSON.parse(editor.value)
+    if (
+      !payload?.aps ||
+      typeof payload.aps !== 'object' ||
+      Array.isArray(payload.aps) ||
+      !Object.keys(payload.aps).length
+    )
+      throw Error('Enter a JSON object with a nonempty aps dictionary.')
+    const { 'Simulator Target Bundle': target, ...body } = payload
+    if (target !== undefined && target !== bundle) throw Error('Simulator Target Bundle must match ' + bundle)
+    const bytes = new TextEncoder().encode(JSON.stringify(body)).length
+    const title = payload.aps.alert?.title
+    return { payload, bytes, title }
+  }
+  async function submit(openBanner) {
+    if (loading || current.busy || current.checking) return
+    const { payload, title } = parse()
+    if (current.info.sandbox.installed?.bundleId !== bundle)
+      throw Error('The installed app changed. Reopen this dialog.')
+    // Pin the displayed app even if another client installs a build while the dialog is open.
+    const args = { payload: { ...payload, 'Simulator Target Bundle': bundle } }
+    const result = openBanner
+      ? await perform(
+          'flow',
+          {
+            steps: [
+              { op: 'ui.tree', args: { limit: 1 } },
+              { op: 'app.push', args },
+              { op: 'ui.openNotification', args: { title } },
+            ],
+          },
+          'Simulating and opening notification',
+        )
+      : await perform('app.push', args, 'Sending to Simulator')
+    if (result && editor.isConnected) {
+      dialog.close()
+      notify(
+        openBanner
+          ? 'Banner tapped. Check the app response.'
+          : 'Simulator accepted the push. Check the app for delivery.',
+      )
+    }
+  }
+  const send = button('Send locally', 'bell', () => submit(false), 'primary')
+  const open = button('Send & open', null, () => submit(true))
+  open.title = 'Requires a foreground app, a visible banner and an explicit alert title.'
+  function validate() {
+    send.disabled = open.disabled = true
+    try {
+      const { bytes, title } = parse()
+      status.textContent = bytes + ' / 4096 UTF-8 bytes'
+      status.classList.toggle('bad-text', bytes > 4096)
+      send.disabled = loading || bytes > 4096
+      open.disabled =
+        send.disabled ||
+        typeof title !== 'string' ||
+        !title.trim() ||
+        title.length > 256 ||
+        !available('ui.openNotification') ||
+        !available('flow')
+    } catch (error) {
+      status.textContent = error instanceof SyntaxError ? 'Enter valid APNs JSON.' : error.message
+      status.classList.add('bad-text')
+    }
+  }
+  editor.oninput = validate
+  file.onchange = async () => {
+    const fixture = file.files[0]
+    if (!fixture) return
+    editor.disabled = file.disabled = loading = true
+    editor.value = ''
+    validate()
+    try {
+      if (fixture.size > 65536) throw Error('Choose a fixture up to 64 KiB.')
+      editor.value = await fixture.text()
+    } catch (error) {
+      notify(error.message, true)
+    } finally {
+      editor.disabled = file.disabled = loading = false
+      validate()
+    }
+  }
+  const answer = (decision) =>
+    perform(
+      'ui.notificationPermission',
+      { decision },
+      'Answering notification prompt',
+      'Notification prompt answered',
+    )
+  const dialog = modal(
+    'Push notification',
+    el(
+      'div',
+      'form push-form',
+      el('p', '', 'Local simulator only · ', bundle),
+      available('ui.notificationPermission')
+        ? el(
+            'div',
+            'row',
+            'Visible prompt',
+            button('Deny', null, () => answer('deny')),
+            button('Allow', null, () => answer('allow')),
+          )
+        : null,
+      el('label', '', 'Load .apns or JSON', file),
+      el('label', '', 'Payload', editor, status),
+      el('p', '', 'Send & open taps a titled banner for the foreground app. Enable alerts in the app first.'),
+      el('div', 'dialog-actions', open, send),
+    ),
+  )
+  validate()
+}
+$('accessibility').onclick = () =>
+  promptFor(
+    'Text & contrast',
+    {
+      Setting: select(
+        [
+          'Increase contrast',
+          'Standard contrast',
+          'extra-small',
+          'small',
+          'medium',
+          'large',
+          'extra-large',
+          'extra-extra-large',
+          'extra-extra-extra-large',
+          'accessibility-medium',
+          'accessibility-large',
+          'accessibility-extra-large',
+          'accessibility-extra-extra-large',
+          'accessibility-extra-extra-extra-large',
+        ],
+        'large',
+      ),
+    },
+    'Apply',
+    (size) =>
+      size.endsWith(' contrast')
+        ? perform(
+            'device.increaseContrast',
+            { enabled: size === 'Increase contrast' },
+            'Setting contrast',
+            'Contrast updated',
+          )
+        : perform('device.textSize', { size }, 'Setting Dynamic Type', 'Text size updated'),
+  )
+$('biometric').onclick = () =>
+  promptFor(
+    'Simulate biometrics',
+    { Action: select(['enroll', 'unenroll', 'faceMatch', 'faceNoMatch', 'touchMatch', 'touchNoMatch']) },
+    'Apply',
+    (action) => perform('device.biometric', { action }, 'Simulating biometrics', 'Simulator accepted the event'),
+    'Enroll first. Send a match or non-match only during an active Face ID or Touch ID prompt.',
   )
 $('build-log').onclick = () => {
   current.log = 'build.log'

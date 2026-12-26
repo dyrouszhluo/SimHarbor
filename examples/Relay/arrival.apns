@@ -1,0 +1,12 @@
+{
+  "Simulator Target Bundle": "dev.simharbor.Relay",
+  "aps": {
+    "alert": {
+      "title": "RL204 baggage update",
+      "body": "Your bag is ready in Seattle. Tap for your carousel."
+    },
+    "thread-id": "flight-RL204"
+  },
+  "flight": "RL204",
+  "carousel": "B7"
+}

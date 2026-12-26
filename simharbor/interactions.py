@@ -7,9 +7,10 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 from . import runtime
-from .common import encode, mkdir, sim
+from .common import mkdir, sim
 from .devices import path_for
 from .errors import Failure, require
+from .notifications import encoded_payload
 from .video import record
 from .worker import debug, require_running, rpc
 
@@ -200,6 +201,28 @@ def privacy(state, args):
     return result
 
 
+def biometric(udid, action):
+    # No user-supplied Darwin notification name, executable or command arguments.
+    enrollment = "com.apple.BiometricKit.enrollmentChanged"
+    scans = {
+        "faceMatch": "pearl.match",
+        "faceNoMatch": "pearl.nomatch",
+        "touchMatch": "fingerTouch.match",
+        "touchNoMatch": "fingerTouch.nomatch",
+    }
+    if action in scans:
+        sim("spawn", udid, "notifyutil", "-p", "com.apple.BiometricKit_Sim." + scans[action])
+        return {"ok": True, "posted": action}
+    require(action in ("enroll", "unenroll"), "biometric action")
+    value = "1" if action == "enroll" else "0"
+    sim("spawn", udid, "notifyutil", "-s", enrollment, value, "-p", enrollment)
+    if sim("spawn", udid, "notifyutil", "-g", enrollment, check=False) != f"{enrollment} {value}":
+        raise Failure(
+            "SETTING_UNCONFIRMED", "Could not confirm biometric enrollment state.", 3, written="unknown"
+        )
+    return {"ok": True, "enrolled": value == "1"}
+
+
 def interaction(state, op, args):
     udid = state["udid"]
     if op in ("ui.wait", "runtime.wait"):
@@ -214,6 +237,10 @@ def interaction(state, op, args):
         if op in ("ui.tap", "ui.press", "ui.type", "ui.check"):
             require(("target" in args) != ("label" in args), "one target ID or one label")
         command = {"action": op[3:], **args}
+        if op in ("ui.notificationPermission", "ui.openNotification"):
+            name = runtime.installed(state)["name"]
+            require(type(name) is str and 0 < len(name) <= 256 and name.isprintable(), "app display name")
+            command["appName"] = name
         observe = command.pop("observe", None)
         require(observe is None or observe, "observation targets or fields")
         result = rpc(state, "ui", command=command)
@@ -232,14 +259,32 @@ def interaction(state, op, args):
         return runtime.process_status(state, **args)
     if op == "app.logs":
         return runtime.logs(state, **args)
+    if op == "app.metrics":
+        return runtime.metrics(state, **args)
+    if op == "app.info":
+        from .ios_device import app_info
+
+        return app_info(state)
     if op == "app.url":
         url = args["url"]
         require(url.isprintable() and urlsplit(url).scheme not in ("", "file", "data", "javascript"), "app URL")
         sim("openurl", udid, url)
     elif op == "app.push":
-        payload = encode(args["payload"]).encode()
-        require("aps" in args["payload"] and len(payload) <= 4096, "push payload")
-        sim("push", udid, runtime.installed(state)["bundleId"], "-", stdin=payload)
+        bundle = runtime.installed(state)["bundleId"]
+        payload = encoded_payload(args["payload"], bundle)
+        try:
+            sim("push", udid, bundle, "-", stdin=payload)
+        except Failure as exc:
+            if exc.code != "COMMAND_FAILED":
+                raise
+            # Do not store simctl diagnostics that might echo notification contents.
+            raise Failure(
+                "PUSH_REJECTED",
+                "simctl rejected the notification. Check the app installation and aps fields before retrying.",
+                4,
+                written="unknown",
+            ) from None
+        return {"ok": True, "accepted": True, "bundleId": bundle, "bytes": len(payload), "transport": "simctl"}
     elif op == "device.statusBar":
         options = [
             "override",
@@ -261,6 +306,19 @@ def interaction(state, op, args):
         sim("status_bar", udid, *(options if args["mode"] == "preview" else ["clear"]))
     elif op == "device.appearance":
         sim("ui", udid, "appearance", args["style"])
+    elif op in ("device.textSize", "device.increaseContrast"):
+        if op == "device.textSize":
+            option, value = "content_size", args["size"]
+        else:
+            option, value = "increase_contrast", "enabled" if args["enabled"] else "disabled"
+        sim("ui", udid, option, value)
+        if sim("ui", udid, option, check=False) != value:
+            raise Failure(
+                "SETTING_UNCONFIRMED", "Simulator did not confirm the new UI setting.", 3, written="unknown"
+            )
+        return {"ok": True, **args}
+    elif op == "device.biometric":
+        return biometric(udid, args["action"])
     elif op == "device.privacy":
         return privacy(state, args)
     elif op == "device.location":
@@ -269,6 +327,10 @@ def interaction(state, op, args):
             sim("location", udid, "set", f"{args['latitude']},{args['longitude']}")
         else:
             sim("location", udid, "clear")
+    elif op in ("device.route", "device.routeStop"):
+        from .ios_device import route
+
+        return route(udid, op, args)
     elif op == "screenshot":
         return screenshot(state)
     elif op == "record":

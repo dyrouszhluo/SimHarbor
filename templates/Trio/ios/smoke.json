@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "name": "trio-launch",
+  "goal": "Load the offline web view in the iOS shell.",
+  "editable": ["Sources/App.swift"],
+  "scenarios": [
+    {
+      "name": "launch",
+      "steps": [
+        {"op": "ui.wait", "args": {"target": "trio.web", "timeoutMs": 15000}}
+      ]
+    }
+  ]
+}

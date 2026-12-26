@@ -1,6 +1,6 @@
 # 在命令行运行 Android 沙盒
 
-`./harbor android` 在本机创建独立的 Android 虚拟设备（AVD），用 Gradle 构建可信工程，通过 adb 驱动调试包。示例 [Cutleaf](../examples/Cutleaf/android) 用 AndroidX Media3 剪辑和导出视频。全程无需打开 Android Studio。
+`./harbor android` 在本机创建独立的 Android 虚拟设备（AVD），支持可信 Gradle 工程和本地 APK，通过私有 adb 控制应用。示例 [Cutleaf](../examples/Cutleaf/android) 用 AndroidX Media3 剪辑和导出视频。全程无需打开 Android Studio。
 
 ## 准备工具
 
@@ -42,6 +42,113 @@
 
 在另一台机器上，先联网成功执行一次 Cutleaf 的 `build` 和 `test`，再运行 `./scripts/android-offline`，将本机 Gradle 缓存中的 Maven 文件复制到 `.tools/android/offline-maven`。请用专用 Gradle 缓存，快照会包含该缓存内其他工程的依赖，不应发布。再次运行 `build` 和 `test`，确认离线依赖齐全。存在快照时，CLI 仅对本仓库的 Cutleaf 工程使用 `--offline` 和本地 Maven 仓库，关闭构建扫描。依赖有变化时先移走快照，联网重建和刷新。离线设置约束 Gradle 解析依赖，不能禁用任意构建逻辑、模拟器或应用的网络。
 
+## 接入已有工程或单个 APK
+
+每个目录只绑定一个应用。以下两组选一种，在新的终端中执行，替换工程、包名和模块名。新建的独立目录可以避免误用默认实例。
+
+```sh
+export SIMHARBOR_HOME="$(mktemp -d)"
+./harbor android up --project /path/to/project --module mobile --package dev.example.app
+./harbor android build
+./harbor android install
+./harbor android launch
+./harbor android app-status
+```
+
+工程模式要求顶层应用模块，默认 `app`。支持 Gradle Kotlin DSL 和 Groovy。取 `:<模块>:assembleDebug` 的标准产物 `<模块>/build/outputs/apk/debug/<模块>-debug.apk`，单测运行 `:<模块>:testDebugUnitTest`。已有本地依赖快照时，其他工程可显式运行 `build --offline` 或 `test --offline`，缺少快照时返回 `OFFLINE_MISSING`。快照须包含该工程的全部依赖。安装现有构建可用 `install --apk /path/to/app.apk`，包名必须匹配。无参数的 `install` 在工程模式下会重新构建。
+
+```sh
+export SIMHARBOR_HOME="$(mktemp -d)"
+./harbor android up --apk /path/to/signed.apk --package dev.example.app --run
+./harbor android app-status
+./harbor android tree
+./harbor android perf
+./harbor android down
+```
+
+APK 模式支持已签名、适配 AVD 架构和 API 的单个普通文件，最大 512 MiB。没有 Gradle 时检查 `doctor` 中的 `apkReady`，完整工具链的 `ready` 仍可能为假。安装前在私有副本上用 aapt 核对应用 ID。首次注册固定绝对路径和 SHA-256，后续 `run`、`install` 复核摘要。文件改变会拒绝安装，换包时使用新目录。`launch` 直接启动已安装应用。支持独立 `verify PATH`，无工程时不能执行 Gradle 构建、单测或工程固定流程。AAB、分包、多 flavor 和非标准路径请自行生成适配设备的单 APK。只安装来源可信的应用，应用可以自行联网。
+
+### 用签名兼容的新版本更新已安装应用
+
+```sh
+./harbor android sync --apk /path/to/signed.apk
+./harbor android sync --apk /path/to/signed.apk --watch 60 --launch
+```
+
+`sync` 是本机显式更新入口。工程模式可指向已生成的 APK。APK 模式要求原登记路径，而且设备上的单个 `base.apk` 必须仍与上次登记的 SHA-256 一致。请将已完成签名的文件原子替换到指定路径。不要监听其他人可写的目录。监听时每秒左右检查一次文件状态，持续 1 至 600 秒。只在文件变化后重新取私有副本、校验包名并核对设备上的摘要。报告中 `samples` 统计实际核对次数，`updates` 为成功更新次数。
+
+摘要相同会跳过安装和启动。摘要不同则用 `adb install -r -t` 覆盖安装，Android 包管理器负责签名兼容性与版本检查。不会先卸载、强制降级或清空数据。安装成功后再次读取设备上的 SHA-256，匹配才更新 APK 模式的登记摘要，之后按需执行 `--launch`。原有控制台和 MCP 连接会拒绝已变化的 APK 绑定，需要按新版本重新连接。若安装结果无法确认，先检查状态和报告。若已安装版本与原登记无法对上，改用新的测试实例。监听只读取本地成品，不构建工程，也不使用 [Limrun sync](https://docs.limrun.com/reference/cli/android/sync) 的网络增量传输。
+
+## 应用、设备与性能
+
+以下示例要求应用实现对应深链和权限声明。Cutleaf 不声明示例中的 deep link 或相机权限。先用 `app-status` 查看安装状态、按包名识别的进程与 RSS、已识别的运行时权限。
+
+```sh
+./harbor android terminate
+./harbor android open-url 'myapp://orders/42?from=test&tab=details'
+./harbor android wait --id order_details --timeout-ms 8000
+./harbor android press --id order_details
+./harbor android key back
+./harbor android permission grant camera
+./harbor android permission revoke camera
+./harbor android launch
+./harbor android location --latitude 37.78 --longitude -122.4
+./harbor android appearance dark
+./harbor android appearance light
+./harbor android battery set 15
+./harbor android battery status
+./harbor android battery reset
+./harbor android perf
+```
+
+- `terminate` 仅停止绑定包。Android 可因撤销权限而停止应用。`permission` 仅支持已声明并能读回状态的 camera、microphone、notifications、photos、videos、coarse-location 和 fine-location。
+- `open-url` 解析带主机的应用链接或自定义协议，将 VIEW Intent 限定到绑定包。没有匹配的处理程序时返回 `LINK_UNHANDLED`，不会回退到其他应用。不要在链接里放凭据。用 `wait` 验证落地页面。`press` 长按 700 毫秒。`key` 支持 back、enter、tab、escape、del 和方向键，见 `key --help`。
+- `location` 注入一次 GPS 定位。回执表示[模拟器控制台](https://developer.android.com/studio/run/emulator-console)已接受坐标，应用读取位置还需要系统定位和相应权限。`battery set` 模拟拔掉电源并设定 0 到 100 的整数电量，测试完用 `reset` 恢复。深浅色设置可能使应用界面重建。
+- `perf` 对主进程采样，读取约一秒间隔的第二次 top CPU 百分比、多核心时可超过 100%，同时从 meminfo 读取 PSS 和 RSS，单位 KiB。gfxinfo 提供累计渲染帧数、卡顿帧数及帧耗时分位数，单位毫秒。没有帧统计时 `frames` 为 null。采样期间主进程改变会返回 `PROCESS_CHANGED`。软件渲染的模拟器只能用于本地比较。
+
+### 性能历史与日志留存
+
+```sh
+./harbor android perf --memory
+./harbor android perf --seconds 30
+./harbor android perf --since 10
+./harbor android logs --save --lines 100 --seconds 15
+```
+
+- `perf --memory` 跳过 top，`cpuPercent` 为 null。`heapKiB` 按 [dumpsys meminfo](https://developer.android.com/tools/dumpsys) 提供 Native 和 Dalvik 两类堆的大小、已分配与空闲量，缺少对应表时为空。没有导出堆对象、HPROF 或原始进程内存。
+- `perf --seconds N` 以 1 Hz 为目标采样 1 至 600 秒。每次读取两次 top，间隔半秒，保留第二次结果。设备忙或有其他命令时可能少于每秒一次。报告包含实际样本数、首末样本相隔时间、CPU 均值和峰值、PSS 与 RSS 峰值。`frameDelta` 是首末帧计数之差，样本不足、无帧或计数重置时为 null。帧统计只覆盖 Android 可以跟踪的视图绘制。
+- `perf --since N` 读取当前设备最近一次完整采样末尾 N 秒的汇总，时间窗口以最后一个样本为准。没有后台采样器。对比 [Limrun perf](https://docs.limrun.com/reference/cli/android/perf)，这里需要手动开始采样，没有估算整机耗电。
+- `logs` 默认不保存。`logs --save` 保存一次，附加 `--seconds N` 可轮询 1 至 600 秒。每次取绑定主进程最近 1 至 1000 行，按 UID 和 PID 过滤，去掉相邻尾部的重叠部分。第一批可能包含命令启动前的历史。高频日志可能有遗漏。不要在含有账号、令牌或个人数据的设备上留存日志。
+- `perf --seconds`、`logs --save` 和 `sync` 都在前台运行，逐次核对绑定并在两次轮询之间释放设备锁。结果中的 `path` 指向逐条写入的 JSONL（单次上限 8 MiB），`report` 指向同目录的汇总 JSON。设备或应用进程被替换会中止相应采样，保留已采集数据。证据保存在 `$SIMHARBOR_HOME/android/artifacts/`，`down` 后仍保留。当前实例的 `--since` 查询索引随实例删除。这些留存和安装选项只在本机 CLI 提供。
+
+## 网络和本地开发服务
+
+```sh
+./harbor android network edge
+./harbor android network status
+./harbor android network full
+./harbor android tunnel add 8080 --device-port 18080
+./harbor android tunnel list
+./harbor android tunnel remove 18080
+```
+
+网络预设支持 edge、umts、lte、full，返回模拟器实际报告的上下行速率（bit/s）和延迟范围（毫秒）。full 的零速率表示不限速。速率和延迟分两次设置，失败时先查询再恢复 full。它不能证明所有网络接口的实际吞吐量。
+
+端口映射使用私有 adb reverse，示例让 AVD 上的 `127.0.0.1:18080` 连接本机开发服务的 8080 端口。省略 `--device-port` 时同端口映射。仅允许 1024 至 65535 内的非保留开发端口，拒绝 5037、当前 adb 服务端口和 5554 至 5681。不会替换已有规则，删除前核对本实例记录与实时映射。仅映射可供此测试设备上所有应用访问的服务，测试完成后主动删除映射或停止设备。连接正常与服务健康需要分别验证。
+
+## 录屏和调试文件
+
+```sh
+./harbor android record --seconds 8 --out ./preview.mp4
+./harbor android record --seconds 30 --flow ./flow.json --out ./interaction.mp4
+./harbor android file put ./fixture.json --name fixture.json
+./harbor android file get fixture.json --out ./returned.json
+```
+
+`record` 要求应用或受支持的视频选择器位于前台，调用设备端 [screenrecord](https://developer.android.com/tools/adb) 录制 1 到 60 秒无声 MP4。全屏内容可能包含通知等私人数据，文件仅保留在本地。默认输出到私有证据目录。命令独占设备，可通过 `--flow` 在录制期间执行已预检的本地断言流程。流程耗时超过录制时限时 `recordingEndedBeforeFlow` 为真，完整流程结果以报告为准。流程失败时保留失败报告，丢弃此次视频。容器检查不能替代解码验收。
+
+`file put/get` 仅适用于可使用 run-as 的调试应用。在应用私有 `files/` 的第一层收发非空普通文件，上限 32 MiB。文件名限 120 个英文字母、数字、点、下划线和连字符，以字母、数字或下划线开头。不覆盖已有目标，收发前后检查 SHA-256。中断后先核实文件状态。大视频的专用命令见下文。
+
 ## 剪辑与导出
 
 在仓库根目录执行 `./scripts/android-smoke`，会在临时目录创建独立实例，运行单元测试和示例验收，提取 MP4 并回收 AVD。截图、MP4、验收报告保存在脚本输出的目录。要持续开发或手工排查，可用以下命令保留设备。
@@ -64,6 +171,8 @@ export SIMHARBOR_HOME="$PWD/.simharbor/cutleaf"
 
 `stop` 保留数据，`boot` 再次启动。确认已保存必要产物后，`./harbor android down` 会关闭并删除本实例的 AVD、Android 用户目录、构建记录和 APK。独立的 `android/artifacts/`、Gradle 缓存及项目文件保留。多次 `down` 安全。
 
+关机前必须确认设备和进程归属。停止指令只发送一次。进程退出期间若暂时读不到进程身份，会继续只读检查。等待结束仍无法确认时会返回错误并保留实例数据，先检查 `./harbor android status`。
+
 ## 换目录或更换机器
 
 注册记录绑定原工程的绝对路径。移动仓库后，即使包名相同，直接对原实例执行 `up` 也会返回 `ALREADY_EXISTS`。
@@ -85,7 +194,9 @@ export SIMHARBOR_HOME="$PWD/.simharbor/cutleaf"
 
 `tree` 展示前台应用的可见节点。资源 ID 去除包名前缀，`label` 优先使用文字，缺少文字时使用内容描述，`value` 为内容描述。`tap --id tool_split` 与 `tap --label Export` 只点击唯一、可用且可点击的控件。普通表单可用 `input --id title "First cut"` 输入至可编辑控件，仅接受 1 至 256 个英文数字、空格及 `._@+-`，不应用于秘密信息。点击或输入超时后先复查界面，避免重复执行。
 
-`verify PATH` 在当前应用上运行 JSON 中的步骤。支持 v1 参数格式的 `app.launch`、`ui.tap`、`ui.type`、`screenshot`、`ui.wait` 和 `ui.check`。最后一步必须是后两者之一。Android 暂不支持 `observe`，发现该参数会在任何步骤执行前拒绝整个流程。以下示例断言拆分后有第二段。
+若 WebView 尚未提供可访问的子节点，`tree` 会额外读取一次界面。仍为空时返回 `diagnosis.code = WEBVIEW_EMPTY`。此时未找到节点无法证明它已消失，`ui.wait` 的 `gone` 断言会继续等待。额外读取不会重复点击或输入。
+
+`verify PATH` 在当前应用上运行 JSON 中的步骤。支持 `app.launch`、`app.terminate`、`app.url`、`device.location`（经纬度必填）、`device.appearance`、`ui.tap`、`ui.press`、`ui.type`、`ui.point`、`ui.drag`、`ui.swipe`、`screenshot`、`ui.wait` 和 `ui.check`。流程的 point 和 drag 使用 0 至 1 的屏幕归一化坐标，swipe 使用 up、down、left 或 right。最后一步必须是后两者之一。Android 暂不支持 `observe`，发现该参数会在任何步骤执行前拒绝整个流程。以下示例断言拆分后有第二段。
 
 ```json
 {
@@ -102,7 +213,7 @@ export SIMHARBOR_HOME="$PWD/.simharbor/cutleaf"
 
 ## 边界与排障
 
-- 适用于有 `:app:assembleDebug`、`:app:testDebugUnitTest` 及标准 `app/build/outputs/apk/debug/app-debug.apk` 的本地可信 Gradle 工程。Gradle 和插件直接在原工程运行，拥有当前用户的文件和网络权限。请先审核源码与构建配置。
+- 只接入本地可信的 Gradle 工程或 APK。Gradle 和插件直接在原工程运行，拥有当前用户的文件和网络权限。请先审核源码与构建配置。
 - 新设备采用随机名称、私有用户目录、独立 adb 端口和无窗口 SwiftShader 渲染。每个设备请求都使用指定的 `emulator-PORT`，校验启动进程与 AVD 名称。SimHarbor 不接管已有用户设备，也不对默认 adb 执行全局关闭。
 - `status` 为 `adb-offline` 时，模拟器仍在运行。执行 `./harbor android boot` 恢复私有 adb，或直接执行 `./harbor android stop` 尝试恢复连接并关机。两者都复用已登记的专用端口，并复核 AVD 身份。若返回 `ADB_PORT_BUSY`，等原端口释放后再试，不要操作其他 adb 服务。
 - `PROCESS_UNKNOWN` 或 `UNOWNED_DEVICE` 表示无法确认进程已退出或归属不符。程序会保留数据。检查命令运行用户、原 SDK 路径和进程检查权限，确认条件恢复后再试。不要根据登记文件中的旧 PID 直接结束进程。
@@ -127,10 +238,12 @@ JSONRPC
 | 可用范围 | 工具和参数 |
 | --- | --- |
 | 只读和完整模式 | `android_discover`、`android_status`、`android_tree`、`android_screenshot` 无参数。`android_logs` 可传 `lines`，范围 1 至 1000。截图以 MCP 的 `image/png` 图片块返回。 |
+| 只读和完整模式 | `android_app_status`、`android_perf` 无参数。`android_wait` 接受 target、label 或两者，可加 value、gone、timeoutMs。 |
+| 仅完整模式 | `android_terminate`、`android_open_url`（url）、`android_key`（key）、`android_location`（latitude 和 longitude）、`android_appearance`（style）、`android_network`（profile）。`android_press` 和 `android_type` 接受 target 或 label，输入时另给 text。 |
 | 仅完整模式 | `android_tap` 提供 `target` 或 `label` 之一。`android_point` 提供 `x`、`y`，`android_swipe` 提供 `x1`、`y1`、`x2`、`y2` 和可选的 `duration`。使用截图的整数像素坐标。`android_back` 无参数。 |
 | 仅完整模式 | `android_launch`、`android_build`、`android_run`、`android_test` 和 `android_verify` 无参数。验收始终读取绑定工程根目录的 `flow.json`，返回断言数量和阶段。 |
 
-移除 `--read-only` 才会公开更改界面和构建工程的能力。仅对已审核的本地工程及可信客户端启用。MCP 不接受主机文件路径、APK、设备选择、任意命令或自定义验收步骤。导入素材、导出 MP4、创建和回收 AVD 均在本地 CLI 执行。Android 入口没有源码编辑、LLDB、冻结任务、请求去重或回滚。写入结果不明时先观察状态，不要盲目重试。标准输入单条请求上限 1 MiB。截图、界面树和日志仍可能包含敏感信息，请仅连接能接收这些数据的客户端。
+APK 模式会隐藏 build、test 和 verify 工具。端口映射、权限写入、电量、文件传输及录屏仅开放给本机 CLI。移除 `--read-only` 才会公开更改界面和构建工程的能力。仅对已审核的本地工程及可信客户端启用。MCP 不接受主机文件路径、APK、设备选择、任意命令或自定义验收步骤。导入素材、导出 MP4、创建和回收 AVD 均在本地 CLI 执行。Android 入口没有源码编辑、LLDB、冻结任务、请求去重或回滚。写入结果不明时先观察状态，不要盲目重试。标准输入单条请求上限 1 MiB。截图、界面树和日志仍可能包含敏感信息，请仅连接能接收这些数据的客户端。
 
 ## 本地单次 Java 断点
 
@@ -147,3 +260,7 @@ JSONRPC
 本机 CLI 核对专用 AVD、前台包、进程号和 UID 后，使用临时回环端口连接目标进程的 JDWP。JDI 只暂停命中线程，读取最多 32 层中的应用包栈帧及最上层最多 32 个可见数值参数或局部变量。它会跳过字符串、对象、字段和部分疑似凭证的变量名。数值本身也可能敏感。没有调试元数据时，数值列表可能为空。命中后自动继续并断开，等待断点的时限为 12 秒，结束时只清理本次精确匹配的转发。强制杀死 CLI 或 adb 失联会妨碍清理，必要时可用 `android stop` 关闭本实例及其私有 adb 服务。
 
 不提供表达式执行、任意调试命令、外部 JDWP 地址或持续暂停。Android MCP 和 HTTP 控制台均不提供该调试能力。可用 `SIMHARBOR_TEST_JDI=1 python3 -m unittest tests.test_android_debug` 在独立本机 Java 进程中验证 JDI，测试不访问 Android 设备。
+
+## 与 Limrun Android 功能的对应关系
+
+[Limrun 的模拟器指南](https://docs.limrun.com/android/run-emulator)和 [Android CLI 参考](https://docs.limrun.com/reference/cli/android)包括应用安装、控制、录屏、性能采样和生命周期管理。SimHarbor 在本地对应提供 `up`、`install`、`launch`、`terminate`、`open-url`、`tree`、`screenshot`、`record`、`perf`、`logs`、`stop` 和 `down`。[本地服务连接](https://docs.limrun.com/android/local-services)在此仅提供显式 TCP 反向映射。没有云实例、公开 ADB 或 shell、任意文件系统访问、域名路由、代理或 CA 配置、云资产、并发录屏、远程签名发布或摄像头和麦克风注入。

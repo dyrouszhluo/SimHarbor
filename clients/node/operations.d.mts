@@ -26,16 +26,30 @@ export interface Operations {
   'app.status': { waitMs?: number }
   /** Read recent logs for the launched PID. */
   'app.logs': { seconds?: number; lines?: number }
+  /** Confirm installed app identity and any published versions, excluding private container paths. */
+  'app.info': Record<string,never>
+  /** Sample macOS CPU percentage and resident bytes for the verified launch. CPU is smoothed, not a hang verdict. */
+  'app.metrics': { samples?: number; intervalMs?: number }
   /** Open an app link or web URL inside this simulator. */
   'app.url': { url: string }
-  /** Simulate a notification for the installed app. */
+  /** Inject an APNs JSON payload into the installed simulator app. Acceptance by simctl does not confirm delivery. */
   'app.push': { payload: Record<string,unknown> }
   /** Set the simulator appearance. */
   'device.appearance': { style: 'light' | 'dark' }
+  /** Set the simulator's Dynamic Type size and read it back. */
+  'device.textSize': { size: 'extra-small' | 'small' | 'medium' | 'large' | 'extra-large' | 'extra-extra-large' | 'extra-extra-extra-large' | 'accessibility-medium' | 'accessibility-large' | 'accessibility-extra-large' | 'accessibility-extra-extra-large' | 'accessibility-extra-extra-extra-large' }
+  /** Set Increase Contrast on the simulator and read it back. */
+  'device.increaseContrast': { enabled: boolean }
+  /** Simulate enrollment or respond to a pending Face ID or Touch ID prompt. Assert app behavior separately. */
+  'device.biometric': { action: 'enroll' | 'unenroll' | 'faceMatch' | 'faceNoMatch' | 'touchMatch' | 'touchNoMatch' }
   /** Use a fixed time, signal and battery for comparable screenshots, or clear overrides. */
   'device.statusBar': { mode: 'preview' | 'clear' }
   /** Set a location in degrees, or clear it by omitting both fields. */
   'device.location': { latitude?: number; longitude?: number }
+  /** Start 2–100 simulated location waypoints. Speed is in m/s, interval in seconds. Use device.routeStop to clear. */
+  'device.route': { waypoints: Array<{ latitude: number; longitude: number }>; speed?: number; interval?: number }
+  /** Stop any simulated route and clear the device's location override. */
+  'device.routeStop': Record<string,never>
   /** Change a simulator permission. iOS may stop the app. Prefer before launch. Inspect appState and nextOperation. */
   'device.privacy': { action: 'grant' | 'revoke' | 'reset'; service: 'calendar' | 'contacts' | 'contacts-limited' | 'location' | 'location-always' | 'photos' | 'photos-add' | 'media-library' | 'microphone' | 'motion' | 'reminders' | 'siri' }
   /** Save a native resolution PNG artifact. */
@@ -48,6 +62,10 @@ export interface Operations {
   'video.status': Record<string,never>
   /** Finish one recording and return the MP4 artifact path. */
   'video.stop': { recordingId: string }
+  /** Answer the foreground app's visible iOS notification prompt. Supports English and Chinese. */
+  'ui.notificationPermission': { decision: 'allow' | 'deny' }
+  /** Tap a visible notification banner for this app by exact title. Check the resulting screen separately. */
+  'ui.openNotification': { title: string }
   /** Read the target app's on-screen elements. Prefer stable IDs over labels. */
   'ui.tree': { filter?: string; compact?: boolean; limit?: number }
   /** Wait for repeated identical accessibility snapshots. This does not assert app behavior. */

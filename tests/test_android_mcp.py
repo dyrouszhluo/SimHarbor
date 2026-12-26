@@ -52,11 +52,48 @@ class AndroidMCPTests(unittest.TestCase):
         self.assertEqual(set(discover["result"]["structuredContent"]["tools"]), {x["name"] for x in tools})
         self.assertEqual(
             {x["name"] for x in tools},
-            {"android_discover", "android_status", "android_tree", "android_screenshot", "android_logs"},
+            {
+                "android_discover",
+                "android_status",
+                "android_tree",
+                "android_screenshot",
+                "android_logs",
+                "android_wait",
+                "android_app_status",
+                "android_perf",
+            },
         )
         self.assertTrue(all(t["annotations"]["readOnlyHint"] for t in tools))
         self.assertEqual(denied["error"]["code"], -32602)
         self.console.action.assert_not_called()
+
+    def test_apk_session_hides_gradle_flows_and_host_only_actions(self):
+        self.console.apk_only = True
+        (listing,) = self.exchange(request("tools/list"))
+        tools = {item["name"] for item in listing["result"]["tools"]}
+        for op in ("build", "test", "verify", "install", "file", "tunnel", "permission", "record", "battery"):
+            self.assertNotIn("android_" + op, tools)
+        for op in ("run", "perf", "terminate", "open_url", "wait", "location", "type", "network"):
+            self.assertIn("android_" + op, tools)
+
+    def test_device_operations_remain_scoped_and_validate_before_touching_device(self):
+        device = Mock(state={"package": "dev.example"})
+        self.console._device.side_effect = lambda: contextlib.nullcontext(device)
+        for row in (
+            call("wait", gone=True),
+            call("type", label="name", text="x;other"),
+            call("location", latitude=90),
+            call("network", profile="shell"),
+            call("open_url", url="file:///private/key"),
+            call("terminate", package="other.app"),
+        ):
+            (reply,) = self.exchange(row)
+            self.assertTrue(reply["result"]["isError"])
+        device.command.assert_not_called()
+        device.command.return_value = "OK"
+        (fix,) = self.exchange(call("location", latitude=12, longitude=25))
+        self.assertFalse(fix["result"]["isError"])
+        device.command.assert_called_once_with("emu", "geo", "fix", "25.0000000", "12.0000000")
 
     def test_image_is_standard_png_block(self):
         png = b"\x89PNG\r\n\x1a\n"

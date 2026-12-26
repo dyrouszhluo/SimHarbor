@@ -198,6 +198,66 @@
                   "type": "object",
                   "properties": {
                     "op": {
+                      "const": "device.biometric"
+                    },
+                    "args": {
+                      "type": "object",
+                      "properties": {
+                        "action": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 256,
+                          "enum": [
+                            "enroll",
+                            "unenroll",
+                            "faceMatch",
+                            "faceNoMatch",
+                            "touchMatch",
+                            "touchNoMatch"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "action"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "op",
+                    "args"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "op": {
+                      "const": "device.increaseContrast"
+                    },
+                    "args": {
+                      "type": "object",
+                      "properties": {
+                        "enabled": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "enabled"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "op",
+                    "args"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "op": {
                       "const": "device.location"
                     },
                     "args": {
@@ -279,6 +339,81 @@
                   "type": "object",
                   "properties": {
                     "op": {
+                      "const": "device.route"
+                    },
+                    "args": {
+                      "type": "object",
+                      "properties": {
+                        "waypoints": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "latitude": {
+                                "type": "number",
+                                "minimum": -90,
+                                "maximum": 90
+                              },
+                              "longitude": {
+                                "type": "number",
+                                "minimum": -180,
+                                "maximum": 180
+                              }
+                            },
+                            "required": [
+                              "latitude",
+                              "longitude"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "minItems": 2,
+                          "maxItems": 100
+                        },
+                        "speed": {
+                          "type": "number",
+                          "minimum": 0.1,
+                          "maximum": 500
+                        },
+                        "interval": {
+                          "type": "number",
+                          "minimum": 0.2,
+                          "maximum": 60
+                        }
+                      },
+                      "required": [
+                        "waypoints"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "op",
+                    "args"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "op": {
+                      "const": "device.routeStop"
+                    },
+                    "args": {
+                      "type": "object",
+                      "properties": {},
+                      "required": [],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "op"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "op": {
                       "const": "device.statusBar"
                     },
                     "args": {
@@ -296,6 +431,47 @@
                       },
                       "required": [
                         "mode"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "op",
+                    "args"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "op": {
+                      "const": "device.textSize"
+                    },
+                    "args": {
+                      "type": "object",
+                      "properties": {
+                        "size": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 256,
+                          "enum": [
+                            "extra-small",
+                            "small",
+                            "medium",
+                            "large",
+                            "extra-large",
+                            "extra-extra-large",
+                            "extra-extra-extra-large",
+                            "accessibility-medium",
+                            "accessibility-large",
+                            "accessibility-extra-large",
+                            "accessibility-extra-extra-large",
+                            "accessibility-extra-extra-extra-large"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "size"
                       ],
                       "additionalProperties": false
                     }
@@ -635,6 +811,64 @@
                   },
                   "required": [
                     "op"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "op": {
+                      "const": "ui.notificationPermission"
+                    },
+                    "args": {
+                      "type": "object",
+                      "properties": {
+                        "decision": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 256,
+                          "enum": [
+                            "allow",
+                            "deny"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "decision"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "op",
+                    "args"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "op": {
+                      "const": "ui.openNotification"
+                    },
+                    "args": {
+                      "type": "object",
+                      "properties": {
+                        "title": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 256
+                        }
+                      },
+                      "required": [
+                        "title"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "op",
+                    "args"
                   ],
                   "additionalProperties": false
                 },

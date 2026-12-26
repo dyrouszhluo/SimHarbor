@@ -2,6 +2,7 @@
 
 import contextlib
 import hashlib
+import math
 import os
 import re
 import stat
@@ -11,7 +12,7 @@ import uuid
 from pathlib import Path
 
 from .build import product_info
-from .common import encode, parse_json, sim
+from .common import encode, parse_json, run, sim
 from .devices import save
 from .errors import Failure, require
 from .touchrig.app_exit import Launch, alive
@@ -100,6 +101,38 @@ def process_status(state, waitMs=1000):
         return {"state": "running", "pid": pid}
     report = exit_diagnosis(state, waitMs)
     return {"state": "exited", "pid": pid, "diagnosis": report}
+
+
+def metrics(state, samples=1, intervalMs=250):
+    """Read only the bound process. Discard a series if the launch identity changed."""
+    pid, executable = target(state)
+    started = time.monotonic()
+    values = []
+    for index in range(samples):
+        if index:
+            time.sleep(intervalMs / 1000)
+        text = run(["/bin/ps", "-p", pid, "-o", "%cpu=,rss=,state="], env={"LC_ALL": "C"}, timeout=3, check=False)
+        if not text:
+            require_alive(state)
+            raise Failure("METRICS_UNAVAILABLE", "Could not sample the bound app.", 3)
+        try:
+            cpu, rss, status = text.split()
+            cpu, rss = float(cpu), int(rss)
+            if not math.isfinite(cpu) or cpu < 0 or rss < 0:
+                raise ValueError
+        except ValueError:
+            raise Failure("METRICS_UNAVAILABLE", "Unexpected macOS ps output.", 3) from None
+        values.append(
+            {
+                "elapsedMs": round((time.monotonic() - started) * 1000),
+                "cpuPercent": cpu,
+                "rssBytes": rss * 1024,
+                "processState": status,
+            }
+        )
+    if target(state) != (pid, executable):
+        raise Failure("TARGET_MISMATCH", "The sampled process changed. Start a new sample.", 3)
+    return {"pid": pid, "samples": values, "peakRssBytes": max(item["rssBytes"] for item in values)}
 
 
 def install(state, product):

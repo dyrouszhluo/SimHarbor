@@ -1,0 +1,9 @@
+appId: dev.example.daybook
+---
+- launchApp
+- assertVisible: "Recent expenses"
+- tapOn: "^Add expense$"
+- assertVisible: "Save expense"
+- tapOn: "^Back$"
+- assertVisible: "Recent expenses"
+- assertVisible: "Add expense"

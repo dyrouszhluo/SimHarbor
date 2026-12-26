@@ -1105,6 +1105,24 @@ dialog textarea {
 dialog textarea:focus {
   outline-color: var(--orange);
 }
+.push-form {
+  overflow-wrap: anywhere;
+}
+.push-form input[type='file'] {
+  max-width: 100%;
+  font-size: 12px;
+}
+.push-form textarea {
+  font: 12px/1.5 ui-monospace, monospace;
+}
+.push-form .row,
+.push-form .dialog-actions {
+  flex-wrap: wrap;
+  font-size: 12px;
+}
+.push-form .row button:first-child {
+  margin-left: auto;
+}
 #layout {
   display: none;
 }

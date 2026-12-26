@@ -66,6 +66,9 @@ private struct Channel {
 
 private struct Command: Decodable {
     let action: String
+    let decision: String?
+    let title: String?
+    let appName: String?
     let target: String?
     let label: String?
     let text: String?
@@ -173,11 +176,44 @@ final class HarborUITests: XCTestCase {
     }
 
     @MainActor
+    private func notification(_ q: Command) -> Record {
+        guard let name = q.appName, !name.isEmpty else { return failure("INVALID_ARGUMENT") }
+        let system = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        let query: XCUIElementQuery
+        if q.action == "notificationPermission" {
+            // Scope this to the installed app's notification alert. Never click a
+            // generic Allow button or rely on button order in another language.
+            guard let decision = q.decision, ["allow", "deny"].contains(decision) else {
+                return failure("INVALID_ARGUMENT")
+            }
+            let titles = ["“\(name)” Would Like to Send You Notifications",
+                          "“\(name)”想给你发送通知", "「\(name)」想要傳送通知給你"]
+            let labels = decision == "allow" ? ["Allow", "允许", "允許"] : ["Don’t Allow", "Don't Allow", "不允许", "不允許"]
+            let alert = system.alerts.matching(NSPredicate(format: "label IN %@", titles))
+            query = alert.buttons.matching(NSPredicate(format: "label IN %@", labels))
+        } else {
+            guard let title = q.title else { return failure("INVALID_ARGUMENT") }
+            let banner = NSPredicate(format: "identifier == %@ AND label BEGINSWITH[c] %@",
+                                     "NotificationShortLookView", name + ", ")
+            let headline = NSPredicate(format: "identifier == %@ AND label == %@", "NotificationTitle", title)
+            query = system.descendants(matching: .any).matching(banner).containing(headline)
+        }
+        guard query.firstMatch.waitForExistence(timeout: 4) else { return failure("NOTIFICATION_NOT_FOUND") }
+        guard query.count == 1 else { return failure("AMBIGUOUS_ELEMENT") }
+        let match = query.element
+        guard match.isEnabled && match.isHittable else { return failure("ELEMENT_NOT_HITTABLE") }
+        match.tap()
+        return ["ok": true]
+    }
+
+    @MainActor
     private func perform(_ q: Command, _ app: XCUIApplication) throws -> Record {
         let ok: Record = ["ok": true]
         if q.action == "activate" { app.activate(); return ok }
         if q.action == "home" { XCUIDevice.shared.press(.home); return ok }
+        if q.action == "openNotification" { return notification(q) }
         guard app.state == .runningForeground else { return failure("APP_NOT_FOREGROUND") }
+        if q.action == "notificationPermission" { return notification(q) }
         if q.action == "tree" { return try tree(app) }
         if q.action == "rotate" {
             switch q.direction {

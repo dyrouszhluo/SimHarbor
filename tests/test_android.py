@@ -56,7 +56,7 @@ class AndroidTests(unittest.TestCase):
         unknown = Failure("UNOWNED_DEVICE", "PID changed", 3)
         with (
             patch("simharbor.android_device.time.sleep"),
-            patch.object(self.device, "running", side_effect=[True, unknown, False, False]),
+            patch.object(self.device, "running", side_effect=[True, unknown, unknown, unknown, False, False]),
             patch.object(self.device, "server_running", side_effect=[True, True, False]),
             patch.object(self.device, "command") as stop,
             patch.object(self.device, "adb") as stop_server,
@@ -70,7 +70,7 @@ class AndroidTests(unittest.TestCase):
         for second in (True, unknown):
             with (
                 patch("simharbor.android_device.time.sleep"),
-                patch.object(self.device, "running", side_effect=[True, unknown, second]),
+                patch.object(self.device, "running", side_effect=[True, unknown] + [second] * 59),
                 patch.object(self.device, "server_running", return_value=True),
                 patch.object(self.device, "command") as stop,
                 patch.object(self.device, "adb") as stop_server,
@@ -317,6 +317,26 @@ class AndroidTests(unittest.TestCase):
             self.device.command.call_args_list,
             [call("exec-out", "uiautomator", "dump", "/dev/tty", timeout=20)] * 2,
         )
+
+    @patch("simharbor.android.time.sleep")
+    @patch("simharbor.android.foreground", return_value=PACKAGE)
+    def test_webview_warmup_reads_twice_but_only_taps_once(self, foreground, sleep):
+        empty = f'<hierarchy><node package="{PACKAGE}" class="android.webkit.WebView" bounds="[0,0][100,200]"/></hierarchy>'
+        self.device.command = Mock(side_effect=[empty, XML, ""])
+        android.interact(self.device, "ui.tap", {"target": "save"})
+        self.assertEqual(
+            self.device.command.call_args_list,
+            [
+                call("exec-out", "uiautomator", "dump", "/dev/tty", timeout=20),
+                call("exec-out", "uiautomator", "dump", "/dev/tty", timeout=20),
+                call("shell", "input", "tap", 32, 43),
+            ],
+        )
+        self.device.command = Mock(return_value=empty)
+        with self.assertRaises(Failure) as raised:
+            android.interact(self.device, "ui.wait", {"target": "save", "gone": True, "timeoutMs": 0})
+        self.assertEqual(raised.exception.details["diagnosis"]["code"], "WEBVIEW_EMPTY")
+        self.assertEqual(self.device.command.call_count, 2)
 
     def test_console_swipe_limits(self):
         console = AndroidConsole(self.device.root.parent)

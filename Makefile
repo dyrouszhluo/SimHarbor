@@ -4,7 +4,7 @@ SCRIPTS := harbor scripts/compare-agents scripts/compare-cache scripts/contracts
            scripts/cutleaf scripts/android-offline examples/Cutleaf/tools/seed-ios \
            examples/Cutleaf/tools/replay-task examples/Cutleaf/tools/debug-ios \
            examples/Cutleaf/tools/extra-android examples/Cutleaf/tools/record-edit \
-           examples/Cutleaf/tools/roundtrip-ios
+           examples/Cutleaf/tools/roundtrip-ios scripts/mobile-test scripts/smoke-notifications scripts/storekit-test
 
 .PHONY: test contracts lint format smoke
 

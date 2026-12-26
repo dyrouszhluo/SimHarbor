@@ -1,0 +1,28 @@
+{
+  "identifier" : "250A1F9B",
+  "nonRenewingSubscriptions" : [],
+  "products" : [
+    {
+      "displayPrice" : "4.99",
+      "familyShareable" : false,
+      "internalID" : "901001",
+      "localizations" : [
+        {
+          "description" : "Unlock every map and save offline routes.",
+          "displayName" : "Atlas Plus",
+          "locale" : "en_US"
+        }
+      ],
+      "productID" : "dev.simharbor.Storefront.atlas",
+      "referenceName" : "Atlas Plus",
+      "type" : "NonConsumable"
+    }
+  ],
+  "settings" : {
+    "_failTransactionsEnabled" : false,
+    "_locale" : "en_US",
+    "_storefront" : "USA"
+  },
+  "subscriptionGroups" : [],
+  "version" : { "major" : 3, "minor" : 0 }
+}

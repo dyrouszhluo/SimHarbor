@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "default": "xcode",
+  "bundleId": "dev.simharbor.Storefront",
+  "profiles": {
+    "xcode": {"kind": "xcode", "path": "Storefront.xcodeproj", "scheme": "Storefront"}
+  }
+}
