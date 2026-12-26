@@ -1,13 +1,16 @@
 """Small, shared I/O primitives. Builds run as the local developer, always without a shell."""
 
 import contextlib
+import ctypes
 import datetime
+import errno
 import fcntl
 import json
 import os
 import re
 import signal
 import subprocess
+import sys
 import tempfile
 import time
 from pathlib import Path
@@ -58,12 +61,53 @@ def parse_json(value):
         raise Failure("INVALID_JSON", "Expected valid JSON without duplicate keys.") from None
 
 
-def atomic(path, data):
+def _rename_exclusive(source, destination):
+    """Commit without replacing even an empty directory or a dangling link."""
+    libc = ctypes.CDLL(None, use_errno=True)
+    old, new = os.fsencode(source), os.fsencode(destination)
+    if sys.platform == "darwin":
+        result = libc.renamex_np(old, new, 4)  # RENAME_EXCL
+    elif sys.platform == "linux":
+        args = (-100, old, -100, new, 1)  # AT_FDCWD, RENAME_NOREPLACE
+        if hasattr(libc, "renameat2"):
+            result = libc.renameat2(*args)
+        else:
+            # Some musl versions lack the wrapper even on kernels with renameat2.
+            number = {"aarch64": 276, "x86_64": 316}.get(os.uname().machine)
+            if number is None:
+                raise OSError(errno.ENOTSUP, "Exclusive rename unavailable")
+            result = libc.syscall(number, *args)
+    else:
+        raise OSError(errno.ENOTSUP, "Exclusive rename unavailable")
+    if result != 0:
+        code = ctypes.get_errno()
+        raise OSError(code, os.strerror(code), destination)
+
+
+@contextlib.contextmanager
+def new_directory(destination):
+    """Build privately on the destination filesystem, then publish the complete tree."""
+    if destination.exists() or destination.is_symlink():
+        raise Failure("ALREADY_EXISTS", "Choose a new project folder.")
+    with tempfile.TemporaryDirectory(dir=destination.parent, prefix=".stage-") as directory:
+        staging = Path(directory) / "project"
+        staging.mkdir(mode=0o700)
+        yield staging
+        try:
+            _rename_exclusive(staging, destination)
+        except FileExistsError:
+            raise Failure("ALREADY_EXISTS", "Choose a new project folder.") from None
+
+
+def atomic(path, data, *, exclusive=False):
     temp = tempfile.NamedTemporaryFile(prefix=".stage-", dir=path.parent, delete=False)
     try:
         with temp:
             temp.write(data)
-        os.replace(temp.name, path)
+        if exclusive:
+            _rename_exclusive(temp.name, path)
+        else:
+            os.replace(temp.name, path)
     finally:
         Path(temp.name).unlink(missing_ok=True)
 

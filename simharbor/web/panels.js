@@ -332,12 +332,7 @@ export function panels(current, perform) {
       info.capabilities['agent.verify']
     ) {
       intro.append(
-        button(
-          'Verify changes',
-          'check',
-          () => perform('agent.verify', {}, 'Verifying task'),
-          'primary full',
-        ),
+        button('Verify changes', 'check', () => perform('agent.verify', {}, 'Verifying task'), 'primary full'),
       )
     }
     if (info.capabilities['agent.diff'] && data.edits)
@@ -347,11 +342,29 @@ export function panels(current, perform) {
           'code',
           async () => {
             const changes = await call('agent.diff')
+            const text = el('pre', '', changes.patch)
+            let next = changes.next
+            const more = button('Load more', 'down', async () => {
+              more.disabled = true
+              try {
+                const page = await call('agent.diff', next)
+                text.append(document.createTextNode(page.patch))
+                next = page.next
+                more.hidden = !next
+              } finally {
+                more.disabled = false
+              }
+            })
+            more.hidden = !next
             modal(
               'Source patch',
-              el('pre', '', changes.patch),
-              changes.truncated ? el('p', '', 'The patch preview is truncated.') : null,
-              el('p', '', 'Review and export the complete patch on the Mac with harbor export.'),
+              text,
+              more,
+              el(
+                'p',
+                '',
+                'Export the patch with harbor export or copy the verified project with harbor deliver.',
+              ),
             )
           },
           'border full',
@@ -409,8 +422,7 @@ export function panels(current, perform) {
       target.append(block)
     }
     const tests = part('Acceptance checks')
-    for (const check of activeTask.checks)
-      tests.append(pair(check.name, check.assertions.length + ' per run'))
+    for (const check of activeTask.checks) tests.append(pair(check.name, check.assertions.length + ' per run'))
     target.append(tests)
   }
   async function logs(latest) {

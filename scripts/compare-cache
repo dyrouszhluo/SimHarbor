@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Compare fresh output bases without disturbing an existing Bazel action cache."""
 
+import argparse
+import hashlib
 import json
 import os
 import sys
@@ -9,15 +11,29 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
+from simharbor.errors import Failure, require  # noqa: E402
 from simharbor.host import EXAMPLE  # noqa: E402
 from simharbor.session import manage, provision  # noqa: E402
 from simharbor.workspace import configure  # noqa: E402
 
 
-def compare():
+def sha256(path):
+    digest = hashlib.sha256()
+    with path.open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def compare(project=EXAMPLE, resource=None):
     # Only this probe uses the temporary home. It never boots the simulator.
     rows = []
-    cfg = configure(EXAMPLE, profile="bazel", mode="copy")
+    cfg = configure(project, profile="bazel", mode="copy")
+    if resource:
+        root = Path(cfg["source"])
+        source = (root / resource).resolve()
+        require(source.is_file() and root in source.parents, "project resource")
+        expected = sha256(source)
     for name in ["empty", "shared"]:
         box = provision(name, cfg, start=False)
         try:
@@ -31,14 +47,36 @@ def compare():
                     **build["cache"],
                 }
             )
+            if resource:
+                bundled = Path(build["app"]) / resource.name
+                actual = sha256(bundled) if bundled.is_file() else None
+                rows[-1]["resource"] = {
+                    "name": resource.name,
+                    "bytes": bundled.stat().st_size if actual else 0,
+                    "sha256": actual,
+                    "matchesSource": actual == expected,
+                }
         finally:
             manage(name, "rm", discard=True)
     equal = rows[0]["source"] == rows[1]["source"] and rows[0]["bundleId"] == rows[1]["bundleId"]
     print(json.dumps({"sameInputs": equal, "results": rows}, indent=2))
-    return equal and rows[1]["diskHits"] > 0
+    matched = not resource or all(row["resource"]["matchesSource"] for row in rows)
+    return equal and matched and rows[1]["diskHits"] > 0
 
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--project", type=Path, default=EXAMPLE, help="Project with a Bazel profile (default: Beacon)"
+    )
+    parser.add_argument(
+        "--resource", type=Path, help="Compare a project-relative file with its copy at the app root"
+    )
+    args = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix="simharbor-") as scratch:
         os.environ["SIMHARBOR_HOME"] = scratch
-        raise SystemExit(0 if compare() else 1)
+        try:
+            raise SystemExit(0 if compare(args.project, args.resource) else 1)
+        except Failure as exc:
+            print(json.dumps(exc.public(), indent=2), file=sys.stderr)
+            raise SystemExit(exc.exit_code) from None

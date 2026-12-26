@@ -69,7 +69,30 @@ git -C ./Tally apply --check ../tally.patch
 
 [示例客户端](../examples/add_feature.py)首先确认 `count.subtract` 缺失，创建 `Sources/SubtractButton.swift`，再修改 `Sources/App.swift`。测试从零开始按减一，确认不会变负，再加到二、减回一，同时检查 UI 与实际存储。`git apply --check` 只检查补丁，不会应用。若用自己的模型进行同一任务，请让它替代此客户端，不要让两个写入者同时修改副本。
 
+## 从需求到完整工程
+
+[Cutleaf](../examples/Cutleaf/README.md#从空白工程开发) 提供空壳、只读测试和运行时、五个可写路径、素材和完整解法。`seed-ios` 不复制解法。真实试跑从找不到 `time.duration` 开始，保存失败的界面和状态。完成后，宿主在相同冻结任务上冷启动两轮，再由独立的文件检查核对视频。`./harbor deliver NAME -o 新目录` 只接受当前指纹仍等于已通过版本的工作副本。`./harbor export NAME -o edits.patch` 可以单独带走补丁。
+
+本次实测把三种工作交给三个 Astra 编码 Agent，分别处理 iOS 应用、Android 应用和 Android 执行器。它们操作不同的代码范围，设备也各自绑定。主流程负责素材、协议、验收、控制台和汇总。评估时把基线和后续修改计入同一个任务。`score --cohorts` 可按相同起点拆分统计，[本次只有一个正式编码任务](cutleaf.md)，无法据此推断模型胜率。
+
 ## 用不同 Agent 接入
+
+### 只用命令行翻译一个指令
+
+```sh
+./harbor codex cutleaf-xcode '构建并运行这个 iOS 应用' --request-id cutleaf-run-01
+./harbor serve cutleaf-xcode --android --movie Cutleaf.mp4 --codex-cli
+```
+
+先按[示例](../examples/Cutleaf/README.md)启动设备。上面两行是独立用法，网页服务只需开一次。第一条会执行 iOS 操作。第二条添加本地网页预览和确认，Android 需提前注册。`./scripts/cutleaf --codex-cli` 则负责启动示例并提供双端验收。命令翻译可选，默认关闭。使用 [Codex 非交互 CLI](https://developers.openai.com/codex/noninteractive/) 的 `codex exec`，实测版本 0.180.0，模型固定为 `gpt-6.3-astra`。
+
+[适配器](../simharbor/codex_cli.py) 只翻译编译、编译运行、重新启动、测试和验收中的一项，检查结构化结果后映射到绑定会话。`verify` 在 iOS 需要先分配开发任务，Android 读取固定的 `flow.json`。模型服务不参与编译和结果裁定。需要改代码的 Agent 仍走下方 MCP 或 JSONL 接口。CLI 不写用户配置，也不需要启动桌面应用。
+
+### Android
+
+`./harbor android mcp --read-only` 向 stdio 客户端提供发现、状态、截图、界面树和日志。经授权的完整模式再提供点击、拖动、构建、运行和验收等操作。调用 `android_discover` 确认已绑定的 AVD 和包名。详见 [Android MCP 和 Java 断点](android.md)。
+
+
 
 ### MCP
 

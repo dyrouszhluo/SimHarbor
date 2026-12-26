@@ -7,8 +7,8 @@ from . import PROTOCOL
 from .errors import Failure, require
 
 
-def string(*enum, limit=256):
-    result = {"type": "string", "minLength": 1, "maxLength": limit}
+def string(*enum, limit=256, minimum=1):
+    result = {"type": "string", "minLength": minimum, "maxLength": limit}
     if enum:
         result["enum"] = list(enum)
     return result
@@ -44,7 +44,7 @@ def validate(args, spec, key="arguments"):
     elif kind == "string":
         require(
             type(args) is str
-            and 1 <= len(args) <= spec["maxLength"]
+            and spec.get("minLength", 1) <= len(args) <= spec["maxLength"]
             and "\0" not in args
             and ("enum" not in spec or args in spec["enum"]),
             key,
@@ -98,6 +98,9 @@ BOOL = {"type": "boolean"}
 SELECTOR = {"target": TEXT, "label": TEXT}
 POINT = {"x": number(0, 1), "y": number(0, 1)}
 WAIT = {"timeoutMs": integer(100, 30000)}
+OBSERVE = schema(
+    {key: {"type": "array", "items": TEXT, "minItems": 1, "maxItems": 12} for key in ("targets", "fields")}
+)
 
 
 def op(name, description, fields=None, required=(), *, provider="simctl", scope="device", writes=False):
@@ -254,7 +257,7 @@ for action, description in (("tap", "Tap"), ("press", "Long press"), ("check", "
     op(
         "ui." + action,
         description + " exactly one element by target ID or exact label.",
-        SELECTOR,
+        {**SELECTOR, "observe": OBSERVE} if action == "tap" else SELECTOR,
         provider="xcuitest",
         writes=action != "check",
     )
@@ -266,11 +269,18 @@ op(
     provider="xcuitest",
     writes=True,
 )
-op("ui.point", "Tap a normalized point in the app frame.", POINT, list(POINT), provider="xcuitest", writes=True)
+op(
+    "ui.point",
+    "Tap a normalized point in the app frame.",
+    {**POINT, "observe": OBSERVE},
+    list(POINT),
+    provider="xcuitest",
+    writes=True,
+)
 op(
     "ui.drag",
     "Drag between two normalized app coordinates.",
-    {**POINT, "endX": number(0, 1), "endY": number(0, 1)},
+    {**POINT, "endX": number(0, 1), "endY": number(0, 1), "observe": OBSERVE},
     ["x", "y", "endX", "endY"],
     provider="xcuitest",
     writes=True,
@@ -443,8 +453,14 @@ op(
 op("agent.files", "List source paths allowed for this task.", provider="harness", scope="edit")
 op(
     "agent.read",
-    "Read one allowed source file. Use its revision to patch.",
-    {"path": string(limit=1024), "start": integer(1, 200000), "lines": integer(1, 300)},
+    "Read allowed source. Pass next as arguments for the next page. Use its revision to patch.",
+    {
+        "path": string(limit=1024),
+        "start": integer(1, 1048576),
+        "lines": integer(1, 1500),
+        "column": integer(0, 1048576),
+        "revision": string(limit=64),
+    },
     ["path"],
     provider="harness",
     scope="edit",
@@ -460,12 +476,12 @@ op(
 )
 op(
     "agent.patch",
-    "Replace one exact occurrence in a task's private source copy with revision checking.",
+    "Replace one exact occurrence with revision checking. An empty before is valid only for an empty file.",
     {
         "path": string(limit=1024),
         "revision": string(limit=64),
-        "before": string(limit=12000),
-        "after": string(limit=12000),
+        "before": string(limit=48000, minimum=0),
+        "after": string(limit=48000),
         "delete": BOOL,
     },
     ["path", "revision", "before"],
@@ -473,7 +489,13 @@ op(
     scope="edit",
     writes=True,
 )
-op("agent.diff", "Show the source patch since assignment.", provider="harness", scope="edit")
+op(
+    "agent.diff",
+    "Show the source patch since assignment. Pass next as arguments to continue.",
+    {"offset": integer(0, 536870912), "revision": string(limit=64)},
+    provider="harness",
+    scope="edit",
+)
 
 
 def details(name):
@@ -519,6 +541,13 @@ def details(name):
                 "network.<registered endpoint>.hits|misses|outcome",
             ]
         }
-    if name in ("ui.tap", "ui.check", "ui.press", "ui.type", "ui.scrollTo"):
-        return {"selector": "Supply exactly one of target or label. Prefer target."}
+    if name in ("ui.tap", "ui.check", "ui.press", "ui.type", "ui.scrollTo", "ui.point", "ui.drag"):
+        hints = {}
+        if name not in ("ui.point", "ui.drag"):
+            hints["selector"] = "Supply exactly one of target or label. Prefer target."
+        if name in ("ui.tap", "ui.point", "ui.drag"):
+            hints["observe"] = (
+                "Optional targets (exact IDs) and fields (registered runtime paths) return a post-action snapshot. Use wait for async changes. Never replay on observation failure."
+            )
+        return hints
     return {}

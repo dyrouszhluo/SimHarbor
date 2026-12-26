@@ -1,0 +1,3 @@
+module(name = "workspace_cutleaf")
+bazel_dep(name = "rules_apple", version = "5.5.0")
+bazel_dep(name = "rules_swift", version = "4.4.0")

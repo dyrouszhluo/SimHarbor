@@ -8,6 +8,7 @@
     <title>SimHarbor</title>
     <link rel="icon" href="/mark.svg" />
     <link rel="stylesheet" href="/style.css" />
+    <link rel="stylesheet" href="/studio.css" />
     <script src="/app.js" type="module"></script>
   </head>
   <body>
@@ -16,6 +17,17 @@
       <span class="slash">/</span
       ><span class="crumb"><i data-icon="box"></i><strong id="box">Sandbox</strong></span>
       <span class="stretch"></span>
+      <nav id="platforms" class="switch" aria-label="Device view" hidden>
+        <button data-scene="ios">iOS</button>
+        <button data-scene="pair">Side by side</button>
+        <button data-scene="android">Android</button>
+      </nav>
+      <button class="border" id="suite" aria-label="Acceptance" hidden>
+        <i data-icon="check"></i><span>Acceptance</span>
+      </button>
+      <button class="border" id="astra" aria-label="Astra CLI" hidden>
+        <i data-icon="spark"></i><span>Astra CLI</span>
+      </button>
       <span id="worker" class="worker"><b class="dot"></b>Connecting</span>
       <button class="border" id="connect"><i data-icon="terminal"></i>Connect agent</button>
     </header>
@@ -40,6 +52,7 @@
           </div>
           <button class="action" id="launch"><i data-icon="restart"></i>Relaunch app</button>
           <button class="action" id="test"><i data-icon="test"></i>Run tests</button>
+          <button class="action" id="ios-movie" hidden><i data-icon="video"></i>View export</button>
         </section>
         <section>
           <h2>Simulator</h2>
@@ -73,6 +86,7 @@
       </aside>
       <section id="stage">
         <div class="stage-top">
+          <strong class="device-title" id="ios-title" hidden>iOS</strong>
           <button class="live border" id="live"><b class="dot"></b><span>Connecting</span></button>
           <div class="stretch"></div>
           <button class="icon" id="expand" title="Toggle focus mode" aria-label="Toggle focus mode">
@@ -109,6 +123,97 @@
         </div>
         <div class="progress" id="progress" hidden><span></span><strong>Running</strong></div>
       </section>
+      <section id="companion" hidden>
+        <div class="stage-top">
+          <strong class="device-title">Android</strong>
+          <button class="live border" id="android-live"><b class="dot"></b><span>Connecting</span></button>
+          <div class="stretch"></div>
+          <button class="icon" id="android-expand" title="Toggle focus mode" aria-label="Toggle Android focus">
+            <i data-icon="expand"></i>
+          </button>
+        </div>
+        <div class="viewport" id="android-viewport">
+          <div id="android-phone" hidden>
+            <img id="android-screen" alt="Live Android emulator" draggable="false" />
+          </div>
+          <div class="stage-message" id="android-loading">
+            <i data-icon="phone"></i><strong>Android emulator</strong>
+            <p>Connecting to the device…</p>
+          </div>
+        </div>
+        <div class="tray">
+          <button class="icon" data-android="back" title="Back on Android" aria-label="Back on Android">
+            <i data-icon="out"></i>
+          </button>
+          <button
+            class="icon"
+            data-android="launch"
+            title="Relaunch Android app"
+            aria-label="Relaunch Android app"
+          >
+            <i data-icon="restart"></i>
+          </button>
+          <span></span>
+          <button class="icon" data-android="tree" title="Inspect Android" aria-label="Inspect Android">
+            <i data-icon="layers"></i>
+          </button>
+          <button
+            class="icon"
+            id="android-shot"
+            title="Save Android screenshot"
+            aria-label="Save Android screenshot"
+          >
+            <i data-icon="camera"></i>
+          </button>
+          <button
+            class="icon"
+            id="android-playback"
+            title="View Android export"
+            aria-label="View Android export"
+            hidden
+          >
+            <i data-icon="video"></i>
+          </button>
+        </div>
+      </section>
+      <aside id="android-side" hidden>
+        <section>
+          <h2>Android application</h2>
+          <div class="app-profile">
+            <div class="app-icon"><i data-icon="layers"></i></div>
+            <div class="truncate">
+              <strong id="android-name">Android app</strong
+              ><small class="truncate" id="android-package"></small>
+            </div>
+          </div>
+          <div class="recipe"><i data-icon="build"></i>Gradle <span class="separator"></span> Debug</div>
+          <div class="row build">
+            <button data-android="run" class="primary"><i data-icon="play"></i>Build &amp; Run</button>
+          </div>
+          <button class="action" data-android="launch"><i data-icon="restart"></i>Relaunch app</button>
+          <button class="action" data-android="test"><i data-icon="test"></i>Run unit tests</button>
+          <button class="action" data-android="verify"><i data-icon="check"></i>Verify flow</button>
+          <button class="action" id="android-movie" hidden><i data-icon="video"></i>View export</button>
+        </section>
+        <section>
+          <h2>Android emulator</h2>
+          <div class="model">
+            <i data-icon="phone"></i>
+            <div><strong id="android-device">Connecting</strong><small id="android-size">—</small></div>
+            <b class="dot" id="android-power"></b>
+          </div>
+          <button class="action" data-android="tree">
+            <i data-icon="layers"></i>Elements<i data-icon="right"></i>
+          </button>
+          <button class="action" data-android="logs">
+            <i data-icon="file"></i>Logcat<i data-icon="right"></i>
+          </button>
+        </section>
+        <section class="latest">
+          <h2>Last action</h2>
+          <div class="result" id="android-result" role="status">Waiting for a command</div>
+        </section>
+      </aside>
       <aside id="details">
         <nav id="tabs" aria-label="Tools">
           <button data-tab="inspect" class="active">Inspect</button>

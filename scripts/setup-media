@@ -1,0 +1,29 @@
+#!/bin/sh
+# Optional offline-friendly MP4 checks on Apple Silicon. Prefer the developer's existing FFmpeg pair.
+set -eu
+cd "$(dirname "$0")/.."
+if command -v ffmpeg >/dev/null && command -v ffprobe >/dev/null; then
+  echo 'Using ffmpeg and ffprobe on PATH.'
+  exit 0
+fi
+if [ "$(uname -s)-$(uname -m)" != Darwin-arm64 ]; then
+  echo 'Install ffmpeg and ffprobe with your OS package manager or set FFMPEG and FFPROBE.' >&2
+  exit 3
+fi
+base=.tools/media
+verify() {
+  printf '%s  %s\n' \
+    a2ad6f0fc42a3c8f5183ef1d53e906d6bb35478d14a6b67175c30ce6c17e9214 "$base/node_modules/@ffmpeg-installer/darwin-arm64/ffmpeg" \
+    c846d5db9d3b5bc33f987725e21f3ea14953931221c191575918e907ad6c18ff "$base/node_modules/@ffprobe-installer/darwin-arm64/ffprobe" |
+    shasum -a 256 -c - >/dev/null
+}
+if ! verify 2>/dev/null; then
+  mkdir -p "$base"
+  npm install --ignore-scripts --no-audit --no-fund --save-exact --prefix "$base" \
+    @ffmpeg-installer/darwin-arm64@4.1.5 @ffprobe-installer/darwin-arm64@5.0.1
+  verify
+fi
+for tool in ffmpeg ffprobe; do
+  chmod u+x "$base/node_modules/@$tool-installer/darwin-arm64/$tool"
+done
+echo 'MP4 diagnostics are ready in .tools/media.'

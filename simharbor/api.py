@@ -4,6 +4,7 @@ import base64
 import contextlib
 import hmac
 import re
+import shutil
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -14,6 +15,8 @@ from .errors import Failure, require
 MAX_REQUEST = 1024 * 1024
 MAX_RESPONSE = 16 * 1024 * 1024
 STATIC = {
+    "/studio.js": ("studio.js", "text/javascript; charset=utf-8"),
+    "/studio.css": ("studio.css", "text/css; charset=utf-8"),
     "/ui.js": ("ui.js", "text/javascript; charset=utf-8"),
     "/panels.js": ("panels.js", "text/javascript; charset=utf-8"),
     "/debug.js": ("debug.js", "text/javascript; charset=utf-8"),
@@ -115,7 +118,8 @@ def execute(session, request):
 class Server(ThreadingHTTPServer):
     request_queue_size = 16
 
-    def __init__(self, address, token, peer, public_port=None):
+    def __init__(self, address, token, peer, public_port=None, local=None):
+        self.local = local
         self.secret = ("Bearer " + token).encode()
         self.peer = peer
         self.slots = threading.BoundedSemaphore(16)
@@ -152,7 +156,7 @@ class Request(BaseHTTPRequestHandler):
         with contextlib.suppress(BrokenPipeError, ConnectionResetError):
             self.wfile.write(data)
 
-    def begin(self, status, size, mime):
+    def begin(self, status, size, mime, digest=None):
         self.send_response(status)
         for key, value in (
             ("Content-Type", mime),
@@ -165,6 +169,8 @@ class Request(BaseHTTPRequestHandler):
             ("Cross-Origin-Resource-Policy", "same-origin"),
         ):
             self.send_header(key, value)
+        if digest:
+            self.send_header("ETag", f'"{digest}"')
         self.end_headers()
 
     def send_video(self):
@@ -212,12 +218,55 @@ class Request(BaseHTTPRequestHandler):
             return self.reply(200, base64.b64decode(result["image"]), kind)
         return self.reply(200, result)
 
+    def local_request(self, payload=None):
+        tools = self.server.local
+        try:
+            if self.path == "/local/features":
+                return self.reply(200, {"ok": True, "data": tools.features() if tools else {}})
+            if tools is None:
+                raise Failure("UNAVAILABLE", "Start a native console with local tools enabled.", 3)
+            if payload is not None:
+                return self.reply(200, {"ok": True, "data": tools.call(payload)})
+            if self.path == "/local/android.png":
+                return self.reply(200, tools.screen(), "image/png")
+            with contextlib.ExitStack() as handles:
+                # Unlink the private staging file before responding. The open file
+                # descriptor keeps this exact snapshot alive for the transfer.
+                platform = "ios" if self.path == "/local/ios.mp4" else "android"
+                with tools.exported(platform) as (file, digest):
+                    stream = handles.enter_context(file.open("rb"))
+                    size = file.stat().st_size
+                self.begin(200, size, "video/mp4", digest)
+                try:
+                    shutil.copyfileobj(stream, self.wfile, 512 * 1024)
+                except OSError:
+                    self.close_connection = True
+        except Failure as exc:
+            # Command output and paths belong to the local terminal.
+            error = {
+                "code": exc.code,
+                "message": str(exc)
+                if exc.code not in ("IO_ERROR", "COMMAND_FAILED", "TOOL_MISSING", "TIMEOUT")
+                else "Host tool failed. Check the local build log.",
+            }
+            return self.reply(409 if exc.exit_code == 3 else 400, {"ok": False, "error": error})
+        except (OSError, ValueError):
+            return self.reply(
+                502,
+                {
+                    "ok": False,
+                    "error": {"code": "LOCAL_ERROR", "message": "Check the local device and its toolchain."},
+                },
+            )
+
     def do_GET(self):
         if not self.check(self.path not in STATIC):
             return
         if self.path in STATIC:
             filename, mime = STATIC[self.path]
             return self.reply(200, (Path(__file__).parent / "web" / filename).read_bytes(), mime)
+        if self.path in ("/local/features", "/local/android.png", "/local/android.mp4", "/local/ios.mp4"):
+            return self.local_request()
         if VIDEO.fullmatch(self.path):
             with contextlib.suppress(BrokenPipeError, ConnectionResetError, TimeoutError):
                 self.send_video()
@@ -229,7 +278,7 @@ class Request(BaseHTTPRequestHandler):
     def do_POST(self):
         if not self.check():
             return
-        if self.path != "/v1/call":
+        if self.path not in ("/v1/call", "/local/action"):
             return self.reply(404, {"ok": False, "error": {"code": "NOT_FOUND", "message": "Use /v1/call."}})
         size = self.headers.get("Content-Length", "")
         if (
@@ -247,4 +296,6 @@ class Request(BaseHTTPRequestHandler):
             require(type(request) is dict and "op" in request, "call")
         except Failure as exc:
             return self.reply(400, {"ok": False, "error": exc.public()})
+        if self.path == "/local/action":
+            return self.local_request(request)
         return self.send_result(request)

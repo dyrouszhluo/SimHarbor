@@ -1,0 +1,49 @@
+# Cutleaf for Android
+
+Cutleaf uses Java 17 and the Android view toolkit. Media3 ExoPlayer plays a playlist of source ranges. Media3 Transformer renders the corresponding edits into an H.264 MP4 with AAC sound when the source has audio and mute is off. The app runs locally and requests access to individual videos through Android's document picker.
+
+## Run the sample
+
+Use JDK 17, Gradle 8.11.1, Android SDK 35 and Build Tools 34.0.0. The Android Gradle plugin is pinned to 8.7.3. For SimHarbor, provide an API 35 system image supported by `android doctor`. Run the following from the repository root with a fresh SimHarbor home.
+
+```sh
+export SIMHARBOR_HOME="$(mktemp -d)"
+./harbor android doctor
+./harbor android up --project examples/Cutleaf/android --package dev.simharbor.cutleaf --run
+./harbor android test
+./harbor android verify examples/Cutleaf/android/flow.json
+./harbor android pull --out "$SIMHARBOR_HOME/export.mp4"
+```
+
+The verification flow cold-launches the sample, splits at four seconds, trims the second clip by half a second, applies square cropping and Mono, increases brightness and undoes that adjustment, then sets 2× speed. It checks a 3.75-second timeline and waits for the export preview. The output path inside the app is `files/Cutleaf.mp4`. Keep the emulator running for the optional regression below. Run `./harbor android down` to discard this managed emulator when finished.
+
+To build without an emulator, run `gradle -p examples/Cutleaf/android :app:testDebugUnitTest :app:assembleDebug`. Gradle reads the shared sample from `../Media/Coast.mp4` relative to this project. Keep that directory beside `android` if moving the project.
+
+## Exercise import, save and cancellation
+
+Use only a trusted, disposable AVD with the Cutleaf debug app installed. Keep the same explicit `SIMHARBOR_HOME` as above. The script holds the Android lock for the run. The decoder uses `ffmpeg` and `ffprobe` on PATH or absolute paths in `FFMPEG` and `FFPROBE`. On Apple Silicon, `./scripts/setup-media` can install a local pair in the repository.
+
+Immediately after the main verification, while the square preview is still open and **Save to Movies** is available, run this from the repository root.
+
+```sh
+examples/Cutleaf/tools/extra-android --from-preview
+```
+
+For a standalone run or a repeat, omit `--from-preview`. This mode archives any existing private export, cold-launches Cutleaf and reruns `android/flow.json`. It discards unsaved editor changes on this test device.
+
+```sh
+examples/Cutleaf/tools/extra-android
+```
+
+The script saves the square export to Movies, injects fresh copies of the original and the square movie, and selects only the exact filenames returned by SimHarbor. It checks undo and redo after import, appends the square clip, mutes both clips and cancels a portrait export. It compares the private MP4 with the previous file before exporting again.
+
+A successful run prints JSON with `passed: true` and a unique evidence directory under `$SIMHARBOR_HOME/android/artifacts`. Open `summary.json` there for report paths and decode results. The final `portrait.mp4` should be an 11.75-second moving H.264 video in 9:16 with no audio track. The script checks for colour before the eight-second splice and monochrome afterward.
+
+The final export replaces the app's private `Cutleaf.mp4`. The square backup and any previous export remain in the evidence directory. The new Movies entries remain on the test device until it is discarded. If a picker does not display a new filename, the script stops without selecting another file.
+
+## Edit a video
+
+- **Import** replaces the timeline. The plus button beside the clip name appends another video. Undo restores the previous edit.
+- Tap or drag through the filmstrip to select a clip and scrub. In **Trim**, drag either lime handle or use the half-second buttons. In and Out show source times. Playback time reflects speed. Each clip must keep at least 250 ms of source video. The timeline holds up to 32 clips.
+- **Crop**, **Filter**, **Adjust**, **Speed** and mute affect the whole movie. The preview uses a texture color matrix and the encoder uses a shader. Their tones can differ slightly.
+- **Export** creates a private MP4. **Save to Movies** copies it to `Movies/Cutleaf`. A new successful export replaces the private file. Starting a new session opens the sample, so save completed videos before leaving.

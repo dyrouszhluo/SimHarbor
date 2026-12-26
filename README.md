@@ -1,16 +1,35 @@
 # <img src="simharbor/web/mark.svg" width="34" alt=""> SimHarbor
 
-**Mobile Agent Sandbox Harness · 本地优先的 iOS 开发沙盒**
+**Mobile Agent Sandbox Harness · 面向 iOS 和 Android 的本地开发沙盒**
 
-让编码 Agent 和开发者操作同一台 iOS 模拟器。从一个工程或一份需求出发，编译、运行、复现问题、下断点、修改代码，再用独立场景验证补丁。CLI、网页、MCP、Python 和 TypeScript 使用同一份 [v1 协议](contracts/operations.v1.json)。
+在 Mac 上编译、运行、调试和验收移动应用。开发者和编码 Agent 可以共享同一台模拟设备，在一个网页里并排操作两端。iOS 的 CLI、网页、MCP、Python 和 TypeScript 共享 [v1 协议](contracts/operations.v1.json)。[Android](docs/android.md) 提供独立的 CLI、MCP 和本地控制台。
 
 本地 Mac 即可使用。核心依赖 Python 标准库、完整 Xcode 和 iOS Simulator，无需注册、购买云资源或提供模型密钥。可选 Docker 网关和隔离的 Agent 进程。
 
 [English](README.en.md) · [快速上手](#快速上手) · [Agent 工作流](docs/agent.md) · [LLDB 与协议](docs/protocol.md) · [Limrun 能力对照](docs/limrun.md) · [架构](docs/architecture.md) · [实测](docs/validation.md) · [安全边界](SECURITY.md)
 
-![本地控制台连接 iPhone 18 Pro，左侧为构建和模拟器控制，中间为实时画面，右侧为可操作元素](docs/images/console.png)
+![Cutleaf 在同一控制台运行，左侧是 iOS 模拟器，右侧是 Android 模拟器](docs/images/cutleaf.png)
+
+## 双端视频剪辑示例
+
+[Cutleaf](examples/Cutleaf/README.md) 使用 SwiftUI、AVFoundation 和 AndroidX Media3。内置 8 秒原创短片，可以直接分割、修剪、裁画幅、调色、变速和导出。宿主能把导出的视频与原片逐帧抽样比对。[观看 46 秒双端录屏](docs/images/cutleaf.mp4) · [查看实测和改进记录](docs/cutleaf.md) · [查看验收界面](docs/images/cutleaf-acceptance.png)
+
+```sh
+./harbor doctor
+./harbor android doctor
+./scripts/setup-media
+./scripts/cutleaf
+```
+
+需要完整 Xcode、iOS 模拟器和 [Android 工具链](docs/android.md#准备工具)。终端打印私有链接，在浏览器打开即可。只装了 Xcode 时用 `./scripts/cutleaf --ios-only`。在 Apple Silicon 上，`setup-media` 优先用已有 FFmpeg 和 ffprobe，缺少时用 npm 安装至项目内。只做编辑和回放可以略过。
+
+- 在页面点 **Acceptance** 运行双端场景并检查新导出的 MP4。`./scripts/cutleaf --check` 还会运行 XCTest 和 Android 单元测试，输出 JSON。复跑会重置示例时间线并替换示例导出，请先保存需要的作品。
+- 加 `--codex-cli` 可在页面用 **Astra CLI** 预览并确认一条构建、运行或测试指令。默认关闭，不需要 Codex 桌面端或 SDK。编译由 Xcode、Bazel 或 Gradle 完成。
+- 用 `Ctrl+C` 关闭网页服务。`./scripts/cutleaf --stop` 关闭示例设备并保留数据，使用与启动时相同的 `--profile` 和 `--ios-only` 设置。
 
 ## 快速上手
+
+以下是只需要 iOS 工具链的 Beacon 入门练习。[查看单机控制台](docs/images/console.png)
 
 在已完成首次启动配置的 Xcode 中安装 iOS 模拟器运行时。需要 Python 3.9+、`rsync` 和 Git。示例工程使用 Xcode 16+ 工程格式、iOS 17+ 和 SwiftUI，已在 Apple Silicon 的 Xcode 27.3 与 iOS 27.3 验证。旧版本兼容性见[验证记录](docs/validation.md)。
 
@@ -87,6 +106,7 @@
 | 原生调试 | `./harbor lldb demo -- --batch -o 'bt all'` 或 `./harbor debug demo attach` |
 | 接入模型 | `./harbor connect demo --device-only`、[MCP](simharbor/mcp.py)、[Python](simharbor/client.py)、[Node / TS](clients/node/index.mjs)、[JSONL](simharbor/driver.py)、[本地模型示例](examples/ollama_driver.py) |
 | 从评审进入任务 | 在网页标注屏幕，运行 `./harbor task BOX spec.json --review ID` |
+| 验证与交付 | `./harbor check-video`、`./harbor pull`、`./harbor deliver`、[双端示例](examples/Cutleaf/README.md) |
 | 运行对照 | `./scripts/compare-agents`、`./scripts/compare-cache`、`./harbor score` |
 
 ## Bazel 与多设备

@@ -1,0 +1,333 @@
+"""Regression cases collected while building Cutleaf through the host."""
+
+import hashlib
+import os
+import runpy
+import sys
+from pathlib import Path
+from unittest.mock import Mock, patch
+
+from simharbor import agent, assignment, common, delivery, host, interactions, scaffold
+from simharbor.common import mkdir, new_directory, parse_json
+from simharbor.contract import OPS, validate
+from simharbor.errors import Failure
+from simharbor.session import FULL, Session
+from simharbor.touchrig.debugger import _project_variables, _variable
+from simharbor.workspace import fingerprint
+from tests.base import Case, task
+
+
+class ProjectTests(Case):
+    def test_publish_never_replaces_a_target_created_during_staging(self):
+        for kind in ("directory", "file", "dangling", "link"):
+            with self.subTest(kind=kind):
+                target = self.root / kind
+                with self.assertRaises(Failure) as raised:
+                    with new_directory(target) as staging:
+                        (staging / "private").write_text("new")
+                        self.assertFalse(target.exists())
+                        if kind == "directory":
+                            target.mkdir()
+                        elif kind == "file":
+                            target.write_text("keep")
+                        else:
+                            target.symlink_to(self.work if kind == "link" else self.root / "missing")
+                        inode = target.lstat().st_ino
+                self.assertEqual(raised.exception.code, "ALREADY_EXISTS")
+                self.assertEqual(target.lstat().st_ino, inode)
+                self.assertFalse(staging.exists())
+                self.assertFalse((self.work / "private").exists())
+                self.raises("ALREADY_EXISTS", scaffold.new, target)
+
+    def test_failed_project_check_leaves_destination_available(self):
+        target = self.root / "Example"
+        with (
+            patch("simharbor.scaffold.configure", side_effect=KeyboardInterrupt),
+            self.assertRaises(KeyboardInterrupt),
+        ):
+            scaffold.new(target)
+        self.assertFalse(target.exists())
+        self.assertEqual(list(self.root.glob(".stage-*")), [])
+        self.assertEqual(scaffold.new(target)["scheme"], "Example")
+
+    def test_staging_does_not_mask_invalid_project_destination(self):
+        target = self.root / "WouldContainSandbox"
+        with patch.dict(os.environ, SIMHARBOR_HOME=str(target / "local")):
+            self.raises("INVALID_ARGUMENT", scaffold.new, target)
+        self.assertFalse(target.exists())
+
+    def test_seed_is_published_only_with_complete_fixtures(self):
+        target = self.root / "Seed"
+        example = host.ROOT / "examples/Cutleaf"
+        with patch.object(sys, "path", sys.path.copy()):
+            seed = runpy.run_path(str(example / "tools/seed-ios"))["seed"]
+        copy = scaffold.shutil.copyfile
+
+        def interrupt(source, destination):
+            if source == example / "Tests/CutleafUITests.swift":
+                self.assertFalse(target.exists())
+                raise KeyboardInterrupt
+            return copy(source, destination)
+
+        with patch("shutil.copyfile", side_effect=interrupt), self.assertRaises(KeyboardInterrupt):
+            seed(target)
+        self.assertFalse(target.exists())
+        with patch("builtins.print"):
+            seed(target)
+        self.assertFalse((target / "Tasks/smoke.json").exists())
+        self.assertEqual(
+            (target / "Tasks/edit.json").read_bytes(), (example / "Tests/ios-task.json").read_bytes()
+        )
+        self.assertEqual(
+            (target / "Tests/CutleafUITests.swift").read_bytes(),
+            (example / "Tests/CutleafUITests.swift").read_bytes(),
+        )
+
+    def test_interrupted_delivery_can_retry_and_respects_late_destination(self):
+        assignment.assign(self.state, task())
+        session = Session("alpha")
+        current = assignment.read_task(self.state)
+        current.update(phase="verified", attempts=[{"source": fingerprint(self.work)}])
+        assignment.persist(self.state, current)
+        target = self.root / "Delivery"
+        publish = common._rename_exclusive
+
+        def compete(staged, destination):
+            self.assertEqual(fingerprint(staged), fingerprint(self.work))
+            destination.mkdir()
+            (destination / "owner").write_text("keep")
+            publish(staged, destination)
+
+        with patch("simharbor.common._rename_exclusive", side_effect=compete):
+            self.raises("ALREADY_EXISTS", delivery.deliver, session, target)
+        self.assertEqual([p.name for p in target.iterdir()], ["owner"])
+        target = self.root / "Retry"
+        with (
+            patch("simharbor.delivery.shutil.copyfile", side_effect=KeyboardInterrupt),
+            self.assertRaises(KeyboardInterrupt),
+        ):
+            delivery.deliver(session, target)
+        self.assertFalse(target.exists())
+        self.assertEqual(list(self.root.glob(".stage-*")), [])
+        delivery.deliver(session, target)
+        self.assertEqual(fingerprint(target), fingerprint(self.work))
+
+    def test_resource_shell_has_both_recipes(self):
+        movie = self.root / "fixture.mp4"
+        movie.write_bytes(b"fixture")
+        dest = self.root / "SwiftStart"
+        result = scaffold.new(dest, template="blank", title="Start here", resources=[movie])
+        self.assertEqual(Path(result["project"]), dest)
+        self.assertIn("PBXResourcesBuildPhase", (dest / "SwiftStart.xcodeproj/project.pbxproj").read_text())
+        self.assertIn('glob(["Resources/*"])', (dest / "BUILD.bazel").read_text())
+        self.assertEqual((dest / "Resources" / movie.name).read_bytes(), movie.read_bytes())
+        self.assertIn("app.placeholder", (dest / "Sources/App.swift").read_text())
+        self.assertNotIn("HarborStore", (dest / "Sources/App.swift").read_text())
+        self.raises("ALREADY_EXISTS", scaffold.new, dest)
+        self.raises("INVALID_ARGUMENT", scaffold.new, self.root / "More", resources=[movie, movie])
+        self.raises(
+            "INVALID_ARGUMENT", scaffold.new, self.root / "Wrong", resources=[self.work / "Sources/App.swift"]
+        )
+
+    def test_seed_matches_immutable_cases(self):
+        example = host.ROOT / "examples/Cutleaf"
+        spec = parse_json((example / "Tests/ios-task.json").read_bytes())
+        assignment.validate_task(spec)
+        self.assertEqual([case["name"] for case in spec["scenarios"]], ["timeline", "grade", "render"])
+
+    def test_deliver_only_the_verdict_inputs(self):
+        assignment.assign(self.state, task())
+        session = Session("alpha")
+        target = self.root / "Shipped"
+        self.raises("NOT_VERIFIED", delivery.deliver, session, target)
+        self.assertFalse(target.exists())
+        current = assignment.read_task(self.state)
+        current.update(phase="verified", attempts=[{"source": fingerprint(self.work)}])
+        assignment.persist(self.state, current)
+        (self.work / ".env.production").write_text("ignored")
+        (mkdir(self.work / "build") / "X.bin").write_bytes(b"x")
+        (self.work / "link").symlink_to(self.root / "elsewhere")
+        report = delivery.deliver(session, target)
+        self.assertEqual(fingerprint(target), report["source"])
+        self.assertEqual(report["files"], 3)
+        self.assertFalse((target / "link").is_symlink())
+        self.assertFalse((target / ".env.production").exists())
+        self.assertFalse((target / "build").exists())
+        self.raises("ALREADY_EXISTS", delivery.deliver, session, target)
+        self.raises("INVALID_ARGUMENT", delivery.deliver, session, self.work / "inside")
+        self.raises("INVALID_ARGUMENT", delivery.deliver, session, self.root / "original/export")
+        (self.work / "Sources/App.swift").write_text("unverified")
+        self.raises("NOT_VERIFIED", delivery.deliver, session, self.root / "Stale")
+
+    def test_pull_uses_a_single_regular_leaf_and_never_overwrites(self):
+        folder = mkdir(self.root / "Data/Documents")
+        movie = folder / "clip.mp4"
+        output = self.root / "out.mp4"
+        movie.write_bytes(b"video")
+        self.assertEqual(
+            delivery.copy_document(folder.parent, movie.name, output)["sha256"],
+            hashlib.sha256(b"video").hexdigest(),
+        )
+        self.raises("ALREADY_EXISTS", delivery.copy_document, folder.parent, movie.name, output)
+        for name in ("../clip.mp4", "/file", ".", "a/b.mp4", "file\0name"):
+            self.raises("INVALID_ARGUMENT", delivery.copy_document, folder.parent, name, output)
+        self.raises("INVALID_ARGUMENT", delivery.copy_document, folder.parent, movie.name, self.root / "large", 2)
+        (folder / "alias.mp4").symlink_to(movie)
+        self.raises("DOCUMENT_UNAVAILABLE", delivery.copy_document, folder.parent, "alias.mp4", output)
+        os.link(movie, folder / "twin.mp4")
+        self.raises("INVALID_ARGUMENT", delivery.copy_document, folder.parent, movie.name, output)
+        outside = mkdir(self.root / "Fake")
+        (outside / "Documents").symlink_to(folder)
+        self.raises("DOCUMENT_UNAVAILABLE", delivery.copy_document, outside, movie.name, output)
+        self.assertEqual(output.read_bytes(), b"video")
+
+    def test_pull_local_app_only(self):
+        with patch("simharbor.devices.verify", return_value="Shutdown"):
+            self.raises("NOT_BOOTED", delivery.pull, Session("alpha"), "clip.mp4", self.root / "out.mp4")
+        for key in ("pull", "deliver", "codex", "android.run", "movie.inspect"):
+            self.assertNotIn(key, OPS)
+
+
+class AgentImprovements(Case):
+    def test_task_paths_match_the_spelling_in_the_fingerprint(self):
+        mkdir(self.work / "Sources/build")
+        for alias in ("Sources/BUILD/Clip.swift", "sources/Clip.swift"):
+            self.raises("INVALID_ARGUMENT", assignment.safe_source, self.work, alias, True)
+        self.raises("INVALID_ARGUMENT", assignment.safe_source, self.work, "Sources/app.swift")
+
+    def test_authorized_paths_must_be_included_in_the_project_fingerprint(self):
+        original = fingerprint(self.work)
+        for directory in (
+            "build",
+            "bazel-out",
+            "DerivedData",
+            "xcuserdata",
+            "node_modules",
+            "Pods",
+            "__pycache__",
+        ):
+            folder = mkdir(self.work / "Sources" / directory)
+            (folder / "Clip.swift").write_text("let ignored = true")
+            for key in ("editable", "readOnly", "creatable"):
+                filename = "New.swift" if key == "creatable" else "Clip.swift"
+                path = f"Sources/{directory}/{filename}"
+                with self.subTest(path=path, key=key):
+                    self.raises("INVALID_ARGUMENT", assignment.assign, self.state, task(**{key: [path]}))
+        self.assertEqual(fingerprint(self.work), original)
+
+    def test_empty_file_can_be_initialized_once_with_its_revision(self):
+        path = "Sources/App.swift"
+        (self.work / path).write_bytes(b"")
+        assignment.assign(self.state, task())
+        current = assignment.read_task(self.state)
+        current["phase"] = "failed"
+        page = assignment.read(self.state, current, path)
+        args = {"path": path, "before": "", "after": "let clip = 0\n", "revision": page["revision"]}
+        validate(args, OPS["agent.patch"].inputs)
+        result = assignment.patch(self.state, current, **args)
+        self.assertEqual((self.work / path).read_text(), args["after"])
+        self.raises("STALE_SOURCE", assignment.patch, self.state, current, **args)
+        args["revision"] = result["revision"]
+        self.raises("INVALID_ARGUMENT", assignment.patch, self.state, current, **args)
+        self.assertEqual((self.work / path).read_text(), args["after"])
+        self.raises("INVALID_ARGUMENT", validate, {"path": path, "text": ""}, OPS["agent.create"].inputs)
+
+    def test_interrupted_source_creation_has_no_partial_file(self):
+        assignment.assign(self.state, task())
+        current = assignment.read_task(self.state)
+        current["phase"] = "failed"
+        path = "Sources/New.swift"
+        original = fingerprint(self.work)
+        with (
+            patch("simharbor.common._rename_exclusive", side_effect=KeyboardInterrupt),
+            self.assertRaises(KeyboardInterrupt),
+        ):
+            assignment.create(self.state, current, path, "let x = 3")
+        self.assertFalse((self.work / path).exists())
+        self.assertEqual(fingerprint(self.work), original)
+        assignment.create(self.state, current, path, "let x = 3")
+        self.raises("STALE_SOURCE", assignment.create, self.state, current, path, "let x = 4")
+        self.assertEqual((self.work / path).read_text(), "let x = 3")
+
+    def test_full_source_patch_and_read_across_long_lines(self):
+        path = "Sources/App.swift"
+        content = "α" * 48001 + "\r\n" + "let a=0\n" * 600
+        (self.work / path).write_bytes(content.encode())
+        assignment.assign(self.state, task())
+        current = assignment.read_task(self.state)
+        current["phase"] = "failed"
+        first = assignment.read(self.state, current, path, lines=1500)
+        cursor = first["next"]
+        validate(cursor, OPS["agent.read"].inputs)
+        second = assignment.read(self.state, current, **cursor)
+        self.assertEqual(first["text"] + second["text"], content)
+        self.assertIsNone(second["next"])
+        args = {
+            "path": path,
+            "revision": first["revision"],
+            "before": "α" * 38000 + "α\r\n",
+            "after": "β" * 42000,
+        }
+        validate(args, OPS["agent.patch"].inputs)
+        assignment.patch(self.state, current, **args)
+        self.raises("STALE_SOURCE", assignment.read, self.state, current, **cursor)
+        page = agent.invoke(self.state, "agent.diff", {}, FULL)
+        pieces = [page["patch"]]
+        while page["next"]:
+            validate(page["next"], OPS["agent.diff"].inputs)
+            page = agent.invoke(self.state, "agent.diff", page["next"], FULL)
+            pieces.append(page["patch"])
+        self.assertGreater(len(pieces), 2)
+        self.assertEqual("".join(pieces), assignment.diff(self.state, current)["patch"])
+        self.raises("STALE_SOURCE", agent.invoke, self.state, "agent.diff", {"revision": "stale"}, FULL)
+
+    def test_gesture_observation_is_separate_from_success(self):
+        fields = {"targets": ["time.duration"], "fields": ["storage.parts"]}
+        args = {"target": "tool.split", "observe": fields}
+        validate(args, OPS["ui.tap"].inputs)
+        with (
+            patch.object(interactions, "rpc", return_value={"ok": True}) as send,
+            patch.object(
+                interactions,
+                "tree",
+                return_value={
+                    "nodes": [{"id": "time.duration", "label": "8"}, {"id": "omitted"}],
+                    "truncated": False,
+                },
+            ),
+            patch.object(interactions.runtime, "sdk", return_value={"storage": {"parts": 2}}),
+        ):
+            result = interactions.interaction(self.state, "ui.tap", args)
+            send.assert_called_once_with(self.state, "ui", command={"action": "tap", "target": "tool.split"})
+            self.assertEqual(result["observation"]["fields"]["storage.parts"], 2)
+            self.assertEqual(result["observation"]["elements"], [{"id": "time.duration", "label": "8"}])
+        with (
+            patch.object(interactions, "rpc", return_value={"ok": True}) as send,
+            patch.object(interactions, "tree", side_effect=Failure("BUSY", "Busy", 3)),
+        ):
+            result = interactions.interaction(self.state, "ui.tap", args)
+            self.assertTrue(result["delivered"])
+            self.assertEqual(result["observationError"]["code"], "BUSY")
+            self.assertEqual(send.call_count, 1)
+        with patch.object(interactions, "rpc") as send:
+            self.raises(
+                "INVALID_ARGUMENT", interactions.interaction, self.state, "ui.tap", {"target": "x", "observe": {}}
+            )
+            send.assert_not_called()
+
+    def test_lldb_reads_only_swift_numeric_backing_fields(self):
+        base = {"type": "Double", "name": "cut", "value": "Double @ 0x1234", "variablesReference": 4}
+        query = Mock(return_value={"variables": [{"name": "_value", "value": "4.0"}]})
+        result = _project_variables([base, {**base, "name": "token"}, {**base, "type": "String"}], query, 123.0)
+        self.assertEqual([v["value"] for v in result], [4.0, "<redacted>", "<redacted>"])
+        self.assertTrue(all(v["variablesReference"] == 0 for v in result))
+        query.assert_called_once_with("variables", {"variablesReference": 4, "start": 0, "count": 1}, 123.0)
+        for child in [
+            {"name": "_value", "value": "nan"},
+            {"name": "_value", "value": "4 secret"},
+            {"name": "anything", "value": "1"},
+        ]:
+            query.return_value = {"variables": [child]}
+            self.assertEqual(_project_variables([base], query, 0)[0]["value"], "<redacted>")
+        self.assertEqual(_variable({**base, "value": "(_value = 4)"})["value"], 4)
+        self.assertEqual(_variable({**base, "value": "(_value = 4)", "name": "email"})["value"], "<redacted>")

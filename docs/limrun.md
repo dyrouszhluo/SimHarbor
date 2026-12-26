@@ -6,6 +6,8 @@
 
 最值得复用的是三个接口。工程决定怎么构建，设备决定当前能观察和操作什么，验收结果决定一次修改是否有效。这让不同模型能接手同一任务，手机端开发者也能在同一处重现问题。第一个版本把这些接口做成 [JSON 契约](../contracts/)、[MCP 工具](../simharbor/mcp.py)和[本地调试台](../simharbor/web/)。云端调度、账号和分发留在边界之外。
 
+> 下表记录 v0.1 设计时的对照。v0.2 增加了[本地 Android 执行器](android.md)、双端控制台、可选 Astra CLI 和[视频剪辑案例](cutleaf.md)。下表关于单平台的描述仅适用于 v0.1。
+
 | 流程 | Limrun 已公开的能力 | SimHarbor v0.1 的实现与边界 |
 | --- | --- | --- |
 | 工程与编译 | [Xcode 构建](https://docs.limrun.com/ios/build-with-xcode)将源码同步到远端 Mac，复用环境，回传构建日志。能选择[Xcode 工具链](https://docs.limrun.com/ios/xcode-and-tools) | 本地 Xcode 工程或 workspace、显式 scheme、可选配置和 flags。每实例独立 DerivedData。保留每次日志、最后成功的产物和可用符号。依赖以本机环境为准 |

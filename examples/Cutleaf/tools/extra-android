@@ -1,0 +1,170 @@
+#!/usr/bin/env python3
+"""Exercise imports, history, cancellation and export on a trusted, disposable Cutleaf AVD."""
+
+import argparse
+import os
+import shutil
+import sys
+import tempfile
+from pathlib import Path
+
+CUTLEAF = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(CUTLEAF.parents[1]))
+from simharbor import android, media_check  # noqa: E402
+from simharbor.android_device import Device  # noqa: E402
+from simharbor.common import encode, locked, mkdir, write_json  # noqa: E402
+from simharbor.errors import Failure, require  # noqa: E402
+
+PACKAGE = "dev.simharbor.cutleaf"
+MOVIE = "Cutleaf.mp4"
+
+
+def tap(target):
+    return {"op": "ui.tap", "args": {"target": target}}
+
+
+def wait(target, label=None):
+    args = {"target": target, "timeoutMs": 30000}
+    if label is not None:
+        args["label"] = label
+    return {"op": "ui.wait", "args": args}
+
+
+def pick(name):
+    # Select the exact fresh filename, even if other exports have identical thumbnails.
+    return [
+        wait("android:id/title", name),
+        {"op": "ui.tap", "args": {"label": name}},
+    ]
+
+
+def exercise(device, folder, from_preview):
+    reports = []
+
+    def verify(path):
+        result = android.verify(device, path)
+        require(result["phase"] == "verified", "verified Android flow")
+        reports.append(result["report"])
+
+    def flow(name, steps):
+        path = folder / (name + ".json")
+        write_json(path, {"steps": steps})
+        verify(path)
+
+    def check(path, **expected):
+        result = media_check.check(path, **expected)
+        write_json(path.with_suffix(".json"), result)
+        if not result["passed"]:
+            raise Failure("MEDIA_MISMATCH", "Decoded movie failed validation.", 1, **result)
+        return result["media"]
+
+    square = folder / "square.mp4"
+    if not from_preview:
+        # Preserve any private export before a new main flow replaces it.
+        def names(*args):
+            return device.command("shell", "run-as", PACKAGE, "ls", "-1", *args).splitlines()
+
+        if "files" in names() and MOVIE in names("files"):
+            android.artifact(device, folder / "previous.mp4", MOVIE)
+        verify(CUTLEAF / "android/flow.json")
+
+    before = android.artifact(device, square, MOVIE)
+    first = check(
+        square,
+        duration=3.75,
+        ratio="1:1",
+        audio=True,
+        mono=True,
+        motion=True,
+        reference=CUTLEAF / "Media/Coast.mp4",
+        speed=2,
+    )
+    flow(
+        "save",
+        [
+            wait("export_done"),
+            tap("export_save"),
+            wait("export_save", "Saved to Movies/Cutleaf"),
+            tap("export_done"),
+            wait("player_total", "00:03.75"),
+        ],
+    )
+
+    # Stage new copies so the picker places both near the top of Recent files.
+    coast = folder / "coast.mp4"
+    shutil.copyfile(CUTLEAF / "Media/Coast.mp4", coast)
+    original = android.media(device, coast)["name"]
+    edited = android.media(device, square)["name"]
+    require(original != edited, "distinct injected movies")
+    flow(
+        "edit",
+        [
+            tap("media_import"),
+            *pick(original),
+            wait("player_total", "00:08.00"),
+            tap("edit_undo"),
+            wait("player_total", "00:03.75"),
+            {"op": "screenshot", "args": {}},
+            tap("edit_redo"),
+            wait("player_total", "00:08.00"),
+            tap("media_append"),
+            *pick(edited),
+            wait("player_total", "00:11.75"),
+            tap("tool_crop"),
+            tap("crop_portrait"),
+            tap("player_mute"),
+            tap("edit_export"),
+            tap("export_cancel"),
+            wait("edit_export"),
+        ],
+    )
+    cancelled = android.artifact(device, folder / "after-cancel.mp4", MOVIE)
+    if cancelled["sha256"] != before["sha256"]:
+        raise Failure("EXPORT_CHANGED", "Cancellation changed the previous export.", 1)
+
+    flow("export", [tap("edit_export"), wait("export_done")])
+    portrait = folder / "portrait.mp4"
+    android.artifact(device, portrait, MOVIE)
+    last = check(portrait, duration=11.75, ratio="9:16", motion=True, silent=True, color=True)
+    # Inspect both sides of the splice. Overall colour alone cannot verify the appended clip.
+    chroma = [media_check.visual_metrics(media_check.frames(portrait, 2, start=t))["meanChroma"] for t in (5, 9)]
+    if not (chroma[0] >= 8 and chroma[1] <= 4):
+        raise Failure("SPLICE_MISMATCH", "Expected colour followed by monochrome.", 1, chroma=chroma)
+    summary = {
+        "passed": True,
+        "folder": str(folder),
+        "reports": reports,
+        "square": first,
+        "portrait": last,
+        "cancelPreserved": True,
+        "chroma": chroma,
+    }
+    write_json(folder / "summary.json", summary)
+    return summary
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--from-preview",
+        action="store_true",
+        help="Reuse the open, unsaved square preview produced by android/flow.json.",
+    )
+    args = parser.parse_args()
+    try:
+        require(os.environ.get("SIMHARBOR_HOME"), "explicit SIMHARBOR_HOME for a disposable AVD")
+        with locked("android"):
+            device = Device()
+            status = device.status()
+            require(
+                status["state"] == "booted"
+                and status["package"] == PACKAGE
+                and Path(status["project"]).resolve() == CUTLEAF / "android",
+                "booted Cutleaf AVD",
+            )
+            folder = Path(tempfile.mkdtemp(prefix="extra-", dir=mkdir(device.root / "artifacts")))
+            print(f"Evidence: {folder}", file=sys.stderr, flush=True)
+            print(encode(exercise(device, folder, args.from_preview)))
+    except Failure as exc:
+        print(encode(exc.public()), file=sys.stderr)
+        sys.exit(exc.exit_code)

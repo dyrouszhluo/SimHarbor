@@ -3,6 +3,7 @@
 import difflib
 import hashlib
 import json
+import os
 import re
 import uuid
 from pathlib import Path
@@ -12,7 +13,7 @@ from .common import atomic, checked_name, mkdir, now, parse_json, write_json
 from .devices import path_for, save
 from .errors import Failure, require
 from .flows import validate_steps
-from .workspace import content_digest, inside, prepare, source_files, workspace
+from .workspace import content_digest, inside, prepare, source_directory, source_files, workspace
 
 EXTENSIONS = {".swift", ".m", ".mm", ".h", ".c", ".cpp", ".js", ".jsx", ".ts", ".tsx", ".dart", ".kt"}
 ARTIFACT_LIMIT = 1024 * 1024
@@ -94,9 +95,18 @@ def safe_source(root, relative, allow_new=False):
         "source path",
     )
     require(path == root / relative and path.suffix in EXTENSIONS and path.parent.is_dir(), "source location")
+    # Case-insensitive volumes can resolve "BUILD" to an excluded "build" directory.
+    # Match the exact spelling that source_files uses in the fingerprint and delivery.
+    parent = root
+    for name in Path(relative).parts[:-1]:
+        require(source_directory(name) and name in os.listdir(parent), "project source directory")
+        parent /= name
     if not (allow_new and not path.exists()):
         require(
-            path.is_file() and path.stat().st_nlink == 1 and path.stat().st_size <= ARTIFACT_LIMIT,
+            path.is_file()
+            and path.name in os.listdir(parent)
+            and path.stat().st_nlink == 1
+            and path.stat().st_size <= ARTIFACT_LIMIT,
             "editable source",
         )
     return path
@@ -173,17 +183,30 @@ def source(state, task, relative):
         raise Failure("NON_TEXT", "The selected file is not UTF-8.") from None
 
 
-def read(state, task, path, start=1, lines=200):
-    _, body, revision = source(state, task, path)
+def read(state, task, path, start=1, lines=200, column=0, revision=None):
+    _, body, current = source(state, task, path)
+    if revision is not None and revision != current:
+        raise Failure("STALE_SOURCE", "The file changed between pages. Read it again.", 3)
     content = body.splitlines(keepends=True)
-    excerpt = "".join(content[start - 1 : start - 1 + lines])
+    line = start - 1
+    require(not column or (line < len(content) and column < len(content[line])), "column within line")
+    excerpt = "".join(content[line : line + lines])[column : column + 48000]
+    consumed = column + len(excerpt)
+    while line < len(content) and consumed >= len(content[line]):
+        consumed -= len(content[line])
+        line += 1
+    cursor = None
+    if line < len(content):
+        cursor = {"path": path, "revision": current, "start": line + 1, "column": consumed, "lines": lines}
     return {
         "path": path,
-        "revision": revision,
+        "revision": current,
         "start": start,
+        "column": column,
         "totalLines": len(content),
-        "text": excerpt[:48000],
-        "truncated": len(excerpt) > 48000 or start - 1 + lines < len(content),
+        "text": excerpt,
+        "truncated": cursor is not None,
+        "next": cursor,
     }
 
 
@@ -210,8 +233,7 @@ def create(state, task, path, text):
     file = safe_source(workspace(state), path, allow_new=True)
     updated = text.encode()
     try:
-        with file.open("xb") as out:
-            out.write(updated)
+        atomic(file, updated, exclusive=True)
     except FileExistsError:
         raise Failure("STALE_SOURCE", "This file already exists. Read and patch it instead.", 3) from None
     return finish_edit(state, task, path, None, updated)
@@ -223,6 +245,8 @@ def patch(state, task, path, revision, before, after=None, delete=False):
     file, content, latest = source(state, task, path)
     if latest != revision:
         raise Failure("STALE_SOURCE", "The file changed. Read it again before editing.", 3)
+    if before == "":
+        require(content == "" and after, "empty file initialization")
     if content.find(before) < 0 or content.find(before) != content.rfind(before):
         raise Failure("PATCH_AMBIGUOUS", "The exact source fragment must occur once.")
     updated = content.replace(before, after or "", 1).encode("utf-8")

@@ -354,5 +354,14 @@ def invoke(state, name, args, scopes):
         return a.patch(state, task, **args)
     if name == "agent.diff":
         result = a.diff(state, task)
-        return {**result, "patch": result["patch"][:32000], "truncated": len(result["patch"]) > 32000}
+        patch = result["patch"]
+        revision = a.digest(patch.encode())
+        if args.get("revision", revision) != revision:
+            raise Failure("STALE_SOURCE", "Changes were made between pages. Read the diff again.", 3)
+        offset = args.get("offset", 0)
+        require(offset <= len(patch), "offset within patch")
+        page = patch[offset : offset + 32000]
+        end = offset + len(page)
+        cursor = {"offset": end, "revision": revision} if end < len(patch) else None
+        return {**result, "patch": page, "truncated": cursor is not None, "revision": revision, "next": cursor}
     raise Failure("UNKNOWN_OPERATION", "Unknown task operation.")

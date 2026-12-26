@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "default": "xcode",
+  "bundleId": "dev.simharbor.cutleaf",
+  "touchrig": [
+    "runtime"
+  ],
+  "profiles": {
+    "xcode": {
+      "kind": "xcode",
+      "path": "Cutleaf.xcodeproj",
+      "scheme": "Cutleaf"
+    },
+    "bazel": {
+      "kind": "bazel",
+      "target": "//:Cutleaf"
+    }
+  }
+}

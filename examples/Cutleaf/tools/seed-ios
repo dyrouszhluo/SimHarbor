@@ -1,0 +1,50 @@
+#!/usr/bin/env python3
+"""Prepare a blank Cutleaf workspace plus fixed tests, without any of the solution sources."""
+
+import argparse
+import plistlib
+import shutil
+import sys
+from pathlib import Path
+
+EXAMPLE = Path(__file__).resolve().parents[1]
+ROOT = EXAMPLE.parents[1]
+sys.path.insert(0, str(ROOT))
+from simharbor.scaffold import new  # noqa: E402
+
+
+def customize(project):
+    info = project / "Info.plist"
+    plist = plistlib.loads(info.read_bytes())
+    plist.update(
+        NSPhotoLibraryAddUsageDescription="Save a copy of the exported movie to your photo library.",
+        UIFileSharingEnabled=True,
+        LSSupportsOpeningDocumentsInPlace=True,
+        UISupportedInterfaceOrientations=[
+            "UIInterfaceOrientationPortrait",
+            "UIInterfaceOrientationLandscapeLeft",
+            "UIInterfaceOrientationLandscapeRight",
+        ],
+    )
+    info.write_bytes(plistlib.dumps(plist))
+    (project / "Tasks/smoke.json").unlink()
+    shutil.copyfile(EXAMPLE / "Tests/ios-task.json", project / "Tasks/edit.json")
+    shutil.copyfile(EXAMPLE / "Tests/CutleafUITests.swift", project / "Tests/CutleafUITests.swift")
+
+
+def seed(destination):
+    data = new(
+        destination,
+        "Cutleaf",
+        "dev.simharbor.cutleaf",
+        template="blank",
+        resources=[EXAMPLE / "Media/Coast.mp4"],
+        customize=customize,
+    )
+    print(data["project"])
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("destination", help="a new folder for the blank app and immutable acceptance cases")
+    seed(parser.parse_args().destination)

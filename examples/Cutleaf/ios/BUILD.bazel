@@ -1,0 +1,26 @@
+load("@rules_apple//apple:ios.bzl", "ios_application")
+load("@rules_swift//swift:swift.bzl", "swift_library")
+
+config_setting(
+    name = "debug",
+    values = {"compilation_mode": "dbg"},
+)
+
+swift_library(
+    name = "CutleafLib",
+    srcs = glob(["Sources/*.swift", "TouchRig/*.swift"]),
+    copts = ["-parse-as-library"] + select({
+        ":debug": ["-DDEBUG"],
+        "//conditions:default": [],
+    }),
+)
+
+ios_application(
+    name = "Cutleaf",
+    bundle_id = "dev.simharbor.cutleaf",
+    resources = glob(["Resources/*"]),
+    families = ["iphone", "ipad"],
+    infoplists = ["Info.plist"],
+    minimum_os_version = "17.0",
+    deps = [":CutleafLib"],
+)

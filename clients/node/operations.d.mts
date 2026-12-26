@@ -59,7 +59,7 @@ export interface Operations {
   /** Assert exact target ID, label, or both. Optional value. Use gone for absence. */
   'ui.wait': { target?: string; label?: string; value?: string; gone?: boolean; timeoutMs?: number }
   /** Tap exactly one element by target ID or exact label. */
-  'ui.tap': { target?: string; label?: string }
+  'ui.tap': { target?: string; label?: string; observe?: { targets?: Array<string>; fields?: Array<string> } }
   /** Long press exactly one element by target ID or exact label. */
   'ui.press': { target?: string; label?: string }
   /** Check hittability of exactly one element by target ID or exact label. */
@@ -67,9 +67,9 @@ export interface Operations {
   /** Focus one non-secure text control and type. Inspect on unknown receipt, never retry blindly. */
   'ui.type': { target?: string; label?: string; text: string }
   /** Tap a normalized point in the app frame. */
-  'ui.point': { x: number; y: number }
+  'ui.point': { x: number; y: number; observe?: { targets?: Array<string>; fields?: Array<string> } }
   /** Drag between two normalized app coordinates. */
-  'ui.drag': { x: number; y: number; endX: number; endY: number }
+  'ui.drag': { x: number; y: number; endX: number; endY: number; observe?: { targets?: Array<string>; fields?: Array<string> } }
   /** Swipe in the app. */
   'ui.swipe': { direction: 'up' | 'down' | 'left' | 'right' }
   /** Go to the home screen. */
@@ -112,12 +112,12 @@ export interface Operations {
   'agent.verify': Record<string,never>
   /** List source paths allowed for this task. */
   'agent.files': Record<string,never>
-  /** Read one allowed source file. Use its revision to patch. */
-  'agent.read': { path: string; start?: number; lines?: number }
+  /** Read allowed source. Pass next as arguments for the next page. Use its revision to patch. */
+  'agent.read': { path: string; start?: number; lines?: number; column?: number; revision?: string }
   /** Create exactly one new source path authorized by this task. */
   'agent.create': { path: string; text: string }
-  /** Replace one exact occurrence in a task's private source copy with revision checking. */
+  /** Replace one exact occurrence with revision checking. An empty before is valid only for an empty file. */
   'agent.patch': { path: string; revision: string; before: string; after?: string; delete?: boolean }
-  /** Show the source patch since assignment. */
-  'agent.diff': Record<string,never>
+  /** Show the source patch since assignment. Pass next as arguments to continue. */
+  'agent.diff': { offset?: number; revision?: string }
 }

@@ -595,6 +595,33 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 256
+          },
+          "observe": {
+            "type": "object",
+            "properties": {
+              "targets": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 256
+                },
+                "minItems": 1,
+                "maxItems": 12
+              },
+              "fields": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 256
+                },
+                "minItems": 1,
+                "maxItems": 12
+              }
+            },
+            "required": [],
+            "additionalProperties": false
           }
         },
         "required": [],
@@ -603,7 +630,8 @@
       "provider": "xcuitest",
       "scope": "device",
       "writes": true,
-      "selector": "Supply exactly one of target or label. Prefer target."
+      "selector": "Supply exactly one of target or label. Prefer target.",
+      "observe": "Optional targets (exact IDs) and fields (registered runtime paths) return a post-action snapshot. Use wait for async changes. Never replay on observation failure."
     },
     "ui.press": {
       "description": "Long press exactly one element by target ID or exact label.",
@@ -698,6 +726,33 @@
             "type": "number",
             "minimum": 0,
             "maximum": 1
+          },
+          "observe": {
+            "type": "object",
+            "properties": {
+              "targets": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 256
+                },
+                "minItems": 1,
+                "maxItems": 12
+              },
+              "fields": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 256
+                },
+                "minItems": 1,
+                "maxItems": 12
+              }
+            },
+            "required": [],
+            "additionalProperties": false
           }
         },
         "required": [
@@ -708,7 +763,8 @@
       },
       "provider": "xcuitest",
       "scope": "device",
-      "writes": true
+      "writes": true,
+      "observe": "Optional targets (exact IDs) and fields (registered runtime paths) return a post-action snapshot. Use wait for async changes. Never replay on observation failure."
     },
     "ui.drag": {
       "description": "Drag between two normalized app coordinates.",
@@ -734,6 +790,33 @@
             "type": "number",
             "minimum": 0,
             "maximum": 1
+          },
+          "observe": {
+            "type": "object",
+            "properties": {
+              "targets": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 256
+                },
+                "minItems": 1,
+                "maxItems": 12
+              },
+              "fields": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 256
+                },
+                "minItems": 1,
+                "maxItems": 12
+              }
+            },
+            "required": [],
+            "additionalProperties": false
           }
         },
         "required": [
@@ -746,7 +829,8 @@
       },
       "provider": "xcuitest",
       "scope": "device",
-      "writes": true
+      "writes": true,
+      "observe": "Optional targets (exact IDs) and fields (registered runtime paths) return a post-action snapshot. Use wait for async changes. Never replay on observation failure."
     },
     "ui.swipe": {
       "description": "Swipe in the app.",
@@ -1388,7 +1472,7 @@
       "writes": false
     },
     "agent.read": {
-      "description": "Read one allowed source file. Use its revision to patch.",
+      "description": "Read allowed source. Pass next as arguments for the next page. Use its revision to patch.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -1400,12 +1484,22 @@
           "start": {
             "type": "integer",
             "minimum": 1,
-            "maximum": 200000
+            "maximum": 1048576
           },
           "lines": {
             "type": "integer",
             "minimum": 1,
-            "maximum": 300
+            "maximum": 1500
+          },
+          "column": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1048576
+          },
+          "revision": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
           }
         },
         "required": [
@@ -1444,7 +1538,7 @@
       "writes": true
     },
     "agent.patch": {
-      "description": "Replace one exact occurrence in a task's private source copy with revision checking.",
+      "description": "Replace one exact occurrence with revision checking. An empty before is valid only for an empty file.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -1460,13 +1554,13 @@
           },
           "before": {
             "type": "string",
-            "minLength": 1,
-            "maxLength": 12000
+            "minLength": 0,
+            "maxLength": 48000
           },
           "after": {
             "type": "string",
             "minLength": 1,
-            "maxLength": 12000
+            "maxLength": 48000
           },
           "delete": {
             "type": "boolean"
@@ -1484,10 +1578,21 @@
       "writes": true
     },
     "agent.diff": {
-      "description": "Show the source patch since assignment.",
+      "description": "Show the source patch since assignment. Pass next as arguments to continue.",
       "inputSchema": {
         "type": "object",
-        "properties": {},
+        "properties": {
+          "offset": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 536870912
+          },
+          "revision": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
         "required": [],
         "additionalProperties": false
       },

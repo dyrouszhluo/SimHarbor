@@ -231,6 +231,20 @@ if (proof) {
 
 CLI 可从 `SIMHARBOR_URL` 读取完整私有链接，或将无 fragment 的 URL 与 `SIMHARBOR_TOKEN` 分开设置，使用 `./harbor client describe` 调用同一网关。HTTP 传输成功不代表验收通过，须再检查 `data.phase`。`./harbor connect` 直接输出 MCP 客户端配置，`serve` 输出私有 URL，`mcp` 专用标准输出，`lldb` 使用原生终端。其他常用 CLI 操作输出 JSON。
 
+## 大文件、操作后观察和本地交付
+
+`agent.read` 的 `start` 从 1 开始，`column` 从 0 开始，按 Unicode 字符计算。每次最多 1500 行、48000 字符。`agent.diff` 每页最多 32000 字符。两者都可直接把响应的 `next` 用作下一次的 `args`。`next` 为空时已读完。版本改变会返回 `STALE_SOURCE`，必须从头重读。`agent.patch` 的前后片段各限 48000 字符。只有文件本身为空且版本匹配时才能用空的 `before` 初始化内容。
+
+以下示例在 iOS 上只点一次分割，同时读取总时长文本和 TouchRig 已公开的片段数量。
+
+```json
+{"op":"ui.tap","args":{"target":"tool.split","observe":{"targets":["time.duration"],"fields":["storage.parts"]}},"requestId":"split-01"}
+```
+
+`ui.tap`、`ui.point`、`ui.drag` 可传 `observe`。`observation` 是手势交付后的一次快照，异步行为仍需 `ui.wait` 或 `runtime.wait`。如果响应为 `delivered: true` 且有 `observationError`，先查询状态，不能再点一次。Android 的交互使用独立工具集。
+
+`deliver`、`pull`、`check-video` 和 `codex` 是本机 CLI 命令。配对网页通过 `/local/features` 发现主机明确开放的扩展，使用 `/local/action` 调用预先绑定的动作。`/local/ios.mp4` 和 `/local/android.mp4` 只允许读取固定文件名。返回的强 ETag 为快照 SHA-256，检查轨道时重新核对。扩展不属于通用 v1 操作，也不进入 Docker 中继。
+
 ## 失败语义与回执
 
 - 退出码 `0` 表示调用成功，`1` 表示断言、编译、测试或验收未通过，`2` 表示输入或配置无效，`3` 表示资源、能力或状态不允许，`4` 表示执行中断或结果不确定。人工中断终端通常为 `130`。HTTP 按错误类别返回 4xx 或 502。认证失败为 401 或 403。

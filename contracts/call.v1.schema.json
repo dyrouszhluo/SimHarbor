@@ -70,7 +70,18 @@
         },
         "args": {
           "type": "object",
-          "properties": {},
+          "properties": {
+            "offset": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 536870912
+            },
+            "revision": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            }
+          },
           "required": [],
           "additionalProperties": false
         },
@@ -170,13 +181,13 @@
             },
             "before": {
               "type": "string",
-              "minLength": 1,
-              "maxLength": 12000
+              "minLength": 0,
+              "maxLength": 48000
             },
             "after": {
               "type": "string",
               "minLength": 1,
-              "maxLength": 12000
+              "maxLength": 48000
             },
             "delete": {
               "type": "boolean"
@@ -217,12 +228,22 @@
             "start": {
               "type": "integer",
               "minimum": 1,
-              "maximum": 200000
+              "maximum": 1048576
             },
             "lines": {
               "type": "integer",
               "minimum": 1,
-              "maximum": 300
+              "maximum": 1500
+            },
+            "column": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1048576
+            },
+            "revision": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
             }
           },
           "required": [
@@ -1424,6 +1445,33 @@
               "type": "number",
               "minimum": 0,
               "maximum": 1
+            },
+            "observe": {
+              "type": "object",
+              "properties": {
+                "targets": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256
+                  },
+                  "minItems": 1,
+                  "maxItems": 12
+                },
+                "fields": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256
+                  },
+                  "minItems": 1,
+                  "maxItems": 12
+                }
+              },
+              "required": [],
+              "additionalProperties": false
             }
           },
           "required": [
@@ -1485,6 +1533,33 @@
               "type": "number",
               "minimum": 0,
               "maximum": 1
+            },
+            "observe": {
+              "type": "object",
+              "properties": {
+                "targets": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256
+                  },
+                  "minItems": 1,
+                  "maxItems": 12
+                },
+                "fields": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256
+                  },
+                  "minItems": 1,
+                  "maxItems": 12
+                }
+              },
+              "required": [],
+              "additionalProperties": false
             }
           },
           "required": [
@@ -1710,6 +1785,33 @@
               "type": "string",
               "minLength": 1,
               "maxLength": 256
+            },
+            "observe": {
+              "type": "object",
+              "properties": {
+                "targets": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256
+                  },
+                  "minItems": 1,
+                  "maxItems": 12
+                },
+                "fields": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256
+                  },
+                  "minItems": 1,
+                  "maxItems": 12
+                }
+              },
+              "required": [],
+              "additionalProperties": false
             }
           },
           "required": [],

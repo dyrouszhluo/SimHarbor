@@ -135,7 +135,7 @@ def error(identifier, code, message):
     return {"jsonrpc": "2.0", "id": identifier, "error": {"code": code, "message": message}}
 
 
-def respond(session, request):
+def respond(session, request, *, catalog=tools, call=invoke, instructions=INSTRUCTIONS, server_name="simharbor"):
     if not isinstance(request, dict) or request.get("jsonrpc") != "2.0" or type(request.get("method")) is not str:
         return error(None, -32600, "Invalid request")
     if "id" not in request:
@@ -150,19 +150,19 @@ def respond(session, request):
         version = params.get("protocolVersion")
         data = {
             "protocolVersion": version if version in VERSIONS else VERSIONS[0],
-            "serverInfo": {"name": "simharbor", "version": __version__},
+            "serverInfo": {"name": server_name, "version": __version__},
             "capabilities": {"tools": {"listChanged": False}},
-            "instructions": INSTRUCTIONS,
+            "instructions": instructions,
         }
     elif method == "ping":
         data = {}
     elif method == "tools/list":
-        data = {"tools": list(tools(session).values())}
+        data = {"tools": list(catalog(session).values())}
     elif method == "tools/call":
-        if type(params.get("name")) is not str or params["name"] not in tools(session):
+        if type(params.get("name")) is not str or params["name"] not in catalog(session):
             return error(key, -32602, "Unknown tool")
         try:
-            data = invoke(session, params["name"], params.get("arguments", {}))
+            data = call(session, params["name"], params.get("arguments", {}))
         except Failure as exc:
             data = content({"error": exc.public()}, error=True)
         except OSError:
@@ -172,7 +172,7 @@ def respond(session, request):
     return {"jsonrpc": "2.0", "id": key, "result": data}
 
 
-def serve(session, stream=None, output=None):
+def serve(session, stream=None, output=None, **options):
     stream = stream or sys.stdin.buffer
     output = output or sys.stdout
     while True:
@@ -185,7 +185,7 @@ def serve(session, stream=None, output=None):
             reply = error(None, -32600, "Message too large")
         else:
             try:
-                reply = respond(session, parse_json(line))
+                reply = respond(session, parse_json(line), **options)
             except Failure:
                 reply = error(None, -32700, "Parse error")
             except Exception:

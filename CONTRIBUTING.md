@@ -27,6 +27,19 @@ make test
 - `compare-agents` 创建两个独立实例，验证关闭与开启修复提示的差异。需要数分钟，默认顺序执行。不消耗模型额度。`compare-cache` 不启动设备，使用两套新 output base 和同一临时磁盘缓存。
 - 修改网页时测试普通和窄屏布局、断网提示、重载、标注、录像下载。修改调试或运行时入口时，分别验证授权和未授权配置，尤其是重新启动后的 PID 与过期 stopId。
 
+## Cutleaf 回归
+
+需有 [Android 工具链](docs/android.md)、模拟器运行时和本地 FFmpeg。使用临时数据根以免覆盖正在编辑的时间线。Gradle 会在受信任的 Android 工程内写入构建缓存。
+
+```sh
+export SIMHARBOR_HOME="$(mktemp -d)"
+SIMHARBOR_TEST_JDI=1 make test
+./scripts/cutleaf --check
+./scripts/cutleaf --stop
+```
+
+`--ios-only` 仅运行 iOS 部分。修改验收相关代码时至少保留过期文件、错误时长、静止画面、伪静音和回放内容变化的反例。修改双端网页时检查窄屏切换、验收过程中关闭和重开弹窗、从结果页依次回放两端导出、重新导出后拒绝旧的文件指纹。只在新建的专用 AVD 或 Simulator 上验收。独立运行见 [Cutleaf](examples/Cutleaf/README.md)。
+
 ## 扩展操作
 
 1. 在 [contract.py](simharbor/contract.py)声明参数、权限、provider 和是否有写效果。优先复用现有操作，避免把任意命令、主机路径或凭证变成远程输入。

@@ -1,6 +1,6 @@
 # 本地部署和边界
 
-**v0.1 默认在一台 Mac 上运行。** 一个实例独占一台新建的 iOS Simulator、工作区、构建目录、调试状态和回执数据库。网页、MCP 服务、Python 客户端和 Node 客户端都使用同一份操作契约。没有注册中心、后台常驻调度集群或第三方账号依赖。
+**v0.2 默认在一台 Mac 上运行。** 一个实例独占一台新建的 iOS Simulator、工作区、构建目录、调试状态和回执数据库。网页、MCP 服务、Python 客户端和 Node 客户端都使用同一份操作契约。没有注册中心、后台常驻调度集群或第三方账号依赖。
 
 ```mermaid
 flowchart TB
@@ -22,7 +22,16 @@ flowchart TB
     session -->|simctl 与 TouchRig| app
     evaluator --> receipts[工作区、证据、SQLite]
     builder --> cache[本机 Bazel 磁盘缓存]
+    cli --> android[本地 Android 执行器]
+    browser -->|仅显式绑定的原生控制台| android
+    model -->|独立 stdio MCP| android
+    android --> gradle[Gradle 与私有 adb]
+    gradle --> avd[独立 Android 模拟器]
+    avd --> media[导出文件检查]
+    app --> media
 ```
+
+[双端控制台](../scripts/cutleaf) 按工程、包名和已登记的设备进行绑定。iOS 支持多个实例、隔离工作副本、任务和矩阵。Android 每个数据根绑定一台独立 AVD，通过专用 adb 服务工作。Android 构建在指定的可信 Gradle 工程执行，不提供 iOS 的源码写入、任务记忆和矩阵协议。双端验收并发执行，分别保留每个平台的结果。[查看边界和复现方式](cutleaf.md)
 
 ## 代码地图
 
@@ -38,6 +47,9 @@ flowchart TB
 | [assignment](../simharbor/assignment.py)、[agent](../simharbor/agent.py)、[flows](../simharbor/flows.py) | 写入范围、不可变任务、验收、复现与故障恢复 |
 | [learning](../simharbor/learning.py)、[driver](../simharbor/driver.py) | 本地检索、基准对照、驱动边界和决策预算 |
 | [api](../simharbor/api.py)、[gateway](../simharbor/gateway.py)、[mcp](../simharbor/mcp.py) | 同一控制面连接原生网页、容器、MCP 与 SDK |
+| [Android](../simharbor/android.py)、[设备](../simharbor/android_device.py)、[MCP](../simharbor/android_mcp.py) | 独立虚拟设备、Gradle、UI Automator、文件提取和调试 |
+| [本地控制台](../simharbor/local_console.py)、[可选 CLI](../simharbor/codex_cli.py) | 绑定额外的本机操作，按需解析一条自然语言指令 |
+| [交付](../simharbor/delivery.py)、[媒体检查](../simharbor/media_check.py) | 对照验收指纹交付源码，解码并核对导出结果 |
 
 ## 启动和隔离选项
 
@@ -92,4 +104,4 @@ flowchart TB
 1. 服务端管理用户与组织、短期凭证、按实例授权、审计、撤销、配额和任务租期。管理入口与单设备操作分开。
 2. worker 调度基于真实的 Xcode、runtime、硬件与空闲容量。对不可信工程分配可销毁的 macOS 执行环境。退出后清理凭证、临时文件与模拟器。
 3. 缓存先按信任域隔离，再评估共享远程缓存和 Bazel RBE。媒体与构建日志单独授权，明确保存期限和删除策略。
-4. 其他移动端后端可以复用任务、回执和证据。需要自行实现应用生命周期、语义树、动作、构建、调试及能力发现。当前没有 Android worker，也没有公开互联网服务入口。
+4. 其他移动端后端可以复用任务、回执和证据。需要自行实现应用生命周期、语义树、动作、构建、调试及能力发现。当前 Android 执行器仅供本机使用，项目没有公开互联网服务入口。

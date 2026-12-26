@@ -1,0 +1,87 @@
+#!/bin/sh
+# Local CLI installation for Apple Silicon. Never accept SDK licenses automatically.
+set -eu
+umask 077
+root=$(cd "$(dirname "$0")/.." && pwd)
+tools="$root/.tools/android"
+sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$tools/sdk}}"
+if [ "$#" -gt 1 ] || [ "${1:-}" = "--help" ]; then
+    echo "Usage: scripts/android-setup [path/to/commandlinetools-mac-..._latest.zip]"
+    echo "Read https://developer.android.com/studio#command-tools before downloading Google's archive."
+    exit 0
+fi
+if "$root/harbor" android doctor >/dev/null; then
+    exec "$root/harbor" android doctor
+fi
+if [ "$(uname -sm)" != "Darwin arm64" ]; then
+    echo "The installer targets Apple Silicon. See docs/android.md for manual setup." >&2
+    exit 3
+fi
+needs_sdk=0
+if [ ! -x "$sdk/platform-tools/adb" ] || [ ! -x "$sdk/emulator/emulator" ] ||
+   [ ! -x "$sdk/build-tools/34.0.0/aapt" ] || [ ! -r "$sdk/platforms/android-35/android.jar" ] ||
+   [ ! -r "$sdk/system-images/android-35/default/arm64-v8a/system.img" ] ||
+   { [ ! -x "$sdk/cmdline-tools/19.0/bin/avdmanager" ] && [ ! -x "$sdk/cmdline-tools/latest/bin/avdmanager" ]; }; then
+    needs_sdk=1
+    if [ "$sdk" != "$tools/sdk" ]; then
+        echo "External SDK selected. Install its missing components manually, or unset ANDROID_HOME and ANDROID_SDK_ROOT." >&2
+        exit 3
+    fi
+    if [ ! -x "$sdk/cmdline-tools/19.0/bin/sdkmanager" ] && [ ! -x "$sdk/cmdline-tools/latest/bin/sdkmanager" ] && [ ! -f "${1:-}" ]; then
+        echo "Review Google's terms and download the macOS Command Line Tools ZIP from https://developer.android.com/studio#command-tools" >&2
+        echo "Then rerun scripts/android-setup /path/to/commandlinetools-mac-..._latest.zip" >&2
+        exit 3
+    fi
+    mkdir -p "$sdk/cmdline-tools"
+fi
+mkdir -p "$tools/user"
+stage=$(mktemp -d "$tools/.setup.XXXXXXXX")
+trap 'rm -rf "$stage"' EXIT
+export ANDROID_HOME="$sdk" ANDROID_SDK_ROOT="$sdk" ANDROID_USER_HOME="$tools/user"
+export JAVA_HOME="${JAVA_HOME:-$tools/jdk/Contents/Home}"
+if [ ! -x "$JAVA_HOME/bin/javac" ]; then
+    if [ "$JAVA_HOME" != "$tools/jdk/Contents/Home" ] || [ -e "$tools/jdk" ]; then
+        echo "Select a working JDK 17 via JAVA_HOME." >&2
+        exit 3
+    fi
+    file=amazon-corretto-17-aarch64-macos-jdk.tar.gz
+    curl --fail --location --retry 3 -o "$stage/jdk.tar.gz" "https://corretto.aws/downloads/latest/$file"
+    checksum=$(curl --fail --silent --show-error --location --retry 3 "https://corretto.aws/downloads/latest_sha256/$file")
+    echo "$checksum  $stage/jdk.tar.gz" | shasum -a 256 -c -
+    mkdir "$stage/jdk"
+    tar xzf "$stage/jdk.tar.gz" -C "$stage/jdk" --strip-components=1
+    test -x "$stage/jdk/Contents/Home/bin/javac"
+    mv "$stage/jdk" "$tools/jdk"
+fi
+major=$("$JAVA_HOME/bin/javac" -version 2>&1 | awk '/^javac [0-9]/{split($2,v,".");print v[1];exit}')
+if [ ! -x "$JAVA_HOME/bin/java" ] || [ "${major:-0}" -lt 17 ]; then
+    echo "Select a JDK 17 or later via JAVA_HOME or unset it to install a local JDK 17." >&2
+    exit 3
+fi
+if [ ! -x "$tools/gradle-8.11.1/bin/gradle" ]; then
+    if [ -e "$tools/gradle-8.11.1" ]; then
+        echo "Move the incomplete .tools/android/gradle-8.11.1 directory aside and retry." >&2
+        exit 3
+    fi
+    curl --fail --location --retry 3 -o "$stage/gradle.zip" https://services.gradle.org/distributions/gradle-8.11.1-bin.zip
+    echo "f397b287023acdba1e9f6fc5ea72d22dd63669d59ed4a289a29b1a76eee151c6  $stage/gradle.zip" | shasum -a 256 -c -
+    unzip -q "$stage/gradle.zip" -d "$stage"
+    mv "$stage/gradle-8.11.1" "$tools/"
+fi
+if [ "$needs_sdk" -eq 0 ]; then
+    "$root/harbor" android doctor
+    exit 0
+fi
+manager="$sdk/cmdline-tools/19.0/bin/sdkmanager"
+if [ ! -x "$manager" ]; then
+    manager="$sdk/cmdline-tools/latest/bin/sdkmanager"
+    if [ ! -x "$manager" ]; then
+        test ! -e "$sdk/cmdline-tools/latest"
+        unzip -q "$1" -d "$stage"
+        test -x "$stage/cmdline-tools/bin/sdkmanager"
+        mv "$stage/cmdline-tools" "$sdk/cmdline-tools/latest"
+    fi
+fi
+"$manager" --sdk_root="$sdk" --install "cmdline-tools;19.0" "platform-tools" "emulator" \
+    "platforms;android-35" "build-tools;34.0.0" "system-images;android-35;default;arm64-v8a"
+"$root/harbor" android doctor

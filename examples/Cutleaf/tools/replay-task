@@ -1,0 +1,11 @@
+#!/usr/bin/env python3
+"""Print the finished-app task, retaining all assertions from the original blank-shell exercise."""
+
+import json
+from pathlib import Path
+
+spec = json.loads((Path(__file__).resolve().parents[1] / "Tests/ios-task.json").read_bytes())
+spec["name"] = "cutleaf-playback"
+spec["goal"] = "Check that Cutleaf still edits and renders the built-in movie on this simulator."
+spec["editable"].extend(spec.pop("creatable"))
+print(json.dumps(spec, indent=2))

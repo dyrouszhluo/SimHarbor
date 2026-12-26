@@ -110,6 +110,12 @@ def manifest(root, project=None, scheme=None, target=None):
     }
 
 
+def check_project_location(root):
+    data = home()
+    require(root != Path("/") and root != Path.home(), "project root")
+    require(root != data and root not in data.parents and data not in root.parents, "project / sandbox overlap")
+
+
 def configure(project=None, *, profile=None, scheme=None, target=None, mode="mirror", app=None, touchrig=None):
     require(mode in ("mirror", "copy", "live"), "source mode")
     if app:
@@ -122,10 +128,8 @@ def configure(project=None, *, profile=None, scheme=None, target=None, mode="mir
     source = Path(project or ".").expanduser().resolve()
     explicit = source if source.suffix in (".xcworkspace", ".xcodeproj") else None
     root = source.parent if explicit else source
-    require(root.is_dir() and root != Path("/") and root != Path.home(), "project root")
-    require(
-        root != home() and root not in home().parents and home() not in root.parents, "project / sandbox overlap"
-    )
+    require(root.is_dir(), "project root")
+    check_project_location(root)
     config_file = root / MANIFEST
     if config_file.is_file() and not explicit and not target:
         config = parse_json(config_file.read_bytes())
@@ -198,16 +202,18 @@ def copy_source(source, dest, cfg):
     return dest
 
 
+def source_directory(name):
+    return (
+        name not in EXCLUDES
+        and not name.startswith("bazel-")
+        and name not in ("node_modules", "build", ".gradle", "Pods")
+    )
+
+
 def source_files(root):
     """Fingerprint project inputs for evidence. Bazel still computes its own action keys."""
     for base, dirs, files in os.walk(root):
-        dirs[:] = sorted(
-            d
-            for d in dirs
-            if d not in EXCLUDES
-            and not d.startswith("bazel-")
-            and d not in ("node_modules", "build", ".gradle", "Pods")
-        )
+        dirs[:] = sorted(d for d in dirs if source_directory(d))
         for name in sorted(files):
             path = Path(base) / name
             if name in EXCLUDES or path.is_symlink() or not path.is_file() or name.startswith(".env"):

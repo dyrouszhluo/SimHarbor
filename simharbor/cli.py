@@ -41,6 +41,9 @@ def parser():
     root.add_argument("--version", action="version", version=__version__)
     root.add_argument("--pretty", action="store_true", help="indent JSON results")
     commands = root.add_subparsers(dest="cmd", required=True)
+    from . import android
+
+    android.register(commands)
 
     def cmd(name, help_text, *, box=True):
         p = commands.add_parser(name, help=help_text, description=help_text)
@@ -49,6 +52,19 @@ def parser():
         return p
 
     cmd("doctor", "Check the Mac toolchain", box=False)
+    p = cmd("check-video", "Independently decode a short H.264 MP4 using local ffmpeg and ffprobe", box=False)
+    p.add_argument("file")
+    p.add_argument("--duration", type=float, help="expected seconds")
+    p.add_argument("--tolerance", type=float, default=0.1, help="allowed timing error in seconds")
+    p.add_argument("--ratio", help="output width:height, e.g. 1:1")
+    p.add_argument("--mono", action="store_true", help="require grayscale frames")
+    p.add_argument("--color", action="store_true", help="require colour in the movie")
+    p.add_argument("--silent", action="store_true", help="require no audio track")
+    p.add_argument("--audio", action="store_true", help="require audible aligned AAC")
+    p.add_argument("--motion", action="store_true", help="require moving frames")
+    p.add_argument("--reference", help="source to compare against the centred crop and retiming")
+    p.add_argument("--speed", type=float, default=1)
+    p.add_argument("--start", type=float, default=0, help="trim start in the reference")
     cmd("devices", "List installed iOS runtimes and valid device types", box=False)
     cmd("ls", "List managed sandboxes", box=False)
     cmd("schema", "Print the versioned operation contract", box=False)
@@ -56,6 +72,14 @@ def parser():
     p.add_argument("directory")
     p.add_argument("--name", help="application target, defaults to the directory name")
     p.add_argument("--bundle", help="reverse DNS bundle ID")
+    p.add_argument(
+        "--template",
+        choices=("blank", "counter"),
+        default="counter",
+        help="use blank to start from a minimal SwiftUI shell",
+    )
+    p.add_argument("--title", help="display name on the home screen")
+    p.add_argument("--resource", action="append", default=[], help="bundle local test media (repeatable)")
     cmd("recover", "Close an interrupted verification as blocked. Does not replay actions.")
     cmd("path", "Show the sandbox directories on this Mac")
 
@@ -130,6 +154,11 @@ def parser():
         if alias == "debug":
             p.add_argument("action", choices=OPS["debug"].inputs["properties"]["action"]["enum"])
             p.add_argument("params", nargs="?", default="{}", help="JSON parameters or @file")
+    p = cmd(
+        "codex", "Use the optional headless Astra CLI to request one iOS build, run, launch, test or verification"
+    )
+    p.add_argument("instruction", help="plain instruction, or - for stdin")
+    key(p)
     p = cmd("call", "Invoke any scoped v1 operation with JSON, @file, or - for stdin")
     p.add_argument("op")
     p.add_argument("args", nargs="?", default="{}")
@@ -177,6 +206,11 @@ def parser():
     p = cmd("loop", "Exchange JSON lines with a coding agent command after --")
     p.add_argument("--example", action="store_true", help="use the deterministic exercise driver")
     driver_flags(p)
+    p = cmd("pull", "Copy a file from the installed app's Documents folder")
+    p.add_argument("--file", required=True, help="flat document filename")
+    p.add_argument("-o", "--output", required=True)
+    p = cmd("deliver", "Copy the verified project to a new folder")
+    p.add_argument("-o", "--output", required=True)
     p = cmd("export", "Export a verified patch to a new file")
     p.add_argument("-o", "--output", required=True)
     p.add_argument("--allow-unverified", action="store_true")
@@ -201,6 +235,16 @@ def parser():
         scopes.add_argument("--device-only", action="store_true", help="omit build, debug and task scopes")
         if action == "serve":
             p.add_argument("--port", type=int, default=7411)
+            p.add_argument(
+                "--android", action="store_true", help="show this host's managed Android device alongside iOS"
+            )
+            p.add_argument("--android-home", help="pair an Android device using a separate SimHarbor home")
+            p.add_argument(
+                "--codex-cli",
+                action="store_true",
+                help="enable opt-in natural language build commands via codex exec",
+            )
+            p.add_argument("--movie", help="allow playback of this fixed app-exported MP4 filename")
             p.add_argument("--docker", action="store_true")
         else:
             p.add_argument("--identity", help="reject a replacement sandbox even on reconnection")
@@ -243,12 +287,27 @@ def operation(args):
 
 def handle(args, remainder):
     command = args.cmd
+    if command == "android":
+        from . import android
+
+        return android.handle(args)
+    if command == "check-video":
+        from .media_check import check
+
+        return check(**{k: v for k, v in vars(args).items() if k not in ("cmd", "pretty")})
     if command == "doctor":
         return devices.doctor()
     if command == "new":
         from .scaffold import new
 
-        return new(args.directory, args.name, args.bundle)
+        return new(
+            args.directory,
+            args.name,
+            args.bundle,
+            template=args.template,
+            title=args.title,
+            resources=args.resource,
+        )
     if command == "devices":
         return devices.catalog()
     if command == "ls":
@@ -314,7 +373,18 @@ def handle(args, remainder):
         if command == "serve":
             from .gateway import serve
 
-            return serve(session, args.port, args.docker)
+            local = None
+            if args.android or args.android_home or args.codex_cli or args.movie is not None:
+                from .local_console import LocalConsole
+
+                require(not args.docker and not args.device_only, "local tools require native build access")
+                local = LocalConsole(
+                    session,
+                    android_home=args.android_home or (home() if args.android else None),
+                    movie=args.movie,
+                    codex=args.codex_cli,
+                )
+            return serve(session, args.port, args.docker, local=local)
         if args.identity and args.identity != session.identity:
             raise Failure("INSTANCE_CHANGED", "The sandbox was replaced. Regenerate the MCP configuration.", 3)
         if args.task_id and args.task_id != (session.task_id or "none"):
@@ -342,6 +412,11 @@ def handle(args, remainder):
             }
         }
     session = Session(name)
+    if command == "codex":
+        from .codex_cli import execute
+
+        text = sys.stdin.read(601) if args.instruction == "-" else args.instruction
+        return execute(host.bound(name), text, args.request_id)
     if command == "path":
         state = session.state()
         return {
@@ -363,6 +438,14 @@ def handle(args, remainder):
         return host.lldb(session, remainder, args.dsym)
     if command == "task":
         return host.assign(session, json_input("@" + args.file), args.experiment, not args.no_recall, args.review)
+    if command == "pull":
+        from .delivery import pull
+
+        return pull(session, args.file, args.output)
+    if command == "deliver":
+        from .delivery import deliver
+
+        return deliver(session, args.output)
     if command == "export":
         return host.export(session, args.output, args.allow_unverified)
     if command == "loop":
@@ -392,14 +475,16 @@ def main(argv=None):
     try:
         require(not remainder or args.cmd in ("loop", "matrix", "lldb"), "unexpected arguments after --")
         data = handle(args, remainder)
-        if args.cmd in ("mcp", "serve", "lldb"):
+        if args.cmd in ("mcp", "serve", "lldb") or getattr(args, "android_action", None) == "mcp":
             return data or 0
-        if args.cmd == "doctor" and not data["ready"]:
+        if (args.cmd == "doctor" or getattr(args, "android_action", None) == "doctor") and not data["ready"]:
             exit_code = 3
         if args.cmd in ("loop", "verify") or getattr(args, "op", None) == "agent.verify":
             if data["phase"] != "verified":
                 exit_code = 3 if data.get("last", {}).get("status") == "blocked" else 1
-        if args.cmd == "matrix" and not data["passed"]:
+        if args.cmd == "codex" and data["operation"] == "agent.verify" and data["result"]["phase"] != "verified":
+            exit_code = 3 if data["result"].get("last", {}).get("status") == "blocked" else 1
+        if args.cmd in ("matrix", "check-video") and not data["passed"]:
             exit_code = 1
         response = data if args.cmd == "connect" else {"ok": True, "data": data}
     except Failure as exc:

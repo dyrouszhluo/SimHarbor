@@ -1,12 +1,29 @@
 # SimHarbor
 
-**Mobile Agent Sandbox Harness · Local iOS development for coding agents**
+**Mobile Agent Sandbox Harness · Local iOS and Android development for coding agents**
 
 [简体中文](README.md) · [v1 operations](contracts/operations.v1.json) · [Agent instructions](AGENTS.md) · [Test evidence](docs/validation.md) · [MIT license](LICENSE)
 
 SimHarbor gives developers and agents a shared iOS Simulator, an app build, a debugger and a way to check proposed changes. Use a terminal, the browser console, MCP, the [Python client](simharbor/client.py) or the [TypeScript client](clients/node/index.mjs). The Mac owns the devices and runs acceptance scenarios.
 
-![Beacon running in the local console with a live hierarchy of accessible controls](docs/images/console.png)
+![Cutleaf on the iOS Simulator and Android Emulator in the same local console](docs/images/cutleaf.png)
+
+## Edit and verify a video on both platforms
+
+[Cutleaf](examples/Cutleaf/README.md) is a native SwiftUI / AVFoundation and Java / Media3 sample. Import a video or split the included 8-second film. Trim a clip, change the aspect ratio, filter, brightness and speed, then export an MP4. [Watch the 46-second side-by-side recording](docs/images/cutleaf.mp4). The [verification report](docs/cutleaf.md) covers the outputs, two debugger sessions and the Bazel cache experiment.
+
+```sh
+./harbor doctor
+./harbor android doctor
+./scripts/setup-media
+./scripts/cutleaf
+```
+
+Install Xcode and an iOS runtime as described below. For Android, use JDK 17, Gradle 8.11.1 and an [API 35 SDK and emulator](docs/android.md). Use `--ios-only` to skip Android. The optional media check requires FFmpeg and ffprobe. On Apple Silicon the setup script can install pinned binaries under `.tools` using npm.
+
+Open the private link and click **Acceptance**, or run `./scripts/cutleaf --check` to include native tests and get a JSON report. Each run resets the demo timeline and replaces the private export. Save work you want to keep. Stop the web console with Ctrl+C and shut down the sample devices with `./scripts/cutleaf --stop` using the same profile and platform flags.
+
+Pass `--codex-cli` to enable an optional **Astra CLI** button. The console sends your instruction and the list of supported actions through a one-shot CLI process, then shows a preview before execution. Native build tools do the work. The project has no Codex SDK or desktop dependency.
 
 ## Start on a Mac
 
@@ -73,7 +90,7 @@ Use `./harbor up inbox --project /path/to/Inbox.xcworkspace --scheme Inbox --mod
 - Use the **Debug** tab to attach, set a source breakpoint and inspect a stopped thread. MCP and HTTP expose structured LLDB actions. Start native LLDB from a trusted local terminal with `./harbor lldb demo`. Detach before using a different debugger.
 - Run `./scripts/setup-bazelisk` then `./harbor demo fast --profile bazel`. Each instance has a separate output base. A disk cache is shared under the same data root. SimHarbor collects matching dSYMs and maps relative Bazel debug paths back to the working copy. Run `./scripts/compare-cache` to inspect hit counts.
 - Use `./scripts/isolated serve demo` for a Docker gateway inside a project-specific Lima Linux VM. Close the server and run `./scripts/isolated stop` when finished. An existing local Docker engine works with `./harbor serve demo --docker`.
-- **Only build trusted projects on this Mac.** The optional container isolates the gateway or driver. Xcode, build scripts, tests, CoreSimulator and LLDB run on macOS. A private working copy protects normal edits from overwriting your project. Hostile build code requires a disposable Mac environment. Keep the API on loopback. There is no public cloud scheduler or Android worker in this release.
+- **Only build trusted projects on this Mac.** The optional container isolates the gateway or driver. Xcode, build scripts, tests, CoreSimulator and LLDB run on macOS. A private working copy protects normal edits from overwriting your project. Hostile build code requires a disposable Mac environment. Keep the API on loopback. The Android CLI, stdio MCP and paired web controls run on the host. There is no public cloud scheduler.
 
 ## Verify a change
 

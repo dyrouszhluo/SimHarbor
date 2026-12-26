@@ -1,6 +1,7 @@
 // All data from a project, device or tool goes through textContent or a text node.
 const paths = {
   box: 'M12 2 3 7v10l9 5 9-5V7zM3 7l9 5 9-5m-9 5v10M7.5 4.5l9 5',
+  leaf: 'M3 12Q3 2 14 2H22L3 21ZM6 22L22 6V12Q22 22 12 22Z',
   terminal: 'm4 5 7 7-7 7m9 0h7',
   layers: 'm12 3 10 5-10 5L2 8zM2 12l10 5 10-5M2 16l10 5 10-5',
   waves: 'M2 6q2 2 5 0 2-2 5 0t5 0 5 0M2 12q2 2 5 0 2-2 5 0t5 0 5 0M2 18q2 2 5 0 2-2 5 0t5 0 5 0',
@@ -58,6 +59,10 @@ export function icon(name) {
   svg.setAttribute('aria-hidden', 'true')
   const path = document.createElementNS(ns, 'path')
   if (['play', 'stop', 'pause'].includes(name)) path.setAttribute('fill', 'currentColor')
+  if (name === 'leaf') {
+    path.setAttribute('fill', 'currentColor')
+    path.setAttribute('stroke', 'none')
+  }
   path.setAttribute('d', paths[name] || paths.box)
   svg.append(path)
   return svg
@@ -105,7 +110,11 @@ export function modal(title, ...children) {
   const dialog = $('dialog')
   const close = button('', 'close', () => dialog.close(), 'icon')
   close.setAttribute('aria-label', 'Close')
-  $('dialog-body').replaceChildren(el('div', 'heading', el('strong', '', title), close), ...children)
+  const note = el('div')
+  note.id = 'dialog-note'
+  note.hidden = true
+  note.setAttribute('role', 'status')
+  $('dialog-body').replaceChildren(el('div', 'heading', el('strong', '', title), close), note, ...children)
   if (!dialog.open) dialog.showModal()
   return dialog
 }
@@ -152,7 +161,8 @@ export function promptFor(title, controls, ok, callback, description = '') {
 }
 let timer
 export function notify(message, error = false) {
-  const toast = $('toast')
+  const toast = $('dialog').open && $('dialog-note') ? $('dialog-note') : $('toast')
+  if (toast !== $('toast')) $('toast').hidden = true
   toast.textContent = message
   toast.classList.toggle('error', error)
   toast.hidden = false
@@ -170,7 +180,7 @@ if (token) {
   history.replaceState(null, '', '/')
   sessionStorage.setItem(key, token)
 } else token = sessionStorage.getItem(key)
-async function request(path, options = {}) {
+export async function request(path, options = {}) {
   if (!token) throw Error('Open the private link printed by harbor serve.')
   const response = await fetch(path, {
     ...options,
@@ -179,8 +189,10 @@ async function request(path, options = {}) {
     redirect: 'error',
     headers: { Authorization: 'Bearer ' + token, ...(options.headers || {}) },
   })
-  if (response.ok && /^(image\/|video\/mp4)/.test(response.headers.get('content-type')))
-    return response.blob()
+  if (response.ok && response.headers.has('ETag') && path.startsWith('/local/') && path.endsWith('.mp4')) {
+    return { blob: await response.blob(), sha256: response.headers.get('ETag').replaceAll('"', '') }
+  }
+  if (response.ok && /^(image\/|video\/mp4)/.test(response.headers.get('content-type'))) return response.blob()
   const result = await response.json()
   if (!result.ok) throw Object.assign(Error(result.error.message), result.error)
   return result.data

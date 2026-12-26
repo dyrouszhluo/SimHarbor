@@ -1,0 +1,26 @@
+{
+  "steps": [
+    {"op":"app.launch","args":{}},
+    {"op":"ui.wait","args":{"target":"player_total","label":"00:08.00"}},
+    {"op":"ui.tap","args":{"target":"tool_split"}},
+    {"op":"ui.wait","args":{"target":"clip_1","timeoutMs":30000}},
+    {"op":"ui.tap","args":{"target":"tool_trim"}},
+    {"op":"ui.tap","args":{"target":"trim_end_minus"}},
+    {"op":"ui.wait","args":{"target":"player_total","label":"00:07.50"}},
+    {"op":"ui.tap","args":{"target":"tool_crop"}},
+    {"op":"ui.tap","args":{"target":"crop_square"}},
+    {"op":"ui.tap","args":{"target":"tool_filter"}},
+    {"op":"ui.tap","args":{"target":"filter_mono"}},
+    {"op":"ui.tap","args":{"target":"tool_adjust"}},
+    {"op":"ui.tap","args":{"target":"adjust_brightness_plus"}},
+    {"op":"ui.wait","args":{"target":"adjust_brightness_value","label":"10"}},
+    {"op":"ui.tap","args":{"target":"edit_undo"}},
+    {"op":"ui.wait","args":{"target":"adjust_brightness_value","label":"0"}},
+    {"op":"ui.tap","args":{"target":"tool_speed"}},
+    {"op":"ui.tap","args":{"target":"speed_2x"}},
+    {"op":"ui.wait","args":{"target":"player_total","label":"00:03.75"}},
+    {"op":"screenshot","args":{}},
+    {"op":"ui.tap","args":{"target":"edit_export"}},
+    {"op":"ui.wait","args":{"target":"export_done","timeoutMs":30000}}
+  ]
+}

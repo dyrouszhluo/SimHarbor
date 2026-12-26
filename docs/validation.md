@@ -1,5 +1,7 @@
 # SimHarbor 0.1 的验证记录
 
+最新的双端开发、LLDB 和 Java 断点、Bazel 缓存和媒体检查见 [0.2 实测报告](cutleaf.md)。
+
 以下记录来自本地开发期间的实测。JSON 摘要移除了临时目录、UDID、访问令牌和进程号，保留判定所需的计数与指纹。查看[本机冒烟记录](measurements/smoke.json)、[缓存对照](measurements/bazel.json)、[Bazel 调试](measurements/debug-bazel.json)、[修复对照](measurements/agents.json)、[网络恢复矩阵](measurements/matrix.json)、[编码矩阵](measurements/coding-matrix.json)和[崩溃摘要](measurements/diagnosis.json)。
 
 | 项目 | 验证环境 |

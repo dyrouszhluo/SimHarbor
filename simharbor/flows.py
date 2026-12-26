@@ -84,6 +84,10 @@ def run_flow(state, steps, *, folder=None):
             if op in ASSERTIONS:
                 report["assertions"] += 1
                 record["observation"] = redact(result)
+            if "observe" in args:
+                for field in ("observation", "observationError"):
+                    if field in result:
+                        record[field] = redact(result[field])
             if op == "screenshot":
                 record["path"] = result["path"]
             if op == "ui.tree":

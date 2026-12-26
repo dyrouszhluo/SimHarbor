@@ -1,0 +1,146 @@
+#!/usr/bin/env python3
+"""Record the same Cutleaf edit on two managed devices, then check both exported movies."""
+
+import argparse
+import json
+import os
+import shutil
+import sys
+import tempfile
+import time
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+from acceptance import BUNDLE, MOVIE, SAMPLE, check_movie  # noqa: E402
+
+from simharbor import android, delivery, host, media_check  # noqa: E402
+from simharbor.android_device import Device  # noqa: E402
+from simharbor.common import encode, home, locked, mkdir, run, write_json  # noqa: E402
+from simharbor.errors import Failure, require  # noqa: E402
+
+
+def combine(folder):
+    # Simulator may stop sending frames once the sheet settles. Preserve the last frame
+    # before resampling, and keep the longer export visible. Omit audio in the comparison.
+    parts = []
+    for index, label in enumerate(("iOS", "Android")):
+        text = ""
+        font = Path("/System/Library/Fonts/Helvetica.ttc")
+        if font.exists() and "drawtext" in run([media_check.tool("ffmpeg"), "-hide_banner", "-filters"]):
+            text = f",drawtext=fontfile={font}:text={label}:fontsize=28:fontcolor=0xdbfe51:x=(w-tw)/2:y=25"
+        parts.append(
+            f"[{index}:v]setpts=PTS-STARTPTS,tpad=stop_mode=clone:stop_duration=1,fps=24,scale=562:1120:force_original_aspect_ratio=decrease,setsar=1,pad=590:1228:(ow-iw)/2:78:color=0x191b1e{text}[v{index}]"
+        )
+    parts.append("[v0][v1]hstack=shortest=0[out]")
+    run(
+        [
+            media_check.tool("ffmpeg"),
+            "-loglevel",
+            "error",
+            "-nostdin",
+            "-n",
+            "-i",
+            folder / "ios.mp4",
+            "-i",
+            folder / "android.webm",
+            "-filter_complex",
+            ";".join(parts),
+            "-map",
+            "[out]",
+            "-an",
+            "-pix_fmt",
+            "yuv420p",
+            "-c:v",
+            "libx264",
+            "-crf",
+            "18",
+            "-preset",
+            "fast",
+            "-movflags",
+            "+faststart",
+            folder / "walkthrough.mp4",
+        ],
+        timeout=300,
+    )
+
+
+def record(ios, device, folder):
+    require(
+        device.state
+        and device.state["package"] == BUNDLE
+        and Path(device.state["project"]) == SAMPLE / "android",
+        "Cutleaf Android emulator",
+    )
+    require(ios.state().get("installed", {}).get("bundleId") == BUNDLE, "Cutleaf Simulator install")
+    android.launch(device)
+    ios.call("app.launch")
+    ios.call("ui.wait", {"target": "time.duration", "label": "00:08.00", "timeoutMs": 15000})
+    android.interact(device, "ui.wait", {"target": "player_total", "label": "00:08.00", "timeoutMs": 15000})
+    flow = json.loads((SAMPLE / "android/flow.json").read_text())
+    taps = [s["args"]["target"] for s in flow["steps"] if s["op"] == "ui.tap"]
+    taps.insert(taps.index("edit_export"), "player_play")
+    bound = 120
+    timeline = []
+    screen = folder / "android.webm"
+    require(not any(c.isspace() for c in str(screen)), "recording path without whitespace")
+    shot = ios.call("video.start", {"maxSeconds": bound})
+    try:
+        reply = device.command(
+            "emu",
+            "screenrecord",
+            "start",
+            "--time-limit",
+            str(bound),
+            "--fps",
+            "24",
+            "--size",
+            "720x1560",
+            screen,
+        )
+        if "KO:" in reply or not reply.endswith("OK"):
+            raise Failure("RECORDING_FAILED", "Android emulator did not start recording.", 3)
+        start = time.monotonic()
+        try:
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                for target in taps:
+                    timeline.append({"action": target, "elapsed": round(time.monotonic() - start, 3)})
+                    print(target, file=sys.stderr, flush=True)
+                    other = pool.submit(android.interact, device, "ui.tap", {"target": target})
+                    ios.call("ui.tap", {"target": target.replace("_", ".")})
+                    other.result()
+                    if target == "player_play":
+                        time.sleep(2.3)
+                ios.call("ui.wait", {"target": "export.done", "timeoutMs": 30000})
+                android.interact(device, "ui.wait", {"target": "export_done", "timeoutMs": 30000})
+                time.sleep(1.2)
+        finally:
+            device.command("emu", "screenrecord", "stop", check=False)
+            write_json(folder / "actions.json", timeline)
+    finally:
+        result = ios.call("video.stop", {"recordingId": shot["recordingId"]})
+        shutil.copyfile(result["path"], folder / "ios.mp4")
+    android.artifact(device, folder / "android-export.mp4", MOVIE)
+    delivery.pull(ios, MOVIE, folder / "ios-export.mp4")
+    report = {key: check_movie(folder / (key + "-export.mp4")) for key in ("ios", "android")}
+    write_json(folder / "media.json", report)
+    if not all(item["passed"] for item in report.values()):
+        raise Failure("MOVIE_MISMATCH", "One or both exports failed their media checks.", 1)
+
+
+if __name__ == "__main__":
+    os.umask(0o077)
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("name", nargs="?", default="cutleaf-xcode")
+    args = parser.parse_args()
+    try:
+        require(media_check.available(), "ffmpeg and ffprobe, see scripts/setup-media")
+        folder = Path(tempfile.mkdtemp(prefix="walkthrough-", dir=mkdir(home() / "runs")))
+        print("Recording directory:", folder, file=sys.stderr, flush=True)
+        with locked("android"):
+            record(host.bound(args.name), Device(), folder)
+        combine(folder)
+        print(encode({"passed": True, "path": str(folder / "walkthrough.mp4")}))
+    except Failure as exc:
+        print(encode(exc.public()), file=sys.stderr)
+        raise SystemExit(exc.exit_code) from None

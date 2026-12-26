@@ -1,0 +1,310 @@
+{
+  "version": 1,
+  "name": "cutleaf",
+  "goal": "Build Cutleaf from a blank SwiftUI shell. Import, play and edit real local videos. Split the paused eight-second demo at four seconds, select/delete and trim clips, crop, filter, adjust color, change speed, undo/redo, then export an MP4 with the original audio. Keep UI, timeline, stored edit state and bytes consistent.",
+  "maxAttempts": 12,
+  "editable": [
+    "Sources/App.swift"
+  ],
+  "creatable": [
+    "Sources/Editor.swift",
+    "Sources/Render.swift",
+    "Sources/Timeline.swift",
+    "Sources/Inspector.swift"
+  ],
+  "readOnly": [
+    "TouchRig/RuntimeKit.swift"
+  ],
+  "scenarios": [
+    {
+      "name": "timeline",
+      "steps": [
+        {
+          "op": "ui.wait",
+          "args": {
+            "target": "time.duration",
+            "timeoutMs": 5000
+          }
+        },
+        {
+          "op": "runtime.reset"
+        },
+        {
+          "op": "ui.wait",
+          "args": {
+            "target": "time.duration",
+            "label": "00:08.00"
+          }
+        },
+        {
+          "op": "runtime.wait",
+          "args": {
+            "where": {
+              "storage.parts": 1,
+              "storage.durationMs": 8000,
+              "storage.speedPercent": 100
+            },
+            "timeoutMs": 10000
+          }
+        },
+        {
+          "op": "ui.tap",
+          "args": {
+            "target": "tool.split"
+          }
+        },
+        {
+          "op": "runtime.wait",
+          "args": {
+            "where": {
+              "storage.parts": 2
+            },
+            "timeoutMs": 10000
+          }
+        },
+        {
+          "op": "ui.tap",
+          "args": {
+            "target": "tool.trim"
+          }
+        },
+        {
+          "op": "ui.tap",
+          "args": {
+            "target": "trim.end.minus"
+          }
+        },
+        {
+          "op": "ui.wait",
+          "args": {
+            "target": "time.duration",
+            "label": "00:07.50"
+          }
+        },
+        {
+          "op": "runtime.wait",
+          "args": {
+            "where": {
+              "storage.parts": 2,
+              "storage.durationMs": 7500
+            },
+            "timeoutMs": 10000
+          }
+        },
+        {
+          "op": "ui.tap",
+          "args": {
+            "target": "edit.undo"
+          }
+        },
+        {
+          "op": "runtime.wait",
+          "args": {
+            "where": {
+              "storage.durationMs": 8000
+            },
+            "timeoutMs": 10000
+          }
+        },
+        {
+          "op": "ui.tap",
+          "args": {
+            "target": "edit.redo"
+          }
+        },
+        {
+          "op": "runtime.wait",
+          "args": {
+            "where": {
+              "storage.durationMs": 7500
+            },
+            "timeoutMs": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "grade",
+      "steps": [
+        {
+          "op": "runtime.reset"
+        },
+        {
+          "op": "ui.tap",
+          "args": {
+            "target": "tool.adjust"
+          }
+        },
+        {
+          "op": "ui.tap",
+          "args": {
+            "target": "adjust.brightness.plus"
+          }
+        },
+        {
+          "op": "runtime.wait",
+          "args": {
+            "where": {
+              "storage.brightness": 10
+            },
+            "timeoutMs": 10000
+          }
+        },
+        {
+          "op": "ui.tap",
+          "args": {
+            "target": "tool.crop"
+          }
+        },
+        {
+          "op": "ui.tap",
+          "args": {
+            "target": "crop.portrait"
+          }
+        },
+        {
+          "op": "ui.tap",
+          "args": {
+            "target": "crop.square"
+          }
+        },
+        {
+          "op": "runtime.wait",
+          "args": {
+            "where": {
+              "storage.square": 1
+            },
+            "timeoutMs": 10000
+          }
+        },
+        {
+          "op": "ui.tap",
+          "args": {
+            "target": "tool.filter"
+          }
+        },
+        {
+          "op": "ui.tap",
+          "args": {
+            "target": "filter.mono"
+          }
+        },
+        {
+          "op": "runtime.wait",
+          "args": {
+            "where": {
+              "storage.mono": 1,
+              "storage.brightness": 10,
+              "storage.square": 1
+            },
+            "timeoutMs": 10000
+          }
+        }
+      ]
+    },
+    {
+      "name": "render",
+      "steps": [
+        {
+          "op": "runtime.reset"
+        },
+        {
+          "op": "ui.tap",
+          "args": {
+            "target": "tool.split"
+          }
+        },
+        {
+          "op": "ui.tap",
+          "args": {
+            "target": "tool.trim"
+          }
+        },
+        {
+          "op": "ui.tap",
+          "args": {
+            "target": "trim.end.minus"
+          }
+        },
+        {
+          "op": "ui.tap",
+          "args": {
+            "target": "tool.crop"
+          }
+        },
+        {
+          "op": "ui.tap",
+          "args": {
+            "target": "crop.square"
+          }
+        },
+        {
+          "op": "ui.tap",
+          "args": {
+            "target": "tool.filter"
+          }
+        },
+        {
+          "op": "ui.tap",
+          "args": {
+            "target": "filter.mono"
+          }
+        },
+        {
+          "op": "ui.tap",
+          "args": {
+            "target": "tool.speed"
+          }
+        },
+        {
+          "op": "ui.tap",
+          "args": {
+            "target": "speed.2x"
+          }
+        },
+        {
+          "op": "ui.wait",
+          "args": {
+            "target": "time.duration",
+            "label": "00:03.75"
+          }
+        },
+        {
+          "op": "runtime.wait",
+          "args": {
+            "where": {
+              "storage.durationMs": 3750,
+              "storage.parts": 2,
+              "storage.mono": 1,
+              "storage.speedPercent": 200,
+              "storage.square": 1
+            },
+            "timeoutMs": 10000
+          }
+        },
+        {
+          "op": "ui.tap",
+          "args": {
+            "target": "edit.export"
+          }
+        },
+        {
+          "op": "ui.wait",
+          "args": {
+            "target": "export.done",
+            "timeoutMs": 30000
+          }
+        },
+        {
+          "op": "runtime.wait",
+          "args": {
+            "where": {
+              "storage.exports": 1
+            },
+            "timeoutMs": 10000
+          }
+        }
+      ]
+    }
+  ]
+}

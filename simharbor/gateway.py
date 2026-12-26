@@ -137,7 +137,8 @@ def relay(session, port, token):
         containers.cleanup(name)
 
 
-def serve(session, port, docker=False):
+def serve(session, port, docker=False, *, local=None):
+    require(not (docker and local), "local device tools require the native console")
     require(type(port) is int and (1024 <= port <= 65535 or port == 0 and not docker), "port")
     token = secrets.token_urlsafe(32)
     try:
@@ -145,7 +146,7 @@ def serve(session, port, docker=False):
             with socket.socket() as check:
                 check.bind((LOOPBACK, port))
             return relay(session, port, token)
-        with Server((LOOPBACK, port), token, lambda message: execute(session, message)) as server:
+        with Server((LOOPBACK, port), token, lambda message: execute(session, message), local=local) as server:
             announce(server.server_port, token)
             server.serve_forever()
     except KeyboardInterrupt:

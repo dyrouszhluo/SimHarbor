@@ -576,6 +576,33 @@
                           "type": "number",
                           "minimum": 0,
                           "maximum": 1
+                        },
+                        "observe": {
+                          "type": "object",
+                          "properties": {
+                            "targets": {
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 256
+                              },
+                              "minItems": 1,
+                              "maxItems": 12
+                            },
+                            "fields": {
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 256
+                              },
+                              "minItems": 1,
+                              "maxItems": 12
+                            }
+                          },
+                          "required": [],
+                          "additionalProperties": false
                         }
                       },
                       "required": [
@@ -629,6 +656,33 @@
                           "type": "number",
                           "minimum": 0,
                           "maximum": 1
+                        },
+                        "observe": {
+                          "type": "object",
+                          "properties": {
+                            "targets": {
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 256
+                              },
+                              "minItems": 1,
+                              "maxItems": 12
+                            },
+                            "fields": {
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 256
+                              },
+                              "minItems": 1,
+                              "maxItems": 12
+                            }
+                          },
+                          "required": [],
+                          "additionalProperties": false
                         }
                       },
                       "required": [
@@ -830,6 +884,33 @@
                           "type": "string",
                           "minLength": 1,
                           "maxLength": 256
+                        },
+                        "observe": {
+                          "type": "object",
+                          "properties": {
+                            "targets": {
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 256
+                              },
+                              "minItems": 1,
+                              "maxItems": 12
+                            },
+                            "fields": {
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 256
+                              },
+                              "minItems": 1,
+                              "maxItems": 12
+                            }
+                          },
+                          "required": [],
+                          "additionalProperties": false
                         }
                       },
                       "required": [],

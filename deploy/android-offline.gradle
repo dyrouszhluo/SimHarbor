@@ -1,0 +1,8 @@
+// Used only with --offline and an explicit, host-selected local Maven directory.
+settingsEvaluated { settings ->
+    def cache = new File(System.getProperty('simharbor.mavenDir'))
+    [settings.pluginManagement.repositories, settings.dependencyResolutionManagement.repositories].each {
+        it.clear()
+        it.maven { url = cache.toURI() }
+    }
+}

@@ -49,10 +49,9 @@ def export(session, destination, allow_unverified=False):
         task = assignment.read_task(state)
         result = assignment.diff(state, task)
         if not allow_unverified:
-            from .agent import ensure_inputs
+            from .delivery import verified
 
-            if task["phase"] != "verified" or ensure_inputs(state, task) != task["attempts"][-1].get("source"):
-                raise Failure("NOT_VERIFIED", "Verify these edits or export with --allow-unverified.", 3)
+            verified(state, task)
         require(result["files"], "no source changes")
         output = Path(destination).expanduser()
         with output.open("xb") as stream:

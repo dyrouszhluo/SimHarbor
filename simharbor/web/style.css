@@ -1012,6 +1012,20 @@ aside {
   box-shadow: 0 3px 18px #13161a21;
   overflow-wrap: anywhere;
 }
+#dialog-note {
+  padding: 10px 12px;
+  margin: 0 0 12px;
+  border-radius: 8px;
+  background: #edf8f2;
+  color: #146946;
+  font-size: 13px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+#dialog-note.error {
+  color: #902d1c;
+  background: #fff1ee;
+}
 #toast.error {
   background: #aa3b2a;
 }

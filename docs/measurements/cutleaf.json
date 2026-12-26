@@ -1,0 +1,984 @@
+{
+  "version": "0.2.0",
+  "machine": {
+    "os": "macOS",
+    "arch": "arm64",
+    "xcode": "Xcode 27.3",
+    "iosRuntime": "27.3",
+    "androidApi": 35,
+    "android": {
+      "avdmanager": "19.0",
+      "emulator": "37.3.10",
+      "adb": "37.0.3",
+      "platform": "2",
+      "aapt": "34.0.0",
+      "image": "2",
+      "jdk": "17.0.21.1",
+      "gradle": "8.11.1"
+    }
+  },
+  "fixture": {
+    "sha256": "6d4818ffa6ce7c38079ebafa3c75915a704c5e5096b40cbbe7ce96976b0be1d5",
+    "bytes": 3833621
+  },
+  "iosCoding": {
+    "device": "iPhone 18 Pro",
+    "attempts": 2,
+    "edits": 15,
+    "frozenDigest": "6b0cfe9a2416896cdc80d56c501ce2b6394d8923f17090283293a689d9475be1",
+    "phase": "verified",
+    "baseline": {
+      "status": "failed",
+      "source": "eef1a913a6d1a6cdc2236590262ef4666a787d386841b0969f1eca4ef7b499c3",
+      "changedFiles": [],
+      "durationMs": 58831,
+      "regressionCleared": false,
+      "checks": [],
+      "assertions": 0,
+      "failure": {
+        "code": "ASSERTION_FAILED",
+        "expected": {
+          "target": "time.duration"
+        },
+        "step": 1
+      }
+    },
+    "completion": {
+      "status": "verified",
+      "source": "53be54d724e9754d146a9d677cd74e28262150893453cdecd7f71b825ddb8ed5",
+      "changedFiles": [
+        "Sources/App.swift",
+        "Sources/Editor.swift",
+        "Sources/Render.swift",
+        "Sources/Timeline.swift",
+        "Sources/Inspector.swift"
+      ],
+      "durationMs": 104983,
+      "regressionCleared": true,
+      "checks": [
+        {
+          "scenario": "timeline",
+          "round": 1,
+          "assertions": 8
+        },
+        {
+          "scenario": "grade",
+          "round": 1,
+          "assertions": 3
+        },
+        {
+          "scenario": "render",
+          "round": 1,
+          "assertions": 4
+        },
+        {
+          "scenario": "timeline",
+          "round": 2,
+          "assertions": 8
+        },
+        {
+          "scenario": "grade",
+          "round": 2,
+          "assertions": 3
+        },
+        {
+          "scenario": "render",
+          "round": 2,
+          "assertions": 4
+        }
+      ],
+      "assertions": 30
+    },
+    "score": {
+      "tasks": 1,
+      "verified": 1,
+      "firstAttemptPass": 0,
+      "blocked": 0,
+      "reproduced": 1,
+      "fixed": 1,
+      "sourceReads": 30,
+      "sourceBytes": 327035,
+      "repeatedFailures": 0
+    },
+    "delivery": {
+      "source": "53be54d724e9754d146a9d677cd74e28262150893453cdecd7f71b825ddb8ed5",
+      "files": 21
+    },
+    "replayedFromPatch": "53be54d724e9754d146a9d677cd74e28262150893453cdecd7f71b825ddb8ed5"
+  },
+  "android": {
+    "inputs": {
+      "files": 32,
+      "sha256": "bb06216c4bd9b722608af85cc4a8b43e307b765317c86fe5c4bfb2e786b19f04"
+    },
+    "flow": {
+      "phase": "verified",
+      "assertions": 7,
+      "steps": 22
+    },
+    "extra": {
+      "passed": true,
+      "cancelPreserved": true,
+      "chroma": [
+        82.55,
+        0.0
+      ],
+      "portrait": {
+        "rotation": -90,
+        "width": 720,
+        "height": 1280,
+        "duration": 11.75,
+        "containerDuration": 11.75,
+        "video": "h264",
+        "frames": "465",
+        "frameRate": "1860/47",
+        "videoStart": 0.0,
+        "audio": null,
+        "audioDuration": 0,
+        "audioStart": 0,
+        "samples": 11,
+        "meanChroma": 52.346,
+        "minLumaRange": 192.27,
+        "meanFrameChange": 15.603,
+        "meanLuma": 148.11
+      },
+      "assertions": [
+        3,
+        7,
+        1
+      ]
+    }
+  },
+  "debug": {
+    "xcode": [
+      {
+        "source": "Sources/Editor.swift",
+        "line": 316,
+        "locals": {
+          "time": 4.0,
+          "index": 0,
+          "cut": 4.0
+        },
+        "inSplit": true
+      },
+      {
+        "next": 317,
+        "locals": {
+          "time": 4.0,
+          "index": 0,
+          "cut": 4.0
+        },
+        "newStop": true
+      },
+      {
+        "passed": true,
+        "clips": 2,
+        "durationMs": 8000,
+        "builder": "xcode"
+      }
+    ],
+    "bazel": [
+      {
+        "source": "Sources/Editor.swift",
+        "line": 316,
+        "locals": {
+          "time": 4.0,
+          "index": 0,
+          "cut": 4.0
+        },
+        "inSplit": true
+      },
+      {
+        "next": 317,
+        "locals": {
+          "time": 4.0,
+          "index": 0,
+          "cut": 4.0
+        },
+        "newStop": true
+      },
+      {
+        "passed": true,
+        "clips": 2,
+        "durationMs": 8000,
+        "builder": "bazel"
+      }
+    ],
+    "android": {
+      "hit": true,
+      "resumed": true,
+      "forwardRemoved": true,
+      "at": "dev.simharbor.cutleaf.Project:120",
+      "tapId": "tool_split",
+      "numbers": [
+        {
+          "kind": "local",
+          "name": "cut",
+          "type": "long",
+          "value": 4000
+        }
+      ],
+      "frameCount": 6,
+      "top": {
+        "class": "dev.simharbor.cutleaf.Project",
+        "method": "split",
+        "line": 120
+      }
+    }
+  },
+  "mcp": {
+    "ios": {
+      "server": {
+        "name": "simharbor",
+        "version": "0.2.0"
+      },
+      "tools": [
+        "harbor_discover",
+        "harbor_observe",
+        "harbor_call"
+      ],
+      "executed": [
+        "harbor_discover",
+        "harbor_observe"
+      ],
+      "imageBytes": 251228,
+      "mimeType": "image/jpeg",
+      "exportControls": [
+        "export.done",
+        "export.save",
+        "export.share"
+      ]
+    },
+    "android": {
+      "server": {
+        "name": "simharbor-android",
+        "version": "0.2.0"
+      },
+      "tools": [
+        "android_discover",
+        "android_status",
+        "android_screenshot",
+        "android_tree",
+        "android_logs"
+      ],
+      "executed": [
+        "android_discover",
+        "android_status",
+        "android_screenshot",
+        "android_tree",
+        "android_logs"
+      ],
+      "imageBytes": 289049,
+      "mimeType": "image/png",
+      "exportControls": [
+        "export_done",
+        "export_save"
+      ]
+    },
+    "androidFullTools": [
+      "android_discover",
+      "android_status",
+      "android_screenshot",
+      "android_tree",
+      "android_logs",
+      "android_tap",
+      "android_point",
+      "android_swipe",
+      "android_back",
+      "android_launch",
+      "android_build",
+      "android_run",
+      "android_test",
+      "android_verify"
+    ]
+  },
+  "headlessCli": {
+    "ios": {
+      "model": "gpt-6.3-astra",
+      "platform": "ios",
+      "op": "run",
+      "durationMs": 12752,
+      "build": {
+        "kind": "xcode",
+        "operation": "build",
+        "status": "passed",
+        "durationMs": 3578
+      }
+    },
+    "android": {
+      "plan": {
+        "platform": "android",
+        "op": "build",
+        "model": "gpt-6.3-astra",
+        "durationMs": 14451
+      },
+      "result": {
+        "task": ":app:assembleDebug",
+        "sha256": "6e9ad088aac9b932bad748121574da326f1b5fd93688fc2d14876969a9c4da6a"
+      }
+    }
+  },
+  "binaries": {
+    "iosSimulatorArchiveCheck": {
+      "assertions": 4,
+      "movie": {
+        "passed": true,
+        "checks": {
+          "h264": true,
+          "visible": true,
+          "duration": true,
+          "ratio": true,
+          "monochrome": true,
+          "motion": true,
+          "aac": true,
+          "audible": true,
+          "sync": true,
+          "composition": true,
+          "motionTiming": true
+        },
+        "media": {
+          "rotation": 0,
+          "width": 720,
+          "height": 720,
+          "duration": 3.75,
+          "containerDuration": 3.75,
+          "video": "h264",
+          "frames": "113",
+          "frameRate": "30/1",
+          "videoStart": 0.0,
+          "audio": "aac",
+          "audioDuration": 3.75,
+          "audioStart": 0.0,
+          "samples": 11,
+          "meanChroma": 0.0,
+          "minLumaRange": 253.0,
+          "meanFrameChange": 11.458,
+          "meanLuma": 150.77,
+          "audioRms": 432.33,
+          "decodedAudioDuration": 3.7603,
+          "spatialCorrelation": 0.9831,
+          "temporalCorrelation": 0.9549
+        }
+      }
+    },
+    "installedAndroidBuild": {
+      "sha256": "6e9ad088aac9b932bad748121574da326f1b5fd93688fc2d14876969a9c4da6a",
+      "task": ":app:assembleDebug"
+    }
+  },
+  "matrix": {
+    "passed": true,
+    "sameInputs": true,
+    "sameSolution": true,
+    "source": "53be54d724e9754d146a9d677cd74e28262150893453cdecd7f71b825ddb8ed5",
+    "devices": [
+      {
+        "device": "iPhone SE (3rd generation)",
+        "runtime": "27.3",
+        "status": "verified",
+        "attempts": 1,
+        "removed": true,
+        "result": {
+          "status": "verified",
+          "source": "53be54d724e9754d146a9d677cd74e28262150893453cdecd7f71b825ddb8ed5",
+          "changedFiles": [],
+          "durationMs": 171382,
+          "regressionCleared": false,
+          "checks": [
+            {
+              "scenario": "timeline",
+              "round": 1,
+              "assertions": 8
+            },
+            {
+              "scenario": "grade",
+              "round": 1,
+              "assertions": 3
+            },
+            {
+              "scenario": "render",
+              "round": 1,
+              "assertions": 4
+            },
+            {
+              "scenario": "timeline",
+              "round": 2,
+              "assertions": 8
+            },
+            {
+              "scenario": "grade",
+              "round": 2,
+              "assertions": 3
+            },
+            {
+              "scenario": "render",
+              "round": 2,
+              "assertions": 4
+            }
+          ],
+          "assertions": 30
+        }
+      },
+      {
+        "device": "iPad Pro 11-inch (M5)",
+        "runtime": "27.3",
+        "status": "verified",
+        "attempts": 1,
+        "removed": true,
+        "result": {
+          "status": "verified",
+          "source": "53be54d724e9754d146a9d677cd74e28262150893453cdecd7f71b825ddb8ed5",
+          "changedFiles": [],
+          "durationMs": 137417,
+          "regressionCleared": false,
+          "checks": [
+            {
+              "scenario": "timeline",
+              "round": 1,
+              "assertions": 8
+            },
+            {
+              "scenario": "grade",
+              "round": 1,
+              "assertions": 3
+            },
+            {
+              "scenario": "render",
+              "round": 1,
+              "assertions": 4
+            },
+            {
+              "scenario": "timeline",
+              "round": 2,
+              "assertions": 8
+            },
+            {
+              "scenario": "grade",
+              "round": 2,
+              "assertions": 3
+            },
+            {
+              "scenario": "render",
+              "round": 2,
+              "assertions": 4
+            }
+          ],
+          "assertions": 30
+        }
+      }
+    ]
+  },
+  "bazel": {
+    "sameInputs": true,
+    "results": [
+      {
+        "cache": "empty",
+        "durationMs": 58461,
+        "source": "53be54d724e9754d146a9d677cd74e28262150893453cdecd7f71b825ddb8ed5",
+        "bundleId": "dev.simharbor.cutleaf",
+        "diskHits": 0,
+        "remoteHits": 0,
+        "incrementalHits": 0,
+        "runners": {
+          "total": 350,
+          "internal": 164,
+          "darwin-sandbox": 184,
+          "local": 1,
+          "worker": 1
+        },
+        "resource": {
+          "name": "Coast.mp4",
+          "bytes": 3833621,
+          "sha256": "6d4818ffa6ce7c38079ebafa3c75915a704c5e5096b40cbbe7ce96976b0be1d5",
+          "matchesSource": true
+        }
+      },
+      {
+        "cache": "shared",
+        "durationMs": 10372,
+        "source": "53be54d724e9754d146a9d677cd74e28262150893453cdecd7f71b825ddb8ed5",
+        "bundleId": "dev.simharbor.cutleaf",
+        "diskHits": 186,
+        "remoteHits": 0,
+        "incrementalHits": 0,
+        "runners": {
+          "total": 350,
+          "disk cache hit": 186,
+          "internal": 164
+        },
+        "resource": {
+          "name": "Coast.mp4",
+          "bytes": 3833621,
+          "sha256": "6d4818ffa6ce7c38079ebafa3c75915a704c5e5096b40cbbe7ce96976b0be1d5",
+          "matchesSource": true
+        }
+      }
+    ]
+  },
+  "bazelOnIPad": {
+    "phase": "verified",
+    "started": "2026-12-26T13:21:42.383+00:00",
+    "durationMs": 50304,
+    "platforms": {
+      "ios": {
+        "phase": "verified",
+        "stage": "Media checked",
+        "assertions": 15,
+        "sha256": "5789df636aa0703f909704d84a746b3750815c3ba59b841efb7f854a749c0a5f",
+        "passed": true,
+        "checks": {
+          "h264": true,
+          "visible": true,
+          "duration": true,
+          "ratio": true,
+          "monochrome": true,
+          "motion": true,
+          "aac": true,
+          "audible": true,
+          "sync": true,
+          "composition": true,
+          "motionTiming": true
+        },
+        "media": {
+          "rotation": 0,
+          "width": 720,
+          "height": 720,
+          "duration": 3.75,
+          "containerDuration": 3.75,
+          "video": "h264",
+          "frames": "113",
+          "frameRate": "30/1",
+          "videoStart": 0.0,
+          "audio": "aac",
+          "audioDuration": 3.75,
+          "audioStart": 0.0,
+          "samples": 11,
+          "meanChroma": 0.0,
+          "minLumaRange": 253.0,
+          "meanFrameChange": 11.458,
+          "meanLuma": 150.77,
+          "audioRms": 434.26,
+          "decodedAudioDuration": 3.7603,
+          "spatialCorrelation": 0.9831,
+          "temporalCorrelation": 0.9549
+        }
+      }
+    }
+  },
+  "landscapeGesture": {
+    "elements": [
+      {
+        "id": "adjust.brightness.plus",
+        "label": "Increase",
+        "enabled": true
+      },
+      {
+        "id": "time.duration",
+        "label": "00:08.00",
+        "enabled": true
+      }
+    ],
+    "truncated": false,
+    "fields": {
+      "storage.parts": 2,
+      "storage.durationMs": 8000
+    }
+  },
+  "paired": {
+    "phase": "verified",
+    "started": "2026-12-26T13:26:49.676+00:00",
+    "durationMs": 79524,
+    "platforms": {
+      "ios": {
+        "phase": "verified",
+        "stage": "Media checked",
+        "tests": 2,
+        "assertions": 15,
+        "sha256": "fb28e7bd93dba795f380fb227a8adde1e4099c5077cfd426aaa28919a31d7fda",
+        "passed": true,
+        "checks": {
+          "h264": true,
+          "visible": true,
+          "duration": true,
+          "ratio": true,
+          "monochrome": true,
+          "motion": true,
+          "aac": true,
+          "audible": true,
+          "sync": true,
+          "composition": true,
+          "motionTiming": true
+        },
+        "media": {
+          "rotation": 0,
+          "width": 720,
+          "height": 720,
+          "duration": 3.75,
+          "containerDuration": 3.75,
+          "video": "h264",
+          "frames": "113",
+          "frameRate": "30/1",
+          "videoStart": 0.0,
+          "audio": "aac",
+          "audioDuration": 3.75,
+          "audioStart": 0.0,
+          "samples": 11,
+          "meanChroma": 0.0,
+          "minLumaRange": 253.0,
+          "meanFrameChange": 11.458,
+          "meanLuma": 150.77,
+          "audioRms": 432.85,
+          "decodedAudioDuration": 3.7603,
+          "spatialCorrelation": 0.9831,
+          "temporalCorrelation": 0.9549
+        }
+      },
+      "android": {
+        "phase": "verified",
+        "stage": "Media checked",
+        "tests": 9,
+        "assertions": 7,
+        "sha256": "164628335af9221e7bea33ef83675978c5e8b64e23a52ec481623f28caec0388",
+        "passed": true,
+        "checks": {
+          "h264": true,
+          "visible": true,
+          "duration": true,
+          "ratio": true,
+          "monochrome": true,
+          "motion": true,
+          "aac": true,
+          "audible": true,
+          "sync": true,
+          "composition": true,
+          "motionTiming": true
+        },
+        "media": {
+          "rotation": 0,
+          "width": 720,
+          "height": 720,
+          "duration": 3.75,
+          "containerDuration": 3.75,
+          "video": "h264",
+          "frames": "225",
+          "frameRate": "60/1",
+          "videoStart": 0.0,
+          "audio": "aac",
+          "audioDuration": 3.733333,
+          "audioStart": 0.0,
+          "samples": 11,
+          "meanChroma": 0.0,
+          "minLumaRange": 212.0,
+          "meanFrameChange": 11.226,
+          "meanLuma": 156.27,
+          "audioRms": 514.65,
+          "decodedAudioDuration": 3.7334,
+          "spatialCorrelation": 0.9941,
+          "temporalCorrelation": 0.9902
+        }
+      }
+    }
+  },
+  "webAcceptance": {
+    "phase": "verified",
+    "started": "2026-12-26T13:12:53.856+00:00",
+    "durationMs": 57516,
+    "platforms": {
+      "ios": {
+        "phase": "verified",
+        "stage": "Media checked",
+        "assertions": 15,
+        "sha256": "e0969164de7e23756e4ee05cf0ac02bb6cdffc019588afbe4daad94517e1328f",
+        "passed": true,
+        "checks": {
+          "h264": true,
+          "visible": true,
+          "duration": true,
+          "ratio": true,
+          "monochrome": true,
+          "motion": true,
+          "aac": true,
+          "audible": true,
+          "sync": true,
+          "composition": true,
+          "motionTiming": true
+        },
+        "media": {
+          "rotation": 0,
+          "width": 720,
+          "height": 720,
+          "duration": 3.75,
+          "containerDuration": 3.75,
+          "video": "h264",
+          "frames": "113",
+          "frameRate": "30/1",
+          "videoStart": 0,
+          "audio": "aac",
+          "audioDuration": 3.75,
+          "audioStart": 0,
+          "samples": 11,
+          "meanChroma": 0,
+          "minLumaRange": 253,
+          "meanFrameChange": 11.458,
+          "meanLuma": 150.77,
+          "audioRms": 434.26,
+          "decodedAudioDuration": 3.7603,
+          "spatialCorrelation": 0.9831,
+          "temporalCorrelation": 0.9549
+        }
+      },
+      "android": {
+        "phase": "verified",
+        "stage": "Media checked",
+        "assertions": 7,
+        "sha256": "c95ff94536bde0d38d2e1f1ea3021ad0b025400125e96959344c25e8967a65e8",
+        "passed": true,
+        "checks": {
+          "h264": true,
+          "visible": true,
+          "duration": true,
+          "ratio": true,
+          "monochrome": true,
+          "motion": true,
+          "aac": true,
+          "audible": true,
+          "sync": true,
+          "composition": true,
+          "motionTiming": true
+        },
+        "media": {
+          "rotation": 0,
+          "width": 720,
+          "height": 720,
+          "duration": 3.75,
+          "containerDuration": 3.75,
+          "video": "h264",
+          "frames": "225",
+          "frameRate": "60/1",
+          "videoStart": 0,
+          "audio": "aac",
+          "audioDuration": 3.733333,
+          "audioStart": 0,
+          "samples": 11,
+          "meanChroma": 0,
+          "minLumaRange": 212,
+          "meanFrameChange": 11.226,
+          "meanLuma": 156.27,
+          "audioRms": 514.65,
+          "decodedAudioDuration": 3.7334,
+          "spatialCorrelation": 0.9941,
+          "temporalCorrelation": 0.9902
+        }
+      }
+    }
+  },
+  "uneditedControl": {
+    "passed": false,
+    "checks": {
+      "h264": true,
+      "visible": true,
+      "duration": false,
+      "ratio": false,
+      "monochrome": false,
+      "motion": true,
+      "aac": true,
+      "audible": true,
+      "sync": true,
+      "composition": false,
+      "motionTiming": false
+    },
+    "media": {
+      "rotation": 0,
+      "width": 1280,
+      "height": 720,
+      "duration": 8.0,
+      "containerDuration": 8.0,
+      "video": "h264",
+      "frames": "240",
+      "frameRate": "30/1",
+      "videoStart": 0.0,
+      "audio": "aac",
+      "audioDuration": 8.0,
+      "audioStart": 0.0,
+      "samples": 11,
+      "meanChroma": 76.459,
+      "minLumaRange": 208.01,
+      "meanFrameChange": 8.3,
+      "meanLuma": 126.61,
+      "audioRms": 569.87,
+      "decodedAudioDuration": 8.0,
+      "spatialCorrelation": 0.7216,
+      "temporalCorrelation": 0.0122
+    }
+  },
+  "walkthrough": {
+    "actions": [
+      {
+        "action": "tool_split",
+        "elapsed": 0.0
+      },
+      {
+        "action": "tool_trim",
+        "elapsed": 2.212
+      },
+      {
+        "action": "trim_end_minus",
+        "elapsed": 4.74
+      },
+      {
+        "action": "tool_crop",
+        "elapsed": 7.166
+      },
+      {
+        "action": "crop_square",
+        "elapsed": 9.627
+      },
+      {
+        "action": "tool_filter",
+        "elapsed": 12.029
+      },
+      {
+        "action": "filter_mono",
+        "elapsed": 14.477
+      },
+      {
+        "action": "tool_adjust",
+        "elapsed": 17.024
+      },
+      {
+        "action": "adjust_brightness_plus",
+        "elapsed": 19.72
+      },
+      {
+        "action": "edit_undo",
+        "elapsed": 22.356
+      },
+      {
+        "action": "tool_speed",
+        "elapsed": 24.826
+      },
+      {
+        "action": "speed_2x",
+        "elapsed": 27.19
+      },
+      {
+        "action": "player_play",
+        "elapsed": 29.591
+      },
+      {
+        "action": "edit_export",
+        "elapsed": 34.32
+      }
+    ],
+    "checks": {
+      "ios": {
+        "passed": true,
+        "checks": {
+          "h264": true,
+          "visible": true,
+          "duration": true,
+          "ratio": true,
+          "monochrome": true,
+          "motion": true,
+          "aac": true,
+          "audible": true,
+          "sync": true,
+          "composition": true,
+          "motionTiming": true
+        },
+        "media": {
+          "rotation": 0,
+          "width": 720,
+          "height": 720,
+          "duration": 3.75,
+          "containerDuration": 3.75,
+          "video": "h264",
+          "frames": "113",
+          "frameRate": "30/1",
+          "videoStart": 0.0,
+          "audio": "aac",
+          "audioDuration": 3.75,
+          "audioStart": 0.0,
+          "samples": 11,
+          "meanChroma": 0.0,
+          "minLumaRange": 253.0,
+          "meanFrameChange": 11.458,
+          "meanLuma": 150.77,
+          "audioRms": 432.11,
+          "decodedAudioDuration": 3.7603,
+          "spatialCorrelation": 0.9831,
+          "temporalCorrelation": 0.9549
+        }
+      },
+      "android": {
+        "passed": true,
+        "checks": {
+          "h264": true,
+          "visible": true,
+          "duration": true,
+          "ratio": true,
+          "monochrome": true,
+          "motion": true,
+          "aac": true,
+          "audible": true,
+          "sync": true,
+          "composition": true,
+          "motionTiming": true
+        },
+        "media": {
+          "rotation": 0,
+          "width": 720,
+          "height": 720,
+          "duration": 3.75,
+          "containerDuration": 3.75,
+          "video": "h264",
+          "frames": "225",
+          "frameRate": "60/1",
+          "videoStart": 0.0,
+          "audio": "aac",
+          "audioDuration": 3.733333,
+          "audioStart": 0.0,
+          "samples": 11,
+          "meanChroma": 0.0,
+          "minLumaRange": 212.0,
+          "meanFrameChange": 11.226,
+          "meanLuma": 156.27,
+          "audioRms": 514.65,
+          "decodedAudioDuration": 3.7334,
+          "spatialCorrelation": 0.9941,
+          "temporalCorrelation": 0.9902
+        }
+      }
+    }
+  },
+  "artifacts": {
+    "Cutleaf-Android.apk": {
+      "sha256": "6e9ad088aac9b932bad748121574da326f1b5fd93688fc2d14876969a9c4da6a",
+      "bytes": 13885913
+    },
+    "Cutleaf-Android.mp4": {
+      "sha256": "164628335af9221e7bea33ef83675978c5e8b64e23a52ec481623f28caec0388",
+      "bytes": 1980386
+    },
+    "Cutleaf-Portrait.mp4": {
+      "sha256": "d40689d9d6ecfb33f36635e560b99986079c2cc0730300e0c708cac1200f2762",
+      "bytes": 7289150
+    },
+    "Cutleaf-Walkthrough.mp4": {
+      "sha256": "5a812ed99be9a81bc4cc2b5b0a59cb189cb966463db5d089b163b67d29618d59",
+      "bytes": 1704804
+    },
+    "Cutleaf-iOS-Simulator.zip": {
+      "sha256": "5c79d1f08db808ae529aa9e8cf0daa5b03d9f0465ca5ff6cefb4bc08832e8d5b",
+      "bytes": 4572967
+    },
+    "Cutleaf-iOS.mp4": {
+      "sha256": "fb28e7bd93dba795f380fb227a8adde1e4099c5077cfd426aaa28919a31d7fda",
+      "bytes": 2519489
+    },
+    "Cutleaf.patch": {
+      "sha256": "7eca8f868649b98e2e4e1b238cb899f7f40e0cd290816a08f544e9c581834e00",
+      "bytes": 66671
+    }
+  }
+}

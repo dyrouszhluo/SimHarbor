@@ -141,14 +141,24 @@ def _display(value):
     return "<unavailable>"
 
 
+def _public_scalar(name):
+    return (name != "<unavailable>" and not PRIVATE_NAME.search(name)
+            and not re.search(r"(?:^|_)(?:id|key|pin)(?:_|$)|Id$|ID$|Key$|PIN$", name))
+
+
 def _variable(record):
     name = _display(record.get("name"))
     type_name = _display(record.get("type"))
     raw = record.get("value")
     value = "<redacted>"
-    private = PRIVATE_NAME.search(name) or re.search(r"(?:^|_)(?:id|key|pin)(?:_|$)|Id$|ID$|Key$|PIN$", name)
-    if name != "<unavailable>" and not private and type(raw) is str:
+    if _public_scalar(name) and type(raw) is str:
         scalar_type = type_name.removeprefix("const ").removeprefix("volatile ").removeprefix("Swift.")
+        # LLDB can display Swift numerics as a single backing field.
+        # Continue through the same exact scalar allowlist and finite-number checks.
+        if scalar_type in SCALAR_FLOAT:
+            wrapped = re.fullmatch(r"\(_value = ([+0-9eE.\-]{1,42})\)", raw)
+            if wrapped:
+                raw = wrapped[1]
         if scalar_type in SCALAR_BOOLEAN and raw.lower() in {"true", "false", "yes", "no", "0", "1"}:
             value = raw.lower() in {"true", "yes", "1"}
         elif scalar_type in SCALAR_INTEGER and DECIMAL_INTEGER.fullmatch(raw):
@@ -160,6 +170,31 @@ def _variable(record):
             if math.isfinite(number):
                 value = number
     return {"name": name, "type": type_name, "value": value, "variablesReference": 0}
+
+
+def _project_variables(records, request, deadline):
+    """Read one numeric child only when LLDB represents a Swift float by address."""
+    result = []
+    remaining = 8
+    for record in records:
+        projected = _variable(record)
+        kind = projected["type"].removeprefix("Swift.")
+        reference = record.get("variablesReference")
+        raw = record.get("value")
+        if (remaining and _int(reference, 1, MAX_DAP_ID) and kind in ("Float", "Double")
+                and type(raw) is str and re.fullmatch(r"(?:Swift\.)?" + kind + r" @ 0x[0-9a-fA-F]{1,16}", raw)
+                and _public_scalar(projected["name"])):
+            remaining -= 1
+            try:
+                body = request("variables", {"variablesReference": reference, "start": 0, "count": 1}, deadline)
+                children = _records(body, "variables", 1)
+                if children and children[0].get("name") == "_value":
+                    # Only the parent's validated name/type and a finite number can be returned.
+                    projected = _variable({**record, "value": children[0].get("value")})
+            except SessionError:
+                pass
+        result.append(projected)
+    return result
 
 
 class _BsdInfo(ctypes.Structure):
@@ -614,7 +649,7 @@ class Debugger:
             body = self._request("variables", {
                 "variablesReference": reference, "start": params.get("start", 0), "count": count,
             }, deadline)
-            key, result = "variables", [_variable(record) for record in _records(body, "variables", count)]
+            key, result = "variables", _project_variables(_records(body, "variables", count), self._request, deadline)
         with self._condition:
             self._require_stop(stop_id)
             if operation == "stack":

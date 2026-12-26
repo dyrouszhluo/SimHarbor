@@ -1,0 +1,88 @@
+#!/usr/bin/env python3
+"""Observe a real split in LLDB. Use only on a disposable Cutleaf simulator with the bundled movie."""
+
+import argparse
+import contextlib
+import sys
+import time
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+from simharbor import host  # noqa: E402
+from simharbor.common import encode  # noqa: E402
+from simharbor.errors import Failure, require  # noqa: E402
+from simharbor.session import Session  # noqa: E402
+from simharbor.workspace import workspace  # noqa: E402
+
+
+def exercise(name):
+    box = Session(name, pin_task=True)
+    source = "Sources/Editor.swift"
+    state = box.state()
+    require(
+        state.get("installed", {}).get("bundleId") == "dev.simharbor.cutleaf", "a running Cutleaf installation"
+    )
+    lines = (workspace(state) / source).read_text().splitlines()
+    line = next(i + 1 for i, s in enumerate(lines) if "guard min(cut - current.start, current.end - cut)" in s)
+    box.call("runtime.reset")
+    box.call("ui.wait", {"target": "time.duration", "label": "00:08.00", "timeoutMs": 10000})
+
+    def debug(action, **params):
+        return box.call("debug", {"action": action, "params": params})
+
+    def stopped():
+        deadline = time.monotonic() + 15
+        while time.monotonic() < deadline:
+            status = debug("status")
+            if status["state"] == "stopped":
+                sid = status["stopId"]
+                frame = debug("stack", stopId=sid)["frames"][0]
+                variables = {}
+                for scope in debug("scopes", stopId=sid, frameId=frame["id"])["scopes"]:
+                    data = debug("variables", stopId=sid, variablesReference=scope["variablesReference"])
+                    for v in data["variables"]:
+                        if v["name"] in ("time", "index", "cut"):
+                            if type(v["value"]) in (int, float):
+                                variables.setdefault(v["name"], v["value"])
+                return sid, frame["line"], variables
+            time.sleep(0.1)
+        raise Failure("NO_BREAKPOINT", "Split did not stop in time.", 1)
+
+    require(debug("status")["state"] not in ("running", "stopped", "attaching"), "detached debugger")
+    debug("attach", breakpoints=[{"path": source, "line": line}])
+    try:
+        try:
+            box.call("ui.tap", {"target": "tool.split"})
+        except Failure as exc:
+            if exc.code != "DEBUGGER_STOPPED":
+                raise
+        sid, first, variables = stopped()
+        frame = host.inspect(box, sid, command="frame info")
+        print(
+            encode({"source": source, "line": first, "locals": variables, "inSplit": "split" in frame["output"]}),
+            flush=True,
+        )
+        require(
+            first == line and "split" in frame["output"] and variables.get("time") == variables.get("cut") == 4.0,
+            "split at 4 seconds",
+        )
+        debug("next", stopId=sid)
+        new_sid, second, after = stopped()
+        require(new_sid != sid and second > first, "new stop after step-over")
+        print(encode({"next": second, "locals": after, "newStop": True}), flush=True)
+        debug("continue", stopId=new_sid)
+    finally:
+        with contextlib.suppress(Failure):
+            debug("detach")
+    box.call("runtime.wait", {"where": {"storage.parts": 2, "storage.durationMs": 8000}, "timeoutMs": 10000})
+    print(encode({"passed": True, "clips": 2, "durationMs": 8000, "builder": state["config"]["kind"]}))
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("name", nargs="?", default="cutleaf")
+    try:
+        exercise(parser.parse_args().name)
+    except Failure as exc:
+        print(encode(exc.public()), file=sys.stderr)
+        sys.exit(exc.exit_code)

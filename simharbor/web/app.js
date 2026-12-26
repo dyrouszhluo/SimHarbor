@@ -17,9 +17,18 @@ import {
 } from './ui.js'
 import { annotate } from './review.js'
 import { panels } from './panels.js'
+import { studio } from './studio.js'
 
 const screen = $('screen')
-const current = { info: null, paused: false, busy: false, tab: 'inspect', mode: 'elements', log: 'events' }
+const current = {
+  info: null,
+  paused: false,
+  busy: false,
+  checking: false,
+  tab: 'inspect',
+  mode: 'elements',
+  log: 'events',
+}
 const tools = panels(current, perform)
 let frameURL,
   receivedAt = 0,
@@ -49,7 +58,9 @@ function configure(info) {
   $('bundle').title = $('bundle').textContent
   const beacon = app?.bundleId === 'dev.simharbor.Beacon'
   $('app-icon').classList.toggle('beacon', beacon)
-  $('app-icon').replaceChildren(icon(beacon ? 'waves' : 'layers'))
+  const cutleaf = app?.bundleId === 'dev.simharbor.cutleaf'
+  $('app-icon').classList.toggle('cutleaf', cutleaf)
+  $('app-icon').replaceChildren(icon(cutleaf ? 'leaf' : beacon ? 'waves' : 'layers'))
   const recipe = [icon('build'), titles[s.builder]]
   if (project) recipe.push(el('span', 'separator'), project.configuration || 'Debug')
   $('recipe').replaceChildren(...recipe)
@@ -77,9 +88,7 @@ function configure(info) {
         ),
       )
     if (build.tests)
-      items.push(
-        el('small', '', build.tests.passedTests + ' passed · ' + build.tests.failedTests + ' failed'),
-      )
+      items.push(el('small', '', build.tests.passedTests + ' passed · ' + build.tests.failedTests + ' failed'))
     $('result').replaceChildren(...items)
     $('result')
       .querySelector('svg')
@@ -136,7 +145,7 @@ async function refresh() {
   }
 }
 async function perform(op, args = {}, title, success) {
-  if (current.busy) return
+  if (current.busy || current.checking) return
   current.busy = true
   controls()
   $('progress').hidden = false
@@ -240,14 +249,32 @@ $('connect').onclick = () => {
   if (!current.info) return notify('Connect the local worker first.', true)
   const info = current.info,
     name = info.sandbox.name
-  const flag = info.scopes.includes('edit')
-    ? ' --edit'
-    : info.scopes.includes('build')
-      ? ''
-      : ' --device-only'
+  const flag = info.scopes.includes('edit') ? ' --edit' : info.scopes.includes('build') ? '' : ' --device-only'
+  if (document.body.dataset.scene === 'android') {
+    const command = './harbor android mcp --read-only'
+    return modal(
+      'Connect an Android agent',
+      el(
+        'p',
+        '',
+        'Run this stdio server from the SimHarbor repository with the paired Android home. Read-only access includes discovery, status, screenshots, elements and logs.',
+      ),
+      el('pre', '', command),
+      el(
+        'p',
+        '',
+        'Omit --read-only to enable touch, build, launch, tests and the project’s fixed acceptance flow.',
+      ),
+      el(
+        'div',
+        'dialog-actions',
+        button('Copy command', 'copy', () => copy(command), 'primary'),
+      ),
+    )
+  }
   const command = './harbor connect ' + name + flag
   modal(
-    'Connect an agent',
+    'Connect an iOS agent',
     el(
       'p',
       '',
@@ -427,11 +454,15 @@ $('layout')
 document.addEventListener('keydown', (event) => {
   if (event.key === 'Escape' && !$('dialog').open && document.body.classList.contains('focus'))
     $('expand').click()
-  if ((event.metaKey || event.ctrlKey) && event.key === 'Enter' && !$('dialog').open) $('run').click()
+  if (current.checking) return
+  if ((event.metaKey || event.ctrlKey) && event.key === 'Enter' && !$('dialog').open) {
+    if (document.body.dataset.scene === 'android') document.querySelector('[data-android="run"]').click()
+    else $('run').click()
+  }
 })
 let observing = false
 async function follow() {
-  if (current.busy || observing || document.hidden || !current.info) return
+  if (current.busy || current.checking || observing || document.hidden || !current.info) return
   observing = true
   try {
     const status = await call('status')
@@ -459,4 +490,5 @@ async function follow() {
 }
 refresh()
 frame()
+studio(current, perform, layout).catch((error) => notify(error.message, true))
 setInterval(follow, 4000)

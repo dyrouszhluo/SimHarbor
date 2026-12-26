@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "name": "blank",
+  "goal": "Confirm the new SwiftUI shell is running before adding any application logic.",
+  "editable": ["Sources/App.swift"],
+  "scenarios": [
+    {
+      "name": "launch",
+      "steps": [
+        {"op": "ui.wait", "args": {"target": "app.placeholder"}}
+      ]
+    }
+  ]
+}

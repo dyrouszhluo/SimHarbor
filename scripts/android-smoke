@@ -1,0 +1,16 @@
+#!/bin/sh
+# Always allocate a fresh sandbox and keep report files after removing its device.
+set -eu
+umask 077
+cd "$(dirname "$0")/.."
+./harbor android doctor
+SIMHARBOR_HOME=$(mktemp -d "${TMPDIR:-/tmp}/simharbor-android.XXXXXXXX")
+export SIMHARBOR_HOME
+echo "Evidence directory: $SIMHARBOR_HOME/android/artifacts" >&2
+trap './harbor android down' EXIT
+./harbor android up --project examples/Cutleaf/android --package dev.simharbor.cutleaf
+./harbor android test
+./harbor android run
+./harbor android verify examples/Cutleaf/android/flow.json
+./harbor android pull
+./harbor android logs --lines 20

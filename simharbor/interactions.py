@@ -154,6 +154,26 @@ def scroll_to(state, args):
         rpc(state, "ui", command={"action": "swipe", "direction": args.get("direction", "up")})
 
 
+def post_action(state, observe):
+    """Summarize a delivered gesture. Missing observations are never a reason to tap again."""
+    result = {}
+    if "targets" in observe:
+        targets = set(observe["targets"])
+        snapshot = tree(state)
+        result["elements"] = [
+            {key: node[key] for key in ("id", "label", "value", "enabled") if key in node}
+            for node in snapshot["nodes"]
+            if node["id"] in targets
+        ][:24]
+        result["truncated"] = (
+            snapshot["truncated"] or sum(node["id"] in targets for node in snapshot["nodes"]) > 24
+        )
+    if "fields" in observe:
+        data = runtime.sdk(state, "runtime", paused=lambda: require_running(debug(state)))
+        result["fields"] = {key: read_path(data, key) for key in observe["fields"]}
+    return result
+
+
 def interaction(state, op, args):
     udid = state["udid"]
     if op in ("ui.wait", "runtime.wait"):
@@ -167,7 +187,16 @@ def interaction(state, op, args):
     if op.startswith("ui."):
         if op in ("ui.tap", "ui.press", "ui.type", "ui.check"):
             require(("target" in args) != ("label" in args), "one target ID or one label")
-        return rpc(state, "ui", command={"action": op[3:], **args})
+        command = {"action": op[3:], **args}
+        observe = command.pop("observe", None)
+        require(observe is None or observe, "observation targets or fields")
+        result = rpc(state, "ui", command=command)
+        if observe:
+            try:
+                return {**result, "observation": post_action(state, observe)}
+            except Failure as exc:
+                return {**result, "observationError": exc.public(), "delivered": True}
+        return result
     if op.startswith("runtime.") or op == "gatt":
         channel, action, params = (
             ("runtime", op[8:], args) if op != "gatt" else ("gatt", args["action"], args.get("params"))
