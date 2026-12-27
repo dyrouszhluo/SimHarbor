@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# Compile with the local Kotlin compiler jars. No Gradle daemon, network, device or Android runtime.
+set -euo pipefail
+cd "$(dirname "$0")"
+tools="${SIMHARBOR_ANDROID_TOOLS:-../../.tools/android}"
+java="$tools/jdk/Contents/Home/bin/java"
+if [[ ! -x "$java" ]]; then java=java; fi
+lib="$tools/gradle-8.11.1/lib"
+android="$tools/sdk/platforms/android-35/android.jar"
+work="$(mktemp -d)"
+trap 'rm -rf "$work"' EXIT
+cat > "$work/RuntimeKit.kt" <<'STUB'
+package dev.apploop.runtime
+class RuntimeKit {
+    fun registerAction(name: String, perform: (Map<String, String>) -> Unit) {}
+}
+STUB
+compiler="$(printf '%s:' "$lib"/{kotlin-compiler-embeddable,kotlin-stdlib,kotlin-script-runtime,kotlin-reflect,kotlinx-coroutines-core-jvm,trove4j,annotations}-*.jar)"
+cp="$lib/kotlin-stdlib-2.0.20.jar"
+"$java" -Xmx240m -XX:ActiveProcessorCount=2 -cp "$compiler" org.jetbrains.kotlin.cli.jvm.K2JVMCompiler \
+    -no-stdlib -no-reflect -classpath "$cp:$android" -d "$work/classes" \
+    src/main/kotlin/dev/simharbor/watch/*.kt tests/StreamTest.kt "$work/RuntimeKit.kt"
+"$java" -Xmx64m -cp "$work/classes:$cp" dev.simharbor.watch.StreamTestKt "$work"
+python3 tests/check.py "$work"

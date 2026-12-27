@@ -26,17 +26,24 @@ To [reuse native tools across source upgrades](docs/standalone.md#跨版本复�
 
 ```sh
 demo="$(mktemp -d)"
-./harbor trio new "$demo/PocketStart" --name PocketStart --template blank
-./scripts/sandbox run -p "$demo/PocketStart" --out "$demo/review" \
-  --spec examples/cloud/ios-starter.json --spec examples/cloud/android-starter.json \
-  --spec examples/cloud/harmony-starter.json --allow-harmony-window --allow-unsigned-emulator &&
+./scripts/sandbox new "$demo/PocketStart" --name PocketStart
+./scripts/sandbox check -p "$demo/PocketStart" --files > "$demo/plan.json"
+digest="$(python3 -c 'import json,sys; print(json.load(sys.stdin)["data"]["digest"])' < "$demo/plan.json")"
+./scripts/sandbox run -p "$demo/PocketStart" --expect "$digest" --out "$demo/review" \
+  --allow-harmony-window --allow-unsigned-emulator &&
   ./scripts/sandbox cutleaf --out "$demo/edit" --allow-harmony-window --allow-unsigned-emulator &&
   ./scripts/sandbox status --recent 2
 ```
 
-PocketStart packages one shared local page in three native shells. For an existing application, supply your own project path and one JSON job per selected platform. Cutleaf uses three native editors, pauses inside the split operation and checks the actual exports with FFmpeg. Open `index.html` in each output directory. Keep the files together. Stopping the service retains the workspace volume. See [setup and recovery](docs/standalone.md), [native measurements](docs/mobile-workers.md) and [trust boundaries](SECURITY.md).
+PocketStart packages one shared local page in three native shells. Review `plan.json` before publishing. Edit `shared/index.html`, run `./scripts/sandbox sync -p "$demo/PocketStart"` and repeat the check before the next build. Recover a completed batch with `./scripts/sandbox collect --batch-id ID --out NEW`. See the [project guide](docs/sandbox-project.md). For an existing application, supply your own project path and one JSON job per selected platform. Cutleaf uses three native editors, pauses inside the split operation and checks the actual exports with FFmpeg. Open `index.html` in each output directory. Keep the files together. Stopping the service retains the workspace volume. See [setup and recovery](docs/standalone.md), [native measurements](docs/mobile-workers.md) and [trust boundaries](SECURITY.md).
 
 On a busy Mac add `--device-limit 1` or `--device-limit 2` to `run` or `cutleaf`. Workers can still build in parallel. A worker keeps its device slot through cleanup. Check `status --recent 1` for `device_wait` (waiting for a slot) or `boot_wait` (another phone is starting). The default allows three devices and staggers cold boots. Check the exit code before running `./scripts/sandbox down` separately. Cutleaf returns a nonzero exit code if the exports disagree.
+
+## Reproduce a system animation
+
+Run `./scripts/system-motion ios --out /tmp/scroll-review` to measure a system scroll, fit ten families of timing functions, then check three independent renders on a new simulator. A second system run measures variability. A linear control should fail. Open `index.html` to inspect errors in elapsed milliseconds. With FFmpeg installed, add `--paired` to catch startup lag. It starts a native control and an independent replay side by side and checks their positions in the same video frames. Add `--max-paired-px 1` to fail on any measured center Y difference over one video pixel. Use `--screens` for separate silent recordings. The experiment also works with Android and HarmonyOS.
+
+Without a device, try `./scripts/system-motion ios --example --out /tmp/scroll-sample` and open `index.html`. Add `--paired` to remeasure the included video with FFmpeg. The [sample traces and commands](docs/system-motion.md) work with all three platforms. `harbor motion-fit` produces a numeric table and reusable Swift, Kotlin and TypeScript functions. `harbor motion-verify` needs a fresh capture from the same platform. The measurements describe the observed property over this movement. They do not establish a universal system curve or exact pixel identity.
 
 ## Develop one app with several agents
 

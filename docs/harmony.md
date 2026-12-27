@@ -4,6 +4,8 @@
 
 `./harbor harmony` 在本机构建受信任的 Stage 工程，也能直接安装已有 HAP。构建不需要连接设备。连接已有目标前请自行核对设备身份、解锁并授权调试。准备好本地镜像后，也可以创建独立的测试模拟器。**请用专门的测试目标**，关闭通知和无关窗口，避免输入真实账号、口令或其他敏感信息。
 
+调试原生 ArkUI 动画时，用 [Animation Watch](animation-watch.md) 录制已登记属性，或将[本地 HAR](../providers/harmony-watch/README.md) 接入既有调试工程。
+
 ## 工具链与构建
 
 按华为的 [Command Line Tools 安装说明](https://developer.huawei.com/consumer/en/doc/HarmonyOS-Guides/ide-commandline-get/) 获取与主机架构相符的工具并核对完整性。也可以使用已安装的 DevEco Studio。按所用版本的 [命令行构建指南](https://developer.huawei.com/consumer/en/doc/doccenter-deveco-studio/ide-command-line-building-app/) 准备 JDK、Node.js 和依赖源。避免在以点开头的隐藏目录内构建 Hvigor 工程。
@@ -147,6 +149,7 @@ harmony_app swipe --x1 450 --y1 1250 --x2 450 --y2 480 --velocity 900
 | --- | --- |
 | 只读 | `harmony_discover`、`harmony_status`、`harmony_tree`、`harmony_screenshot`、`harmony_wait`、`harmony_logs` |
 | 默认控制 | 只读工具及 `harmony_launch`、`harmony_stop`、`harmony_tap`、`harmony_type`、`harmony_point`、`harmony_swipe` |
+| `--touchrig` | 开放 [Animation Watch](animation-watch.md) 查询和检查。仅在有写权限时开放开始、停止与触发示例动画 |
 | `--allow-install HAP` | 额外开放 `harmony_install`，覆盖更新另需本地指定 `--replace` |
 | `--allow-verify FLOW` | 额外开放 `harmony_verify` 执行一份本地认可的流程 |
 

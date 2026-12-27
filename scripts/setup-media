@@ -1,9 +1,10 @@
 #!/bin/sh
 # Optional offline-friendly MP4 checks on Apple Silicon. Prefer the developer's existing FFmpeg pair.
 set -eu
+umask 077
 cd "$(dirname "$0")/.."
-if command -v ffmpeg >/dev/null && command -v ffprobe >/dev/null; then
-  echo 'Using ffmpeg and ffprobe on PATH.'
+if command -v "${FFMPEG:-ffmpeg}" >/dev/null && command -v "${FFPROBE:-ffprobe}" >/dev/null; then
+  echo 'Using the existing ffmpeg and ffprobe.'
   exit 0
 fi
 if [ "$(uname -s)-$(uname -m)" != Darwin-arm64 ]; then
@@ -19,6 +20,10 @@ verify() {
     shasum -a 256 -c - >/dev/null
 }
 if ! verify 2>/dev/null; then
+  if ! command -v npm >/dev/null; then
+    echo 'Install Node.js with npm for this setup script or provide ffmpeg and ffprobe on PATH.' >&2
+    exit 3
+  fi
   mkdir -p "$base"
   npm install --ignore-scripts --no-audit --no-fund --save-exact --prefix "$base" \
     @ffmpeg-installer/darwin-arm64@4.1.5 @ffprobe-installer/darwin-arm64@5.0.1

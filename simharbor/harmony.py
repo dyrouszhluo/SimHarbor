@@ -1,13 +1,13 @@
 """HarmonyOS NEXT host for explicitly selected, trusted HDC targets."""
 
-import shutil
 from pathlib import Path
 
-from . import harmony_emulator
+from . import harmony_emulator, harmony_watch
 from .common import locked, parse_json, write_json
 from .errors import require
 from .harmony_device import Device, targets
 from .harmony_tools import ROOT, build, check_bundle, doctor
+from .template_copy import copy_template
 
 WEB = Path("entry/src/main/resources/rawfile/web")
 
@@ -21,7 +21,7 @@ def scaffold(root: Path, name: str, bundle: str):
         not root.is_symlink() and (not root.exists() or (root.is_dir() and not any(root.iterdir()))),
         "empty Harmony project directory",
     )
-    shutil.copytree(ROOT / "templates/Harmony", root, dirs_exist_ok=True)
+    copy_template(ROOT / "templates/Harmony", root)
     app = root / "AppScope/app.json5"
     label = root / "AppScope/resources/base/element/string.json"
     manifest = parse_json(app.read_text())
@@ -49,6 +49,9 @@ def register(commands):
         parser.add_argument("--bundle", required=True, help="Application bundle name")
         return parser
 
+    p = device("touchrig", "Animation Watch for the bound Debug app (HDC API 15+)")
+    p.add_argument("operation", choices=list(harmony_watch.DESCRIPTIONS))
+    p.add_argument("params", nargs="?", default="{}", metavar="JSON")
     device("status", "Check installation and foreground state")
     for action in ("install", "mcp"):
         if action == "install":
@@ -56,6 +59,7 @@ def register(commands):
             p.add_argument("--hap", type=Path, required=True)
         else:
             p = device(action, "Serve a bound HarmonyOS MCP session over stdio")
+            p.add_argument("--touchrig", action="store_true", help="Expose Debug Animation Watch tools")
             p.add_argument("--read-only", action="store_true", help="Only expose observation tools")
             p.add_argument("--allow-install", type=Path, metavar="HAP", help="Pin one local HAP for installation")
             p.add_argument("--allow-verify", type=Path, metavar="FLOW", help="Pin one local acceptance flow")
@@ -106,6 +110,8 @@ def handle(args):
         if action == "targets":
             return {"targets": targets()}
         device = Device(args.target, args.bundle)
+        if action == "touchrig":
+            return harmony_watch.execute(device, args.operation, parse_json(args.params), allow_writes=True)
         if action == "install":
             return device.install(args.hap, args.replace, allow_unsigned_emulator=args.allow_unsigned_emulator)
         if action == "launch":

@@ -114,14 +114,18 @@ final class Timeline extends ViewGroup {
         }
     }
 
-    @Override protected void dispatchDraw(Canvas canvas) {
-        super.dispatchDraw(canvas);
-        if (project == null) return;
+    float playheadX() {
         float x = x(project.cursor());
         if (handle != 0) {
             x = x(project.start(project.selected() + (handle < 0 ? 0 : 1))) + offset;
         }
-        x = Math.max(dp, Math.min(getWidth() - dp, x));
+        return Math.max(dp, Math.min(getWidth() - dp, x));
+    }
+
+    @Override protected void dispatchDraw(Canvas canvas) {
+        super.dispatchDraw(canvas);
+        if (project == null) return;
+        float x = playheadX();
         paint.setColor(0x55000000);
         canvas.drawRoundRect(x - 2 * dp, 22 * dp, x + 2 * dp, getHeight(), dp, dp, paint);
         paint.setColor(handle == 0 ? 0xffffffff : EditorActivity.LIME);

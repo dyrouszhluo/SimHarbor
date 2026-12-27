@@ -78,16 +78,40 @@ def probe(state):
         require(client.port == state["port"], "lab port")
         features = parse_json(client._request("GET", "/local/features"))["data"]
         require(features.get("lab") and features["android"] == result["android"], "matching lab")
+        require(bool(features.get("harmony")) == bool(state.get("harmony")), "matching HarmonyOS binding")
+        if state.get("harmony"):
+            result["harmony"] = True
     except (OSError, Failure, ValueError, KeyError):
         issued = link(state).is_file() and link(state).stat().st_size
         return {**result, "phase": "unreachable" if issued else "starting"}
     return {**result, "phase": "ready", "acceptance": features["acceptance"], "open": "./scripts/lab open"}
 
 
+def watch_options(parser):
+    parser.add_argument("--harmony-target", help="one authorized HDC target or @managed for Animation Watch")
+    parser.add_argument("--harmony-bundle", help="one foreground HarmonyOS Debug bundle with Animation Watch")
+
+
+def watch_binding(args):
+    from .harmony_device import TARGET
+    from .harmony_tools import check_bundle
+
+    target, bundle = getattr(args, "harmony_target", None), getattr(args, "harmony_bundle", None)
+    if target is None and bundle is None:
+        return None
+    require(target and bundle, "--harmony-target and --harmony-bundle together")
+    require(target == "@managed" or (TARGET.fullmatch(target) and target.lower() != "any"), "one HDC target")
+    check_bundle(bundle)
+    return {"target": target, "bundle": bundle}
+
+
 def launch(args):
     with locked("cutleaf-lab"):
         old = config()
         options = {"port": args.port, "profile": args.profile, "iosOnly": args.ios_only}
+        harmony = watch_binding(args)
+        if harmony:
+            options["harmony"] = harmony
         name, at = getattr(args, "workspace", None), getattr(args, "at", None)
         require(not at or name, "--workspace with --at")
         if name:
@@ -95,6 +119,7 @@ def launch(args):
         if running(old):
             require(
                 old.get("workspace") == options.get("workspace")
+                and old.get("harmony") == harmony
                 and all(old.get(k) == v for k, v in options.items()),
                 "stop the running lab before changing options or revision",
             )
@@ -120,6 +145,8 @@ def launch(args):
         ]
         if args.ios_only:
             command.append("--ios-only")
+        if harmony:
+            command.extend(["--harmony-target", harmony["target"], "--harmony-bundle", harmony["bundle"]])
         if name:
             lab_snapshot.prepare(state)
             command.extend(["--snapshot-id", state["run"]])
@@ -249,6 +276,7 @@ def main():
     up.add_argument("--port", type=int, default=7418)
     up.add_argument("--profile", choices=("xcode", "bazel"), default="xcode")
     up.add_argument("--ios-only", action="store_true")
+    watch_options(up)
     up.add_argument("--workspace", help="attach disposable devices to a trusted Cutleaf workspace")
     up.add_argument("--at", help="pin an ancestor of the selected workspace")
     actions.add_parser("workspace", help="run workspace commands in the lab data directory").add_argument(

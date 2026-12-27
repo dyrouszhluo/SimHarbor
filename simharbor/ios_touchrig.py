@@ -16,7 +16,7 @@ from vendor.touchrig.apploop import (
     watch_store,
 )
 
-from . import devices, runtime
+from . import devices, ios_watch, runtime, watch_format
 from .common import encode
 from .errors import Failure, require
 
@@ -100,7 +100,10 @@ def _validated(state, op, args):
         type(op) is str and op in _OPERATIONS and type(args) is dict and "sessionId" not in args,
         "TouchRig operation",
     )
-    checked = session_protocol.validate(_OPERATIONS[op], {"sessionId": state["id"], **args})
+    options = dict(args)
+    region = watch_format.pop_region(options, args.get("operation")) if op == "touchrig.watch" else {}
+    checked = session_protocol.validate(_OPERATIONS[op], {"sessionId": state["id"], **options})
+    checked.update(region)
     del checked["sessionId"]
     return checked
 
@@ -115,13 +118,23 @@ def invoke(state, op, args):
         stored = op == "touchrig.watch" and checked["operation"] in watch_store.READS
         if not stored and op != "touchrig.timeline":
             runtime.target(state)
+        if op == "touchrig.watch" and checked["operation"] == "start":
+            from .watch_session import start_interval
+
+            interval = start_interval.get()
+            if interval is not None:
+                before = time.monotonic()
+        else:
+            interval = None
         reply = rpc(state, "touchrig", op=op, args=checked, generation=generation(state))
+        if interval is not None:
+            interval[:] = [before, time.monotonic()]
         if reply is not None:
             return reply
         if op == "touchrig.timeline":
             return trace_tools.read(recording_dir(state), checked)
         if stored:
-            return watch_store.query(recording_dir(state), checked)
+            return ios_watch.query(recording_dir(state), checked)
         raise _unavailable()
 
 
@@ -231,7 +244,7 @@ class Launch:
         if op == "touchrig.watch":
             if args["operation"] not in watch_store.READS:
                 self.ready(5)
-            result = watch_store.control(self, args)
+            result = ios_watch.control(self, args)
             if result.get("state") == "finished" and result["recordingId"] == self.watch_id:
                 self.watch_id = None
             return result

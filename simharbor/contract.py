@@ -6,7 +6,7 @@ from dataclasses import dataclass
 
 from vendor.touchrig.apploop import inspect_app, stream_query, trace_tools, watch_store
 
-from . import PROTOCOL
+from . import PROTOCOL, watch_format
 from .errors import Failure, require
 
 
@@ -431,7 +431,7 @@ op(
 op(
     "touchrig.watch",
     watch_store.DESCRIPTION,
-    watch_store.FIELDS,
+    {**watch_store.FIELDS, "region": watch_format.REGION},
     ["operation"],
     provider="touchrig",
     scope="debug",
@@ -668,7 +668,10 @@ def details(name):
         }
     if name == "touchrig.watch":
         return {
-            "options": {key: sorted(value) for key, value in watch_store._ALLOWED.items()},
+            "options": {
+                key: sorted(value | ({"region"} if key == "start" else set()))
+                for key, value in watch_store._ALLOWED.items()
+            },
             "sequence": ["start", "trigger a UI action", "stop", "report", "touchrig.motion"],
             "mutations": ["start", "stop"],
         }

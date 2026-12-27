@@ -13,15 +13,22 @@ static void timing()
     assert(plan.audioFrames() == 180000);
     assert(plan.videoFrames() == 113);
     assert(plan.sourceFrame(0) == 0);
-    assert(plan.sourceFrame(112) == 223);
+    assert(plan.sourceFrame(112) == 224);
     assert(plan.sourceTime(2) == 4);
 
     Timeline fast;
     fast.append({0, 8, 1.75});
     assert(std::round(fast.duration * 1000) == 4571);
-    assert(fast.videoFrames() == 137);
+    assert(fast.videoFrames() == 138);
     assert(fast.audioFrames() == 219429);
     assert(fast.sourceFrame(136) == 238);
+
+    assert(fast.sourceFrame(137) == 239);
+
+    Timeline fraction;
+    fraction.append({0, 1 + 1.0 / VideoScale, 1});
+    assert(fraction.videoFrames() == 31 && fraction.sourceFrame(30) == 30);
+    assert(fraction.videoTicks() == VideoScale + 1);
 
     Timeline gap;
     gap.append({1, 2, 0.5});

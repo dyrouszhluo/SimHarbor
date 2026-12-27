@@ -217,7 +217,7 @@ function clearFrame(title, detail) {
 async function frame() {
   const view = $('viewport')
   try {
-    if (document.hidden || current.paused || !view.offsetWidth || current.info?.sandbox.state !== 'Booted')
+    if (document.hidden || current.paused || current.motionOpen || !view.offsetWidth || current.info?.sandbox.state !== 'Booted')
       return
     const data = await image('/v1/frame.jpg')
     if (current.paused) return
@@ -732,7 +732,7 @@ async function connectStudio() {
   }
 }
 async function follow() {
-  if (current.busy || current.checking || observing || document.hidden) return
+  if (current.busy || current.checking || current.motionOpen || observing || document.hidden) return
   observing = true
   try {
     connectStudio()

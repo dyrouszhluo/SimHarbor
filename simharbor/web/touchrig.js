@@ -1,6 +1,6 @@
 import { $, button, call, copy, duration, el, empty, field, icon, modal, pair, row, select } from './ui.js'
 
-// Inspector kinds are shared. Android advertises individual stream and timeline operations.
+// Inspector kinds are shared. Android advertises each watch, stream and timeline operation.
 const inspections = {
   process: 'Process',
   screen: 'Screen',
@@ -32,6 +32,8 @@ const androidGroups = {
   runtime: { inspect: 'App state' },
   inspect: inspections,
   stream: { ...streams, connect: 'Connect', disconnect: 'Disconnect' },
+  watch: { ...watches, frames: 'View frames', tree: 'View tree', compare: 'Compare views' },
+  motion: iosGroups.motion,
   timeline,
   diagnostics: { '': 'Crashes & ANRs', checkpoint: 'Create checkpoint' },
 }
@@ -158,8 +160,9 @@ function inspector(current, android) {
   }
   if (!menu.options.length) {
     const info = current.info
-    const reason =
-      info.debug?.state === 'stopped'
+    const reason = android
+      ? 'Enable TouchRig in the Android Debug build, then relaunch and refresh.'
+      : info.debug?.state === 'stopped'
         ? 'Paused in LLDB. Continue in Debug and refresh.'
         : !info.sandbox.installed?.pid
           ? 'Launch the Debug app and refresh to inspect it.'
@@ -209,15 +212,33 @@ function inspector(current, android) {
   menu.onchange = () => choose(menu.value)
   const jump = (key, preset) => choose(key, preset, true)
   function problem(error, write) {
+    const hint =
+      android &&
+      {
+        WATCH_ACTIVE: 'An animation recording is already active. Check its status before starting another.',
+        WATCH_PENDING: 'The app is saving the recording. Check its status, then collect it.',
+        WATCH_NO_RECEIPT: 'No receipt came back. Check recording status before trying another action.',
+        WATCH_TARGET_NOT_FOUND: 'Use a registered name or a View resource ID from the current Debug app.',
+        WATCH_NOT_FOUND: 'No matching recording. Check the active recording or the list of saved recordings.',
+      }[error.code]
     const detail = error.code
-      ? error.code + ' · ' + error.message
+      ? error.code + ' · ' + (hint || error.message)
       : error.message === 'Failed to fetch'
         ? 'Could not reach the local worker. Reconnect and refresh.'
         : error.message
     message.replaceChildren(el('p', 'notice', detail))
     if (error.code === 'ANDROID_STREAM_UNAVAILABLE' && available('stream.connect'))
       message.append(button('Connect stream', 'link', () => execute('stream.connect', {}), 'border full'))
-    if (write && error.written !== false)
+    if (
+      hint &&
+      error.code !== 'WATCH_TARGET_NOT_FOUND' &&
+      available('watch.status') &&
+      menu.value !== 'watch.status'
+    )
+      message.append(
+        button('Recording status', 'refresh', () => jump('watch.status', { recordingId: '' }), 'border full'),
+      )
+    if (!hint && write && error.written !== false)
       message.append(describe('Check the current state before trying again.'))
   }
   async function execute(key, params) {
@@ -256,6 +277,16 @@ function inspector(current, android) {
       }
       const data = await call(op, args, write ? crypto.randomUUID() : undefined)
       message.replaceChildren()
+      if (key === 'runtime.inspect') {
+        const snapshot = data.snapshot ?? data
+        const spec = snapshot.actionSpecs?.animate
+        state.scenes =
+          snapshot.actions?.includes('animate') &&
+          Array.isArray(spec?.scene) &&
+          Object.keys(spec).length === 1
+            ? spec.scene
+            : []
+      }
       if (channel === 'stream') {
         state.processInstance = data.processInstance
         state.after = data.nextCursor ?? data.seq ?? 0
@@ -266,11 +297,13 @@ function inspector(current, android) {
         }
       }
       if (channel === 'watch' && data.recordingId) {
+        if (data.recordingId !== state.recordingId) state.node = null
+        if (key === 'watch.frames') state.node = data.ref
         state.recordingId = data.recordingId
         if (key === 'watch.start' || key === 'watch.stop') {
           controls.disabled = false
           choose(key === 'watch.start' ? 'watch.status' : 'watch.report')
-          if (key === 'watch.start') {
+          if (key === 'watch.start' && menu.value === 'watch.status') {
             // Check once after auto-stop. Never replay start or replace a different query.
             const status = form.elements.namedItem('recordingId')
             setTimeout(() => {
@@ -294,8 +327,35 @@ function inspector(current, android) {
       }
       if (write && channel === 'runtime')
         message.append(el('div', 'check', icon('check'), 'App state updated'))
+      if (
+        android &&
+        menu.value === 'watch.status' &&
+        data.state === 'recording' &&
+        state.scenes?.length &&
+        available('runtime.perform')
+      ) {
+        const scene = select(state.scenes)
+        output.append(
+          el('label', '', 'Animation scene', scene),
+          button(
+            'Run scene',
+            'play',
+            () => execute('runtime.perform', { name: 'animate', args: { scene: scene.value } }),
+            'border full',
+          ),
+        )
+      }
+      if (key === 'runtime.perform' && menu.value === 'watch.status' && state.recordingId) {
+        const recordingId = state.recordingId
+        output.append(link('Recording status', recordingId, () => jump('watch.status', { recordingId })))
+        if (available('watch.stop'))
+          output.append(
+            button('Stop recording', 'stop', () => execute('watch.stop', { recordingId }), 'border full'),
+          )
+      }
       output.append(...results(key, data, params, jump, available, execute, android))
-      if (channel === 'runtime') output.append(...runtimeActions(data.snapshot ?? data, available, execute))
+      if (channel === 'runtime' && menu.value !== 'watch.status')
+        output.append(...runtimeActions(data.snapshot ?? data, available, execute))
       const raw = () => JSON.stringify(data, null, 2)
       output.append(
         el(
@@ -314,7 +374,7 @@ function inspector(current, android) {
   form.onsubmit = (event) => {
     event.preventDefault()
     try {
-      const params = argumentsFor(menu.value, fields, state)
+      const params = argumentsFor(menu.value, fields, state, android)
       execute(menu.value, params)
     } catch (error) {
       output.replaceChildren()
@@ -357,6 +417,10 @@ function parameters(key, state, preset, android) {
       title,
       Object.assign(field(hint, value), { pattern: '[0-9a-f]{32}', title: '32 lowercase hex digits' }),
       required,
+    )
+  if (android && (key.startsWith('watch.') || key === 'motion'))
+    items.push(
+      describe('View positions in dp, sampled before drawing. Screen presentation times are unknown.'),
     )
   if (key.startsWith('watch.') && !['watch.list', 'watch.start'].includes(key))
     items.push(id('recordingId', 'Recording ID', 'Latest recording', state.recordingId))
@@ -408,23 +472,31 @@ function parameters(key, state, preset, android) {
     }
     case 'watch.start':
       items.push(
-        text('targets', 'Layer IDs or classes', 'All app windows'),
+        android
+          ? text('targets', 'View IDs or registered names', 'App defaults')
+          : text('targets', 'Layer IDs or classes', 'All app windows'),
         el('small', '', 'Separate up to 8 targets with commas.'),
         number('durationMs', 'Duration (ms)', 100, 15000, 15000),
         describe('Start recording, then trigger the animation in the simulator.'),
       )
       break
     case 'watch.frames':
-      items.push(text('node', 'Layer ID or class', '#12', true), row(after(), limit(240)))
+      items.push(
+        text('node', android ? 'View ID or name' : 'Layer ID or class', '#1', true),
+        row(after(), limit(240)),
+      )
       break
     case 'watch.tree':
       items.push(number('atMs', 'Time (ms)', 0, undefined, 0, 'any'))
       break
     case 'watch.compare':
       items.push(
-        row(text('first', 'First layer', '#12', true), text('second', 'Second layer', '#16', true)),
+        row(
+          text('first', android ? 'First view' : 'First layer', '#1', true),
+          text('second', android ? 'Second view' : 'Second layer', '#2', true),
+        ),
         id('otherRecordingId', 'Second recording ID', 'Same recording'),
-        number('tolerance', 'Tolerance (pt)', 0, 100, 0.5, 'any'),
+        number('tolerance', android ? 'Tolerance (dp)' : 'Tolerance (pt)', 0, 100, 0.5, 'any'),
       )
       break
     case 'motion': {
@@ -432,14 +504,16 @@ function parameters(key, state, preset, android) {
       editor.rows = 6
       editor.spellcheck = false
       editor.value = JSON.stringify(
-        [{ id: 'card-enters', type: 'moves', node: '#12', channel: 'x', minDelta: 10 }],
+        android
+          ? [{ id: 'one-way', type: 'noReversal', node: state.node ?? '#1', channel: 'y' }]
+          : [{ id: 'card-enters', type: 'moves', node: '#12', channel: 'x', minDelta: 10 }],
         null,
         2,
       )
       items.push(
         id('recordingId', 'Recording ID', 'From a motion report', state.recordingId, true),
         add('checks', 'Motion checks (JSON)', editor, true),
-        el('small', '', 'Use recorded layer IDs. Missing evidence is inconclusive.'),
+        el('small', '', 'Use recorded node IDs. Missing evidence is inconclusive.'),
       )
       break
     }
@@ -463,7 +537,7 @@ function parameters(key, state, preset, android) {
   return items
 }
 
-function argumentsFor(key, fields, state) {
+function argumentsFor(key, fields, state, android) {
   const args = {}
   for (const input of fields.querySelectorAll('input')) {
     if (input.disabled) continue
@@ -505,7 +579,11 @@ function argumentsFor(key, fields, state) {
   if (key === 'watch.start' && args.targets) {
     args.targets = args.targets.split(',').map((t) => t.trim())
     if (args.targets.length > 8 || args.targets.some((t) => !t || t.length > 256))
-      throw Error('Enter up to 8 nonempty layer IDs or classes.')
+      throw Error('Enter up to 8 nonempty targets.')
+    if (android && args.targets.some((t) => !/^[A-Za-z][A-Za-z0-9_.-]{0,63}$/.test(t)))
+      throw Error('Use View IDs or registered names of up to 64 characters, starting with a letter.')
+    if (android && new Set(args.targets).size !== args.targets.length)
+      throw Error('Enter each recording target only once.')
   }
   if (key === 'watch.compare') {
     const { first, second, ...rest } = args
@@ -562,7 +640,7 @@ function results(key, data, params, jump, available, execute, android) {
     items.push(el('p', 'notice', 'Partial result. Narrow the query or request another page.'))
   if (key.startsWith('inspect.')) items.push(...inspectionResults(key, data, params, jump, android))
   else if (key.startsWith('watch.') || key === 'motion')
-    items.push(...watchResults(key, data, params, jump, available, execute))
+    items.push(...watchResults(key, data, params, jump, available, execute, android))
   else items.push(...streamResults(key, data, params, jump, available, execute))
   return items
 }
@@ -699,11 +777,83 @@ function inspectionResults(key, data, params, jump, android) {
   return items
 }
 
-function watchResults(key, data, params, jump, available, execute) {
+// Each position on the slider is one returned sample. A missing value breaks the line.
+function framePlot({ frames, id, ref }, android) {
+  const lengthUnit = android ? 'dp' : 'pt'
+  const channels = ['y', 'x', 'w', 'h', 'opacity', 'rotation']
+  const values = (key) => frames.map((f) => f.presentation?.[key]).filter(Number.isFinite)
+  const channel = select(channels)
+  channel.setAttribute('aria-label', 'Motion channel')
+  channel.value = channels.find((key) => new Set(values(key)).size > 1) ?? 'y'
+  const slider = Object.assign(field('', '', 'range'), { min: 0, max: frames.length - 1, step: 1, value: 0 })
+  slider.setAttribute('aria-label', 'Recorded sample')
+  slider.disabled = frames.length === 1
+  const caption = el('strong')
+  const output = el('div')
+  const svg = (tag, attributes = {}) => {
+    const node = document.createElementNS('http://www.w3.org/2000/svg', tag)
+    for (const [name, value] of Object.entries(attributes)) node.setAttribute(name, value)
+    return node
+  }
+  const chart = svg('svg', { viewBox: '0 0 300 100', preserveAspectRatio: 'none', 'aria-hidden': 'true' })
+  const line = svg('path')
+  const cursor = svg('line', { y1: 0, y2: 100 })
+  const point = svg('circle', { r: 4 })
+  chart.append(line, cursor, point)
+  const x = (i) => (frames.length === 1 ? 150 : 6 + (288 * i) / (frames.length - 1))
+  function redraw() {
+    const key = channel.value
+    const samples = values(key)
+    const low = Math.min(...samples)
+    const high = Math.max(...samples)
+    const y = (value) => (high === low ? 50 : 94 - (88 * (value - low)) / (high - low))
+    let path = '',
+      verb = 'M'
+    frames.forEach((frame, i) => {
+      const value = frame.presentation?.[key]
+      if (!Number.isFinite(value)) verb = 'M'
+      else {
+        path += verb + x(i) + ' ' + y(value)
+        verb = 'L'
+      }
+    })
+    line.setAttribute('d', path)
+    const suffix = key === 'opacity' ? '' : key === 'rotation' ? '°' : ' ' + lengthUnit
+    const format = (v) => (Number.isFinite(v) ? v + suffix : '—')
+    slider.oninput = () => {
+      const i = slider.valueAsNumber
+      const frame = frames[i]
+      const current = frame.presentation?.[key]
+      cursor.setAttribute('x1', x(i))
+      cursor.setAttribute('x2', x(i))
+      point.setAttribute('visibility', Number.isFinite(current) ? 'visible' : 'hidden')
+      point.setAttribute('cx', x(i))
+      if (Number.isFinite(current)) point.setAttribute('cy', y(current))
+      caption.textContent = 'Sample #' + frame.i + ' · ' + frame.tMs + ' ms'
+      slider.setAttribute('aria-valuetext', caption.textContent + ' · ' + key + ' ' + format(current))
+      output.replaceChildren(
+        metrics(
+          metric(android ? 'Before draw' : 'Presentation', format(current)),
+          metric('Target', format(frame.model?.[key])),
+        ),
+      )
+    }
+    slider.oninput()
+  }
+  channel.onchange = redraw
+  redraw()
+  return el('div', 'rig-plot', row(el('strong', '', id || ref), channel), chart, caption, slider, output)
+}
+
+function watchResults(key, data, params, jump, available, execute, android) {
   const items = []
   if (key === 'motion') {
     items.push(
-      el('h3', data.outcome === 'passed' ? 'good-text' : 'bad-text', data.outcome),
+      el(
+        'h3',
+        { passed: 'good-text', failed: 'bad-text', inconclusive: 'notice' }[data.outcome],
+        data.outcome,
+      ),
       list('Checks', data.checks, (c) => json(c.id + ' · ' + c.outcome, c)),
     )
   } else {
@@ -713,7 +863,7 @@ function watchResults(key, data, params, jump, available, execute) {
         data.recordings.length
           ? list('Recordings', data.recordings, (r) =>
               link(
-                r.targets.join(', ') || 'All windows',
+                r.targets.join(', ') || (android ? 'App defaults' : 'All windows'),
                 r.recordingId.slice(0, 8) + ' · ' + r.changedFrames + ' changed frames',
                 () => jump('watch.report', { recordingId: r.recordingId }),
               ),
@@ -732,8 +882,15 @@ function watchResults(key, data, params, jump, available, execute) {
       )
       for (const [name, value] of Object.entries(data.channels))
         items.push(pair(name + ' max delta', value.maxDelta))
+      if (data.constantOffset) {
+        items.push(pair('Constant spacing', data.constantOffset.aligned))
+        for (const axis of ['x', 'y'])
+          items.push(
+            pair(axis + ' drift (' + (android ? 'dp' : 'pt') + ')', data.constantOffset.maxDelta[axis]),
+          )
+      }
     } else {
-      if (data.state === 'recording' && available('watch.stop'))
+      if (['recording', 'pending'].includes(data.state) && available('watch.stop'))
         items.push(
           row(button('Stop recording', 'stop', () => execute('watch.stop', { recordingId }), 'border')),
         )
@@ -741,22 +898,35 @@ function watchResults(key, data, params, jump, available, execute) {
       if (data.samples != null)
         items.push(metrics(metric('Samples', data.samples), metric('Changed frames', data.changedFrames)))
       items.push(identifier('Recording ID', recordingId))
-      if (data.state === 'finished' && !data.nodes)
+      if (data.state === 'finished' && data.retained === false) {
+        items.push(describe('The recording ended on the device. Collect it to read its motion report.'))
+        if (available('watch.stop'))
+          items.push(
+            button('Collect recording', 'down', () => execute('watch.stop', { recordingId }), 'border full'),
+          )
+      } else if (data.state === 'finished' && !data.nodes && available('watch.report'))
         items.push(link('Motion report', '', () => jump('watch.report', { recordingId })))
-      if (data.durationMs != null)
-        items.push(pair('Duration', duration(data.durationMs)), pair('Missed frames', data.late?.count))
+      if (data.durationMs != null) {
+        items.push(pair('Duration', duration(data.durationMs)))
+        if (!android) items.push(pair('Missed frames', data.late?.count))
+      }
+      if (data.reason) items.push(pair('Ended by', data.reason))
+      if (key === 'watch.tree') items.push(pair('Sample', '#' + data.i + ' · ' + data.tMs + ' ms'))
       for (const note of data.coverage ?? []) items.push(el('p', 'notice', note))
       if (data.observations?.length)
         items.push(list('Observations', data.observations, (o) => json(o.node + ' · ' + o.type, o)))
       if (data.nodes)
         items.push(
-          list('Layers', data.nodes, (n) =>
-            link(n.ref + ' · ' + (n.id || n.class), 'View frames', () =>
-              jump('watch.frames', { recordingId, node: n.ref }),
-            ),
-          ),
+          list(android ? 'Views' : 'Layers', data.nodes, (n) => {
+            const name = n.ref + ' · ' + (n.id || n.class)
+            if (!available('watch.frames')) return json(name, n)
+            return link(name, 'View frames', () =>
+              jump('watch.frames', { recordingId, node: n.ref, limit: 240 }),
+            )
+          }),
         )
       if (data.frames) {
+        if (data.frames.length) items.push(framePlot(data, android))
         items.push(list('Frames', data.frames, (f) => json('#' + f.i + ' · ' + f.tMs + ' ms', f)))
         if (data.truncated && data.nextAfter != null)
           items.push(
@@ -845,6 +1015,8 @@ function runtimeActions(snapshot, available, execute) {
   const items = []
   if (available('runtime.perform'))
     for (const name of snapshot.actions ?? []) {
+      // Only the host can supply the private request and match the recording receipt.
+      if (name === 'animationWatch') continue
       const inputs = Object.entries(snapshot.actionSpecs?.[name] ?? {}).map(([key, values]) => [
         key,
         select(values),

@@ -7,7 +7,7 @@ from fractions import Fraction
 from itertools import combinations
 from pathlib import Path
 
-from . import cloud_audio, cloud_jobs, cloud_preview, media_check
+from . import cloud_audio, cloud_frames, cloud_jobs, cloud_preview, media_check
 from . import workspace_store as store
 from .cloud_access import revision
 from .cloud_client import validate_manifest
@@ -127,7 +127,7 @@ def _measure(movie, reference, accepted):
     return result
 
 
-def _pair(left, right, platforms, samples):
+def _pair(left, right, platforms, samples, tracks):
     a, b = platforms[left]["media"], platforms[right]["media"]
     errors = [abs(x - y) for x, y in zip(samples[left], samples[right])]
     return {
@@ -135,6 +135,7 @@ def _pair(left, right, platforms, samples):
         "right": right,
         "lumaMae": round(sum(errors) / len(errors), 3),
         "lumaCorrelation": media_check.correlation(samples[left], samples[right]),
+        "frames": cloud_frames.compare(tracks[left], tracks[right]),
         "videoDeltaMs": round(abs(a["duration"] - b["duration"]) * 1000, 2),
         "audioDeltaMs": round(abs(a["audioDuration"] - b["audioDuration"]) * 1000, 2),
         "rmsDeltaDb": round(abs(20 * math.log10(a["audioRms"] / b["audioRms"])), 2),
@@ -151,10 +152,18 @@ def agreement(platforms, pairs):
         raise Failure("MEDIA_MISMATCH", "Missing or invalid frame rate.", 1) from None
     checks = {
         "preview": all(p["monitor"]["passed"] for p in items),
-        # A 3.75-second track has 112.5 frames at 30 Hz. The last frame may be partial.
-        "cadence": all(abs(rate - 30) <= 0.25 for rate in rates),
+        # 3.75 seconds at 30 Hz includes a partial 113th frame.
+        "cadence": all(abs(rate - cloud_frames.FPS) <= 0.25 for rate in rates)
+        and all(p["frames"]["count"] == cloud_frames.COUNT and p["frames"]["maxGridDeltaMs"] <= 1 for p in items)
+        and all(p["frames"]["maxPtsDeltaMs"] <= 1 for p in pairs),
         "timing": all(p["videoDeltaMs"] <= 34 and p["audioDeltaMs"] <= 24 for p in pairs),
-        "picture": all(p["lumaMae"] <= 10 and p["lumaCorrelation"] >= 0.98 for p in pairs),
+        "picture": all(
+            p["lumaMae"] <= 10
+            and p["lumaCorrelation"] >= 0.98
+            and p["frames"]["peakLumaMae"] <= 10
+            and p["frames"]["minLumaCorrelation"] >= 0.98
+            for p in pairs
+        ),
         "level": all(p["rmsDeltaDb"] <= 1 for p in pairs),
         "sound": all(
             abs(p["sound"]["audioLagMs"]) <= 50
@@ -185,7 +194,7 @@ def compare(client, job_ids: list, out: Path, *, require_split=False) -> dict:
         inputs, source, common = _inputs(client, job_ids)
         reference = stage / "Coast.mp4"
         reference.write_bytes(source)
-        platforms, samples = {}, {}
+        platforms, samples, tracks = {}, {}, {}
         for kind in cloud_jobs.MOBILE:
             receipt, spec = inputs[kind]
             target = stage / kind
@@ -212,6 +221,7 @@ def compare(client, job_ids: list, out: Path, *, require_split=False) -> dict:
                     raise Failure("DEBUG_MISMATCH", f"Missing {kind} split breakpoint evidence.", 1)
             measured = _measure(target / MOVIE, reference, accepted)
             samples[kind] = media_check.luma(media_check.frames(target / MOVIE, measured["media"]["duration"]))
+            tracks[kind] = cloud_frames.read(target / MOVIE)
             platforms[kind] = {
                 "jobId": job["jobId"],
                 "attempt": job["attempt"],
@@ -223,10 +233,11 @@ def compare(client, job_ids: list, out: Path, *, require_split=False) -> dict:
                 **({"elapsedMs": report["elapsedMs"]} if type(report.get("elapsedMs")) is int else {}),
                 **{k: accepted[k] for k in ("sha256", "state", "speedMs")},
                 "monitor": cloud_preview.analyze(target),
+                "frames": tracks[kind].summary(),
                 "sound": cloud_audio.analyze(target / MOVIE, reference),
                 **measured,
             }
-        pairs = [_pair(a, b, platforms, samples) for a, b in combinations(cloud_jobs.MOBILE, 2)]
+        pairs = [_pair(a, b, platforms, samples, tracks) for a, b in combinations(cloud_jobs.MOBILE, 2)]
         current = all(receipt["job"]["current"] for receipt, _ in inputs.values())
         summary = {
             **common,

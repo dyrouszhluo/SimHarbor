@@ -21,7 +21,7 @@ from vendor.touchrig.apploop import (
 from vendor.touchrig.apploop.extension_api import Fault
 from vendor.touchrig.apploop.session_protocol import SessionError, private_directory
 
-from . import rig
+from . import android_watch, animation, rig
 from .android_monitor import identity
 from .common import encode, parse_json, write_json
 from .contract import integer, schema, string, validate
@@ -57,6 +57,8 @@ INPUTS = {
 }
 WRITES = frozenset(
     {
+        "watch.start",
+        "watch.stop",
         "runtime.perform",
         "runtime.mock",
         "runtime.reset",
@@ -83,6 +85,15 @@ DESCRIPTIONS = {
     "diagnostics": "Read bounded app-attributed Android crash and ANR evidence. Check missing buffers.",
     "diagnostics.checkpoint": "Mark this Android package and boot before reproducing a failure.",
 }
+
+
+for _query, _help in animation.DESCRIPTIONS.items():
+    _op = "motion" if _query == "motion" else "watch." + _query
+    _inputs = animation.inputs(_query)
+    if _op in WRITES:
+        _inputs = schema({**_inputs["properties"], **_REQUEST}, _inputs["required"])
+    INPUTS[_op] = _inputs
+    DESCRIPTIONS[_op] = _help + " Android OnPreDraw, dp. Samples do not establish display timing."
 
 
 def register(actions):
@@ -228,6 +239,8 @@ def _validate(op, params):
     category, _, operation = op.partition(".")
     if category == "inspect":
         rig.validate("android.touchrig.inspect", params)
+    if op == "runtime.perform":
+        require(params["name"] != android_watch.ACTION, "use watch.start / watch.stop")
     if category == "runtime":
         body = {k: v for k, v in params.items() if k != "requestId"}
         runtime_contract.validate_params("runtime", operation, body)
@@ -239,6 +252,24 @@ def _validate(op, params):
 def _dispatch(device, op, params):
     category, operation = _validate(op, params)
     home, folder = _paths(device)
+    if category in ("watch", "motion"):
+
+        def trigger():
+            device.check()
+            if not (folder / ".endpoint").is_file():
+                raise Failure("ANDROID_STREAM_UNAVAILABLE", "Connect the opted-in Android Debug app first.", 3)
+            try:
+                return _runtime(device, home, folder, "perform", {"name": android_watch.ACTION})
+            except (Fault, SessionError) as error:
+                if error.code == "UNKNOWN_ACTION":
+                    raise Failure(
+                        "WATCH_UNAVAILABLE", "Include the Android Debug AnimationWatch probe.", 3
+                    ) from None
+                raise Failure(error.code, str(error), error.exit_code) from None
+
+        return android_watch.execute(
+            device, operation or category, params, lambda: _dispatch(device, "stream.status", {}), trigger
+        )
     if category == "diagnostics":
         device.check()
         return _worker(device, "diagnostics", {"checkpoint": True} if operation else params)
@@ -266,6 +297,10 @@ def _dispatch(device, op, params):
         return android_stream._contact(folder, "read", {"operation": operation, **params})
     if category == "inspect":
         return android_stream._contact(folder, "inspect", params)
+    return _runtime(device, home, folder, operation, params)
+
+
+def _runtime(device, home, folder, operation, params):
     body = dict(params)
     packet = {"id": body.pop("requestId", secrets.token_hex(16)), "action": operation, "params": body}
     if operation == "inspect":
@@ -305,7 +340,14 @@ def execute(device, op, params, *, allow_writes=False):
     if type(op) is str and op in WRITES and allow_writes is not True:
         raise Failure("FORBIDDEN", "This Android TouchRig operation requires write access.", 3)
     try:
-        return _dispatch(device, op, params)
+        reply = _dispatch(device, op, params)
+        snapshot = reply.get("snapshot") if isinstance(reply, dict) else None
+        if isinstance(snapshot, dict):
+            if isinstance(snapshot.get("actionSpecs"), dict):
+                snapshot["actionSpecs"].pop(android_watch.ACTION, None)
+            if isinstance(snapshot.get("actions"), list):
+                snapshot["actions"] = [name for name in snapshot["actions"] if name != android_watch.ACTION]
+        return reply
     except (Fault, SessionError) as error:
         code = "INVALID_ARGUMENT" if error.code == "INVALID_ARGUMENTS" else error.code
         raise Failure(code, str(error), error.exit_code) from None

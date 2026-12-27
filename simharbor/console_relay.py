@@ -2,12 +2,13 @@
 
 import base64
 import contextlib
+import os
 import re
 import secrets
 import threading
 import time
 
-from .api import CHUNK
+from .api import CHUNK, MOTION_VIDEO
 from .errors import Failure, require
 
 
@@ -27,20 +28,27 @@ class HostConsole:
             self.opened.clear()
 
     def _open(self, platform):
-        require(platform in ("ios", "android"), "movie platform")
+        require(type(platform) is str, "movie platform")
+        match = MOTION_VIDEO.fullmatch(platform)
+        require(match or platform in ("ios", "android"), "movie platform")
         with self.lock:
             for key, (start, stream) in list(self.opened.items()):
                 if time.monotonic() - start > 90:
                     self.opened.pop(key)
                     stream.close()
-            if len(self.opened) >= 2:
+            if len(self.opened) >= (3 if match else 2):
                 raise Failure("BUSY", "Finish an earlier movie download.", 3)
-            # Retain the descriptor for exactly the exported bytes. The temporary
-            # path has already been unlinked when this method returns.
+            # Keep an independent descriptor for the verified bytes even after
+            # the export or screen_file context exits.
             with contextlib.ExitStack() as handles:
-                with self.local.exported(platform) as (file, digest):
-                    stream = handles.enter_context(file.open("rb"))
-                    size = file.stat().st_size
+                if match:
+                    with self.local.screen_file(*match.groups()) as (verified, digest):
+                        size = os.fstat(verified.fileno()).st_size
+                        stream = handles.enter_context(os.fdopen(os.dup(verified.fileno()), "rb"))
+                else:
+                    with self.local.exported(platform) as (file, digest):
+                        stream = handles.enter_context(file.open("rb"))
+                        size = file.stat().st_size
                 key = secrets.token_hex(16)
                 self.opened[key] = time.monotonic(), stream
                 handles.pop_all()

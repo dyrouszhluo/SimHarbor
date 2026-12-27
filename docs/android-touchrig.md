@@ -2,6 +2,8 @@
 
 `./harbor android touchrig` 使用当前 `SIMHARBOR_HOME` 里的私有 AVD、adb 服务和已绑定的应用。每个 Android 实例单独授权。已有 Android 工程、APK 和 MCP 会话默认不启用 SDK。命令行初始化、构建与设备要求见 [Android 沙盒](android.md)。
 
+[Animation Watch](animation-watch.md) 可以逐帧查看 View 和已登记的 Canvas 区域。Cutleaf 已接入时间线、播放头和四个测试场景。
+
 ## 运行 Cutleaf 示例
 
 以下命令会新建一台一次性设备。需要 JDK 17、SDK 35、Gradle 8.11.1，以及含 Kotlin Android 2.0.21 的依赖缓存或可访问的 Maven 仓库。已有离线快照但缺少 Kotlin 依赖时，按 [Android 构建说明](android.md) 重新准备快照，构建时带上 `--touchrig`。

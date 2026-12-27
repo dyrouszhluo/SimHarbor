@@ -13,7 +13,7 @@ The SHA-256 hashes are
 6a1ee543e5282cd9061881edf462e6fdab181f328da71fc2c9a6950a80e94d01  LICENSE
 ```
 
-CMake checks the header hash before compilation. To independently reproduce the comparison,
+To independently reproduce the comparison,
 fetch the same two files from the pinned revision into a temporary directory and compare bytes.
 
 ```sh
@@ -24,6 +24,30 @@ for item in minih264e.h LICENSE; do
     cmp "$item" "$tmp/$item" || exit 1
 done
 ```
+
+## Local implementation fixes
+
+CMake and `Tests/run` both run [prepare-avc.mjs](../../prepare-avc.mjs) with
+Node.js 18 or later. The HarmonyOS CLI includes Node.js. For host tests,
+put `node` on PATH or set `NODE` to its executable. The script checks the
+upstream SHA-256 above, generates an implementation header in the private
+build directory, and checks its SHA-256 against the expected value
+`7234cc3d71f4bc0ee79ecdab99ff547fd7e804cdf705361fd2d5ac9a11db6517`.
+It needs no packages, network access or source directory writes.
+The C++ wrapper uses the unchanged public declarations.
+
+The generated header makes three narrow changes.
+
+- Chroma prediction keeps missing neighbours null during pointer arithmetic
+  in the NEON, SSE2 and scalar implementations.
+- NEON uses a scalar-aligned vector load for quantization thresholds.
+- NEON pixel packing and residual mask shifts use unsigned arithmetic.
+
+To verify an update, review the generated diff against the pinned header
+before changing either hash. From the Harmony project directory, run
+`Tests/run -O3 -fsanitize=address,undefined -fno-sanitize-recover=all`.
+The software encoder test covers flat, gradient and textured frames in
+all four crop modes, with both an IDR and a subsequent P frame.
 
 ## Scope
 

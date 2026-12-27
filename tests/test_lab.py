@@ -51,6 +51,30 @@ class DockerLab(Case):
             self.assertEqual(lab.launch(Namespace(port=7418, profile="xcode", ios_only=False)), self.run_state)
             self.raises("INVALID_ARGUMENT", lab.launch, Namespace(port=7411, profile="xcode", ios_only=False))
 
+    def test_harmony_pairing_is_explicit_pinned_and_probed_without_exposing_an_identifier(self):
+        args = Namespace(port=7418, profile="xcode", ios_only=False, harmony_target="device-987")
+        self.raises("INVALID_ARGUMENT", lab.launch, args)
+        args.harmony_bundle = "dev.simharbor.motionlab"
+        with patch.object(lab, "process", return_value=self.run_state["start"]):
+            self.raises("INVALID_ARGUMENT", lab.launch, args)
+            state = {**self.run_state, "harmony": lab.watch_binding(args)}
+            write_json(lab.directory() / "state.json", state)
+            self.assertEqual(lab.launch(args), state)
+            self.raises("INVALID_ARGUMENT", lab.launch, Namespace(port=7418, profile="xcode", ios_only=False))
+            args.harmony_target = "other"
+            self.raises("INVALID_ARGUMENT", lab.launch, args)
+            features = {"lab": True, "android": True, "acceptance": False}
+            with patch.object(lab.Client, "_request") as request:
+                request.return_value = json.dumps({"data": features}).encode()
+                self.assertEqual(lab.probe(state)["phase"], "unreachable")
+                features["harmony"] = True
+                request.return_value = json.dumps({"data": features}).encode()
+                result = lab.probe(state)
+                self.assertTrue(result["harmony"])
+                self.assertNotIn("device-987", json.dumps(result))
+        args.harmony_target = "any"
+        self.raises("INVALID_ARGUMENT", lab.launch, args)
+
     def test_busy_port_is_reported_before_any_device_or_worktree_is_created(self):
         with (
             socket.create_server(("127.0.0.1", 0)) as busy,

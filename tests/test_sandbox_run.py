@@ -1,5 +1,6 @@
 """A local operator chooses both the revision and the permitted host jobs."""
 
+import hashlib
 import io
 import json
 import os
@@ -39,12 +40,13 @@ class NativeRunTests(unittest.TestCase):
         )
         params.start()
         self.addCleanup(params.stop)
-        platform = patch.object(sys, "platform", "darwin")
-        platform.start()
-        self.addCleanup(platform.stop)
 
     def cli(self, *options):
-        with redirect_stdout(io.StringIO()) as output, redirect_stderr(io.StringIO()):
+        with (
+            patch.object(sys, "platform", "darwin"),
+            redirect_stdout(io.StringIO()) as output,
+            redirect_stderr(io.StringIO()),
+        ):
             status = sandbox.main([*map(str, options), "--out", str(self.out)])
         self.assertNotIn("private-value", output.getvalue())
         return status, json.loads(output.getvalue())
@@ -70,22 +72,66 @@ class NativeRunTests(unittest.TestCase):
         self.assertEqual(status, 3)
         self.assertEqual(reply["error"]["code"], "NOT_RUNNING")
 
-    def test_project_or_pinned_revision_not_both(self):
+    def test_reviewed_job_and_bytes_are_fixed_before_the_first_request(self):
+        app = self.base / "Garden"
+        with redirect_stdout(io.StringIO()) as created:
+            self.assertEqual(sandbox.main(["new", str(app)]), 0)
+        self.assertEqual(json.loads(created.getvalue())["data"]["bundle"], "dev.example.garden")
+        options = ["-p", str(app), "--platform", "ios"]
+        with redirect_stdout(io.StringIO()) as preview:
+            self.assertEqual(sandbox.main(["check", *options]), 0)
+        digest = json.loads(preview.getvalue())["data"]["digest"]
+        source = app / "ios/Sources/App.swift"
+        reviewed = source.read_bytes()
+        with patch.object(sandbox_run, "_owner") as owner:
+            for wrong in ("0" * 64, "invalid"):
+                self.assertNotEqual(self.cli("run", *options, "--expect", wrong)[0], 0)
+            self.assertEqual(
+                self.cli("run", "-p", app, "--expect", digest)[1]["error"]["code"], "DIGEST_MISMATCH"
+            )
+            source.write_text("local edit")
+            self.assertEqual(self.cli("run", *options, "--expect", digest)[1]["error"]["code"], "DIGEST_MISMATCH")
+            owner.assert_not_called()
+        source.write_bytes(reviewed)
         client = Mock()
-        client.upload.return_value = {"revision": REV}
-        source = Mock(project=self.base, exclude=["private/*"], workspace=None, at=None)
-        name, at = sandbox_run._source(client, source)
-        self.assertEqual(at, REV)
-        client.upload.assert_called_once_with(name, self.base, exclude=["private/*"])
-        source.workspace, source.at = "existing", REV
-        with self.assertRaises(Failure):
-            sandbox_run._source(client, source)
-        source.project, source.exclude = None, []
-        self.assertEqual(sandbox_run._source(client, source), ("existing", REV))
-        self.assertEqual(client.upload.call_count, 1)
-        source.at = None
-        with self.assertRaises(Failure):
-            sandbox_run._source(client, source)
+        client.publish.return_value = {"revision": REV}
+
+        def owner():
+            source.write_text("changed after approval")
+            return client
+
+        with (
+            patch.object(sandbox_run, "_owner", side_effect=owner),
+            patch.object(sandbox_run, "_batch", return_value={"ios": {"job": {"jobId": "1" * 32}}}) as batch,
+            patch.object(sandbox_run, "_collect", return_value={}),
+        ):
+            status, response = self.cli("run", *options, "--expect", digest)
+        self.assertEqual(status, 0, response)
+        self.assertEqual(response["data"]["digest"], digest)
+        name, entries = client.publish.call_args.args
+        self.assertIsInstance(entries, tuple)
+        self.assertEqual({p: body for p, body, _ in entries}["ios/Sources/App.swift"], reviewed)
+        self.assertEqual(batch.call_args.args[1:3], (name, REV))
+        self.assertEqual(list(batch.call_args.args[3]), ["ios"])
+        client.upload.assert_not_called()
+
+    def test_pinned_revision_requires_local_jobs_and_never_uploads(self):
+        remote = ("run", "--workspace", "existing", "--at", REV)
+        explicit = ("--spec", EXAMPLES / "ios-starter.json")
+        with patch.object(sandbox_run, "_owner") as owner:
+            for options in (
+                (),
+                (*explicit, "--expect", "f" * 64),
+                (*explicit, "-p", self.base),
+                (*explicit, "--exclude", "private"),
+            ):
+                self.assertEqual(self.cli(*remote, *options)[0], 2)
+            owner.assert_not_called()
+            with patch.object(sandbox_run, "_batch", side_effect=Failure("STOP_HERE", "test")) as batch:
+                self.assertEqual(self.cli(*remote, *explicit)[1]["error"]["code"], "STOP_HERE")
+            self.assertEqual(batch.call_args.args[1:3], ("existing", REV))
+            owner.return_value.upload.assert_not_called()
+            owner.return_value.publish.assert_not_called()
 
     def test_view_batch_status_requires_the_local_owner_and_never_starts_a_worker(self):
         client = Mock()
@@ -258,16 +304,21 @@ class NativeRunTests(unittest.TestCase):
 
     def test_only_complete_results_are_published(self):
         client = Mock()
+        png = b"\x89PNG\r\n\x1a\n"
         receipt = {
             "job": {"kind": "ios", "jobId": "c" * 32, "current": True, "attempt": 1},
             "report": {"phase": "completed", "launched": True, "released": True},
-            "artifacts": {"screen.png": {}},
+            "artifacts": {"screen.png": {"bytes": len(png), "sha256": hashlib.sha256(png).hexdigest()}},
         }
-        client.artifact.return_value = b"bad screenshot"
+        client.artifact.return_value = png + b"wrong bytes"
         with self.assertRaises(Failure):
             sandbox_run._collect(client, {"ios": {"kind": "ios"}}, {"ios": receipt}, self.out)
         self.assertFalse(self.out.exists())
-        client.artifact.return_value = b"\x89PNG\r\n\x1a\n"
+        client.artifact.return_value = png
+        for fields in ({"sha256": "0" * 64}, {"bytes": len(png) + 1}, {"bytes": True}):
+            with patch.dict(receipt["artifacts"]["screen.png"], fields), self.assertRaises(Failure):
+                sandbox_run._collect(client, {"ios": {"kind": "ios"}}, {"ios": receipt}, self.out)
+            self.assertFalse(self.out.exists())
         sandbox_run._collect(
             client, {"ios": {"kind": "ios"}}, {"ios": receipt}, self.out, identity=("sample", REV, "d" * 32)
         )

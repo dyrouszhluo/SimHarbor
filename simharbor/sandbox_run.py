@@ -1,5 +1,6 @@
 """Run one trusted source snapshot through one to three named local native workers."""
 
+import hashlib
 import os
 import subprocess
 import sys
@@ -7,27 +8,25 @@ import uuid
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 
-from . import cloud_jobs, cloud_lab
+from . import cloud_jobs, cloud_lab, sandbox_project
 from .cloud_access import revision
 from .cloud_client import Client, load_profile
 from .common import checked_name, encode, mkdir, new_directory, parse_json, write_json
 from .errors import Failure, require
 from .workspace import check_project_location
+from .workspace_store import FILE_LIMIT
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
 def register(actions):
+    sandbox_project.register(actions)
+    collect = actions.add_parser("collect", help="Recover completed batch evidence without starting workers")
+    collect.add_argument("--batch-id", required=True, help="existing local batch ID")
+    collect.add_argument("--out", required=True, type=Path, help="fresh result directory")
     run = actions.add_parser("run", help="Build and test a trusted local app or reviewed Workspace snapshot")
-    run.add_argument("--project", "-p", type=Path, help="import this directory as a new Workspace")
-    run.add_argument("--exclude", action="append", default=[], help="omit a source path glob on import")
-    run.add_argument(
-        "--spec",
-        type=Path,
-        action="append",
-        required=True,
-        help="operator-selected JSON job file, at most one per native platform",
-    )
+    sandbox_project.add_project_arguments(run)
+    run.add_argument("--expect", help="require the SHA-256 from sandbox check before uploading a local project")
     case = actions.add_parser("cutleaf", help="Verify Cutleaf on three native devices and compare exports")
     case.add_argument("--profile", choices=("xcode", "bazel"), default="xcode", help="iOS builder")
     for parser in (run, case):
@@ -74,36 +73,30 @@ def _specs(args):
                 ("harmony", {"package": bundle, "installDeps": True}),
             )
         }
-    require(1 <= len(args.spec) <= 3, "one through three job files")
-    specs = {}
-    for path in args.spec:
-        require(path.is_file() and path.stat().st_size <= 128 << 10, "a local job file up to 128 KiB")
-        raw = parse_json(path.read_bytes())
-        spec = cloud_jobs.validate(raw)
-        kind = spec["kind"]
-        require(
-            kind in cloud_jobs.MOBILE and kind not in specs and "suite" not in spec,
-            "one job per native platform, use sandbox cutleaf for the stock suite",
-        )
-        if kind == "android" and args.offline:
-            raw["offline"] = True
-        specs[kind] = raw
-    require(not args.offline or "android" in specs, "--offline needs an Android job")
-    return specs
+    return sandbox_project.specs(args)
 
 
-def _source(client, args):
-    local = getattr(args, "project", None)
-    exclude = getattr(args, "exclude", ())
+def _source(args, specs):
+    """Resolve approval before opening a client. Never rescan a reviewed directory."""
     if args.workspace is not None or args.at is not None:
-        require(not local and not exclude, "choose a local project or a pinned Workspace")
-        return checked_name(args.workspace), revision(args.at)
-    if args.action == "cutleaf":
-        local = ROOT / "examples/Cutleaf"
-    require(local, "--project or --workspace with --at")
+        require(
+            args.action == "cutleaf" or (not args.project and not args.exclude and args.expect is None),
+            "choose a local project or a pinned Workspace",
+        )
+        return checked_name(args.workspace), revision(args.at), None, None
     name = "local-" + uuid.uuid4().hex[:16]
-    result = client.upload(name, local, exclude=exclude)
-    return name, revision(result["revision"])
+    if args.action == "cutleaf":
+        return name, None, None, None
+    require(args.project, "--project or --workspace with --at")
+    if args.expect is not None:
+        require(cloud_jobs.DIGEST.fullmatch(args.expect), "lowercase SHA-256 from sandbox check")
+    entries, summary = sandbox_project.prepare(args, specs)
+    digest = summary["digest"]
+    if args.expect is not None and args.expect != digest:
+        raise Failure(
+            "DIGEST_MISMATCH", "Project files or jobs changed. Review sandbox check before uploading.", 3
+        )
+    return name, None, entries, digest
 
 
 def _environment(args):
@@ -249,9 +242,33 @@ def _collect(client, specs, receipts, out, *, identity=None):
         for kind, raw in specs.items():
             receipt = receipts[kind]
             job = receipt["job"]
-            paths = receipt["artifacts"]
-            require(set(paths) <= {"screen.png", "touchrig.json", "debug.json"}, "native result files")
-            data = {key: client.artifact(job["jobId"], key) for key in paths}
+            paths = receipt.get("artifacts")
+            expected = {"screen.png"}
+            if raw.get("debug"):
+                expected.add("debug.json")
+            if raw.get("touchrig"):
+                expected.add("touchrig.json")
+            require(type(paths) is dict and set(paths) == expected, "native result files")
+            remaining = FILE_LIMIT
+            data = {}
+            for key, ref in paths.items():
+                require(
+                    type(ref) is dict
+                    and type(ref.get("bytes")) is int
+                    and 0 < ref["bytes"] <= remaining
+                    and type(ref.get("sha256")) is str
+                    and cloud_jobs.DIGEST.fullmatch(ref["sha256"]),
+                    "bounded native artifact with SHA-256",
+                )
+                body = client.artifact(job["jobId"], key)
+                if (
+                    type(body) is not bytes
+                    or len(body) != ref["bytes"]
+                    or hashlib.sha256(body).hexdigest() != ref["sha256"]
+                ):
+                    raise Failure("CORRUPT_OBJECT", "Native evidence differs from its original receipt.", 3)
+                remaining -= len(body)
+                data[key] = body
             cloud_jobs.validate_result(cloud_jobs.validate(raw), receipt["report"], data, job=job)
             target = stage / kind
             target.mkdir()
@@ -278,22 +295,40 @@ def _owner():
 
 
 def run(args):
+    if args.action in ("new", "sync", "check"):
+        return sandbox_project.handle(args)
     if args.action == "status":
         query = {"batchId": revision(args.batch_id)} if args.batch_id is not None else {"limit": args.recent}
         return _owner().call("job.batchStatus", **query)
+    out = args.out.expanduser().absolute()
+    check_project_location(out.resolve())
+    require(not out.exists() and not out.is_symlink(), "a new output directory")
+    if args.action == "collect":
+        from .sandbox_collect import collect
+
+        batch_id = revision(args.batch_id)
+        return collect(_owner(), batch_id, out)
     require(sys.platform == "darwin", "local native jobs require a trusted Mac")
     specs = _specs(args)
     for value in specs.values():
         cloud_jobs.validate(value)
     if args.batch_id is not None:
         require(args.workspace and args.at and revision(args.batch_id), "--batch-id needs --workspace and --at")
-    out = args.out.expanduser().absolute()
-    check_project_location(out.resolve())
-    require(not out.exists() and not out.is_symlink(), "a new output directory")
+    name, at, entries, digest = _source(args, specs)
+    if at is None:
+        project = ROOT / "examples/Cutleaf" if args.action == "cutleaf" else args.project.expanduser()
+        require(not out.resolve().is_relative_to(project.resolve()), "output outside the project")
     client = _owner()
     out.parent.mkdir(parents=True, exist_ok=True)
     env = _environment(args)
-    name, at = _source(client, args)
+    if at is None:
+        uploaded = (
+            client.publish(name, entries)
+            if entries is not None
+            else client.upload(name, ROOT / "examples/Cutleaf")
+        )
+        at = revision(uploaded["revision"])
+        del entries
     batch_id = args.batch_id or uuid.uuid4().hex
     receipts = _batch(client, name, at, specs, env, batch_id)
     ids = {k: receipts[k]["job"]["jobId"] for k in specs}
@@ -305,6 +340,7 @@ def run(args):
         results = _collect(client, specs, receipts, out, identity=(name, at, batch_id))
         return {
             "batchId": batch_id,
+            **({"digest": digest} if digest else {}),
             "workspace": name,
             "revision": at,
             "directory": str(out),
@@ -322,11 +358,11 @@ def run(args):
 
 
 def main(args):
-    os.umask(0o077)
+    previous = os.umask(0o077)
     try:
         data = run(args)
         print(encode({"ok": True, "data": data}))
-        return 1 if args.action == "cutleaf" and not data["agreement"]["passed"] else 0
+        return 1 if "agreement" in data and not data["agreement"]["passed"] else 0
     except Failure as exc:
         print(encode({"ok": False, "error": exc.public()}))
         return exc.exit_code
@@ -342,3 +378,5 @@ def main(args):
         return 4
     except KeyboardInterrupt:
         return 130
+    finally:
+        os.umask(previous)

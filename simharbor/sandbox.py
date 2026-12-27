@@ -71,6 +71,11 @@ def doctor():
             "simharbor/cloud_cli.py",
             "simharbor/cloud_engine.py",
             "simharbor/cloud_compare.py",
+            "simharbor/cloud_audio.py",
+            "simharbor/cloud_frames.py",
+            "simharbor/cloud_preview.py",
+            "simharbor/sandbox_collect.py",
+            "simharbor/sandbox_project.py",
             "simharbor/sandbox_review.py",
             "simharbor/sandbox_run.py",
             "simharbor/web/native-review.css",
@@ -123,6 +128,27 @@ def doctor():
             "Lima tools cached", cached, "First up downloads verified tools and initializes a private Linux VM."
         )
 
+    check(
+        "Local project templates",
+        _files(
+            "LICENSE",
+            "simharbor/template_copy.py",
+            "simharbor/trio_project.py",
+            "simharbor/scaffold.py",
+            "simharbor/harmony.py",
+            "examples/Beacon/Beacon.xcodeproj/project.pbxproj",
+            "examples/Beacon/TouchRig/RuntimeKit.swift",
+            "templates/Blank/App.swift",
+            "templates/Harmony/AppScope/app.json5",
+            "templates/Trio/blank.json",
+            "templates/Trio/shared/index.html",
+            "templates/Trio/shared/Manrope.woff2",
+            "templates/Trio/ios/App.swift",
+            "templates/Trio/android/app/build.gradle",
+            *(f"examples/cloud/{kind}-starter.json" for kind in ("ios", "android", "harmony")),
+        ),
+        "Restore templates/, examples/ and simharbor/ from the same release before using sandbox new.",
+    )
     check(
         "TouchRig",
         _files(
@@ -265,7 +291,7 @@ def main(argv=None):
         else:
             _show(report)
         return 0 if report["ok"] else 3
-    if args.action in ("run", "cutleaf") or (
+    if args.action in ("new", "sync", "check", "collect", "run", "cutleaf") or (
         args.action == "status" and (args.batch_id is not None or args.recent is not None)
     ):
         return sandbox_run.main(args)

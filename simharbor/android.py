@@ -31,6 +31,7 @@ def register(commands):
     source.add_argument("--apk", help="Single local APK, pinned by SHA-256")
     p.add_argument("--module", default="app", help="Top-level Gradle application module (default app)")
     p.add_argument("--package", required=True)
+    p.add_argument("--compact", action="store_true", help="Use a 412x892 mdpi display for motion experiments")
     p.add_argument("--run", action="store_true", help="Build, install and launch")
     p.add_argument("--touchrig", action="store_true", help="Opt into RuntimeKit on each Debug launch")
     actions.add_parser("install", help="Install without launching").add_argument(
@@ -604,9 +605,11 @@ def handle(args):
         if action == "up":
             if args.apk:
                 with android_apk.snapshot(device, args.apk, args.package) as (_, digest):
-                    device.create(args.apk, args.package, module=args.module, apk_digest=digest)
+                    device.create(
+                        args.apk, args.package, module=args.module, apk_digest=digest, compact=args.compact
+                    )
             else:
-                device.create(args.project, args.package, module=args.module)
+                device.create(args.project, args.package, module=args.module, compact=args.compact)
             if args.touchrig:
                 android_touchrig.set_enabled(device, True)
         if not device.state:

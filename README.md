@@ -30,11 +30,14 @@
 
 ```sh
 demo="$(mktemp -d)"
-./harbor trio new "$demo/PocketStart" --name PocketStart --template blank
-./scripts/sandbox run -p "$demo/PocketStart" --out "$demo/review" \
-  --spec examples/cloud/ios-starter.json --spec examples/cloud/android-starter.json \
-  --spec examples/cloud/harmony-starter.json --allow-harmony-window --allow-unsigned-emulator
+./scripts/sandbox new "$demo/PocketStart" --name PocketStart
+./scripts/sandbox check -p "$demo/PocketStart" --files > "$demo/plan.json"
+digest="$(python3 -c 'import json,sys; print(json.load(sys.stdin)["data"]["digest"])' < "$demo/plan.json")"
+./scripts/sandbox run -p "$demo/PocketStart" --expect "$digest" --out "$demo/review" \
+  --allow-harmony-window --allow-unsigned-emulator
 ```
+
+编辑 `shared/index.html` 后执行 `./scripts/sandbox sync -p "$demo/PocketStart"`，再检查、核对清单并用新目录运行。`--expect` 在上传前核对文件、执行权限和任务。设备下线后用 `./scripts/sandbox collect --batch-id <批次号> --out <新目录>` 取回报告。[从项目到验收的完整示例](docs/sandbox-project.md)
 
 **接入已有应用。** 把 `-p` 指向工程目录，按需提供一至三份 `--spec`，写明包名、模块、调试选项和应看到的界面。只有 Android 项目也能单独跑。见[已有工程配置与失败恢复](docs/standalone.md#接入已有项目)。
 
@@ -49,6 +52,20 @@ demo="$(mktemp -d)"
 
 当 Mac 已经在运行其他模拟器时，可以给 `run` 或 `cutleaf` 加上 `--device-limit 2`。内存紧张时改用 `--device-limit 1`。三个 Worker 仍可并行准备源码和构建，设备按空位启动。`status --recent 1` 会区分等候设备名额、等候冷启动和实际运行。
 
+## 让自绘控件跟上系统动画
+
+没有模拟器可以先运行 `./scripts/system-motion ios --example --out /tmp/scroll-sample`，打开 `/tmp/scroll-sample/index.html`。加 `--paired` 会用 FFmpeg 重新解码仓库里的同屏录像。把 `ios` 换成 `android` 或 `harmony` 就能复验另两端的实测样本。
+
+让系统原生滚动 160 个逻辑单位，观察每次刷新的实际位置，再用一张数字表驱动独立的卡片。下面的例子在新 iOS 模拟器上复测系统本身，对比匀速反例，再测三次回放。无需 Docker 或模型服务。改用 `android` 或 `harmony` 可分别测量另外两端。
+
+```sh
+./scripts/system-motion ios --out /tmp/scroll-review
+```
+
+打开 `/tmp/scroll-review/index.html` 查看哪一帧偏差最大。**要查晚启动一帧的情况，加 `--paired`**。同一屏幕左边跑系统控件，右边跑拟合的函数，用 FFmpeg 逐帧测两张卡的中心位置差。加 `--max-paired-px 1`，任一帧超过 1 个录像像素就会判失败。`--screens` 另录两段完整的无声屏幕，适合分别慢放。
+
+已有自己的应用时，用 [Animation Watch](docs/animation-watch.md) 针对目标节点采集。只有 Python 也能用仓库里的实测轨迹[离线拟合和复验](docs/system-motion.md)，得到 Swift、Kotlin 和 TypeScript 函数。结果只对所测系统、动作、距离和属性有效。
+
 ## 选一条最短路径
 
 | 我想做什么 | 从哪里开始 |
@@ -59,7 +76,8 @@ demo="$(mktemp -d)"
 | 关着模拟器读代码、改文件、查看昨日证据 | `./harbor workspace init studio -p examples/Cutleaf`。再按版本[分支、按需运行和保存修复](docs/workspaces.md) |
 | 给两端固定同一版代码，验收时继续修改下一版 | [把工作区接入实验室](docs/workspaces.md#在同一版剪辑应用上做双端验收)。关机后仍可取回两份成片、截图和应用状态 |
 | 从零写应用，或给已有应用增加 Debug 观测 | 从[工程模板](#从零创建应用或接入现有工程)开始，已有项目先用 [TouchRig 集成预览](docs/touchrig.md#接入现有工程)检查差异 |
-| 一份页面交给 iOS、Android、HarmonyOS | 见[三端工程的独立流程](docs/harmony.md)。当前双端实验室和 TouchRig 设备操作覆盖 iOS 与 Android |
+| 一份页面交给 iOS、Android、HarmonyOS | 见[三端工程的独立流程](docs/harmony.md)。双端实验室覆盖 iOS 与 Android |
+| 对比 iOS、Android、HarmonyOS 的动画 | 用 [Animation Watch](docs/animation-watch.md) 录制同一动画，并排回放实录与曲线，按阈值标出超标帧，导出带截图和曲线的[离线报告](docs/examples/animation-watch-report.html) |
 
 ### 多个 Agent 并行开发
 

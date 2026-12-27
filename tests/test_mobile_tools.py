@@ -78,6 +78,31 @@ class MobileToolTests(unittest.TestCase):
         del os.environ["SIMHARBOR_MOBILE_TOOLS"]
         self.assertEqual(mobile_tools.directory(), Path(__file__).resolve().parents[1] / ".tools")
 
+    def test_second_coordinator_reuses_versioned_operator_harmony_kit(self):
+        other = self.home / "other coordinator"
+        depot = self.kit / "harmony-6.1.1"
+        cli = depot / "command-line-tools"
+        sdk = cli / "sdk/default/openharmony"
+        (sdk / "ets").mkdir(parents=True)
+        (depot / "profile").mkdir()
+        (depot / "images/system-image").mkdir(parents=True)
+        for tool in ("bin/hvigorw", "bin/ohpm", "emulator/Emulator"):
+            self.executable(cli / tool)
+        self.executable(sdk / "toolchains/hdc")
+        with patch.dict(os.environ, SIMHARBOR_CLOUD_HOME=str(other)):
+            cfg = cloud_harmony.settings()
+            self.assertEqual(cfg["tools"]["sdk"], str(cli / "sdk"))
+            self.assertEqual(cfg["tools"]["hdc"], str(sdk / "toolchains/hdc"))
+            self.assertEqual(cfg["tools"]["emulator"], str(cli / "emulator/Emulator"))
+            self.assertEqual(cfg["imageRoot"], str(depot / "images"))
+            self.assertEqual(cfg["profile"], str(depot / "profile"))
+            with patch.dict(os.environ, SIMHARBOR_HARMONY_PROFILE=str(self.home)):
+                self.assertEqual(cloud_harmony.settings()["profile"], str(self.home))
+            (depot / "profile").rmdir()
+            (depot / "profile").symlink_to(self.home)
+            self.assertIsNone(cloud_harmony.settings()["profile"])
+            self.assertFalse(other.exists())
+
     @patch.object(sys, "platform", "linux")
     def test_bad_mobile_root_never_runs_relative_programs_or_blocks_inspection(self):
         self.executable(self.home / "docker")

@@ -5,6 +5,7 @@ import json
 import os
 import subprocess
 import tempfile
+import time
 import uuid
 from pathlib import Path
 
@@ -17,12 +18,81 @@ def require(condition, message):
         raise SystemExit(message)
 
 
+def watch_scenes(call):
+    recordings = {}
+    for scene, expected in (
+        ("sheet", "passed"),
+        ("sheet-wrong-way", "failed"),
+        ("pair", "passed"),
+        ("pair-drift", "failed"),
+    ):
+        pair = scene.startswith("pair")
+        targets = ["lab-pair-a", "lab-pair-b"] if pair else ["lab-sheet"]
+        start = {"targets": targets, "requestId": uuid.uuid4().hex}
+        first = call("watch.start", **start)
+        key = recordings[scene] = first["recordingId"]
+        require(first["state"] == "recording", f"{scene} did not start")
+        require(call("watch.start", **start) == first, "Start replay changed the recording")
+        active = call("watch.status", recordingId=key)
+        require(active["state"] == "recording" and not active["retained"], f"No active {scene}")
+        call("runtime.perform", name="animate", args={"scene": scene})
+        # The fixture runs for 800 ms. Leave ample time for the last resting samples.
+        time.sleep(2)
+        stop = {"recordingId": key, "requestId": uuid.uuid4().hex}
+        report = call("watch.stop", **stop)
+        require(call("watch.stop", **stop) == report, "Stop replay changed the report")
+        require(
+            report["state"] == "finished"
+            and report["unit"] == "dp"
+            and not report["displayTiming"]
+            and report["changedFrames"] > 2
+            and {node["id"] for node in report["nodes"]} == set(targets),
+            f"Incomplete Android motion evidence for {scene}",
+        )
+        saved = call("watch.status", recordingId=key)
+        require(saved["state"] == "finished" and saved["retained"], f"Missing retained {scene}")
+        if pair:
+            comparison = call("watch.compare", recordingId=key, nodes=targets)
+            spacing = comparison["constantOffset"]
+            require(spacing["aligned"] == (expected == "passed"), f"Unexpected spacing in {scene}")
+            if scene == "pair-drift":
+                require(spacing["maxDelta"]["y"] > 20, "Missing vertical drift")
+            check = {"id": "spacing", "type": "aligned", "nodes": targets, "offset": True}
+        else:
+            reverse = any(o["type"] == "wrongWay" and o["channel"] == "y" for o in report["observations"])
+            require(reverse == (expected == "failed"), f"Unexpected direction in {scene}")
+            check = {"id": "one-way", "type": "noReversal", "node": targets[0], "channel": "y"}
+        checks = [
+            {"id": "travel", "type": "moves", "node": targets[0], "channel": "y", "minDelta": 150},
+            check,
+        ]
+        result = call("motion", expected=expected, recordingId=key, checks=checks)
+        require([c["outcome"] for c in result["checks"]] == ["passed", expected], f"Wrong checks for {scene}")
+
+    key = recordings["sheet"]
+    frames = call("watch.frames", recordingId=key, node="lab-sheet", limit=2)
+    require(len(frames["frames"]) == 2 and frames["truncated"], "Frame pagination failed")
+    page = call("watch.frames", recordingId=key, node="lab-sheet", after=frames["nextAfter"], limit=1)
+    require(page["frames"][0]["i"] > frames["nextAfter"], "Frame cursor did not advance")
+    tree = call("watch.tree", recordingId=key, atMs=0)
+    require(tree["nodes"][0]["presentation"] == frames["frames"][0]["presentation"], "Tree mismatch")
+    call(
+        "motion",
+        expected="inconclusive",
+        recordingId=key,
+        checks=[{"id": "smooth", "type": "smooth", "node": "lab-sheet", "maxMissed": 0}],
+    )
+    saved = call("watch.list")["recordings"]
+    require(len(saved) == 4 and {r["recordingId"] for r in saved} == set(recordings.values()), "Bad watch list")
+    return key
+
+
 def main():
     home = Path(tempfile.mkdtemp(prefix="simharbor-android-touchrig-")).resolve()
     env = {**os.environ, "SIMHARBOR_HOME": str(home)}
     print(f"Private evidence directory {home}", flush=True)
 
-    def cli(*args):
+    def cli(*args, exit_code=0):
         result = subprocess.run(
             [ROOT / "harbor", "android", *args],
             cwd=ROOT,
@@ -31,13 +101,19 @@ def main():
             check=False,
         )
         response = json.loads(result.stdout)
-        require(result.returncode == 0 and response.get("ok"), str(response.get("error", "CLI error")))
+        require(response.get("ok"), str(response.get("error", "CLI error")))
+        if result.returncode != exit_code:
+            detail = response["data"].get("checks", []) if args[:2] == ("touchrig", "motion") else []
+            raise SystemExit(f"{args[:2]} exited {result.returncode}, expected {exit_code}. Checks {detail}")
         return response["data"]
 
-    def call(op, **kwargs):
-        reply = cli("touchrig", op, json.dumps(kwargs))
+    def call(op, expected=None, **kwargs):
+        exit_code = {None: 0, "passed": 0, "failed": 1, "inconclusive": 3}[expected]
+        reply = cli("touchrig", op, json.dumps(kwargs), exit_code=exit_code)
         with (home / "android-touchrig.jsonl").open("a") as report:
             report.write(json.dumps({"operation": op, "result": reply}) + "\n")
+        if expected:
+            require(reply["outcome"] == expected, f"Expected {expected} from {op}")
         return reply
 
     cli("doctor")
@@ -80,10 +156,13 @@ def main():
         call("runtime.reset")
         reset = call("runtime.inspect")["snapshot"]
         require(reset["network"]["preset"]["outcome"] is None, "Registered mock was not cleared")
+        sheet = watch_scenes(call)
         diagnostic = call("diagnostics", checkpointId=checkpoint["checkpointId"])
         require(diagnostic["evidenceStatus"] != "found", "Crash or ANR during smoke test")
         call("stream.disconnect")
         require(not call("stream.status")["connected"], "Stream remained connected")
+        retained = call("watch.report", recordingId=sheet)
+        require(retained["recordingId"] == sheet and retained["samples"] > 2, "Lost offline motion report")
         require(call("timeline.list")["events"], "No retained timeline")
         require(call("stream.connect")["connected"], "SDK did not reconnect")
         cli("launch")

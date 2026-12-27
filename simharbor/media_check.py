@@ -169,12 +169,12 @@ def changes(values):
     return [b - a for a, b in zip(values, values[PIXELS:])]
 
 
-def correlation(xs, ys):
+def correlation(xs, ys, *, digits=4):
     xm, ym = sum(xs) / len(xs), sum(ys) / len(ys)
     x = [v - xm for v in xs]
     y = [v - ym for v in ys]
     denom = math.sqrt(sum(v * v for v in x) * sum(v * v for v in y))
-    return round(sum(a * b for a, b in zip(x, y)) / denom, 4) if denom else 0
+    return round(sum(a * b for a, b in zip(x, y)) / denom, digits) if denom else 0
 
 
 def visual_metrics(data):

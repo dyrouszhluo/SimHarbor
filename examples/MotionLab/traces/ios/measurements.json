@@ -1,0 +1,7 @@
+{
+  "platform": "ios",
+  "method": "simctl",
+  "pairedRecordingId": "9f93fd6be564bff281c6eef67ad3745b",
+  "playbackSha256": "cb363945eb7ed4c78cfc60bf99fc37df917d29127da5a997a76ba847197ea462",
+  "videoSha256": "801e7d2addc3297c6b9729692d585f5cef9ee1abec4705d1691934cbb14d26bb"
+}

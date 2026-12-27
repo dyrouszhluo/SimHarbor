@@ -881,6 +881,242 @@
       "provider": "touchrig",
       "scope": "debug",
       "writes": true
+    },
+    "android.touchrig.watch.start": {
+      "description": "Record up to eight registered targets in a Debug app. Trigger the animation after start. Android OnPreDraw, dp. Samples do not establish display timing.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "durationMs": {
+            "type": "integer",
+            "minimum": 100,
+            "maximum": 15000,
+            "default": 15000,
+            "description": "Recording ends itself after this time; trigger the animation before then."
+          },
+          "targets": {
+            "type": "array",
+            "maxItems": 8,
+            "items": {
+              "type": "string",
+              "pattern": "[A-Za-z][A-Za-z0-9_.-]{0,63}",
+              "maxLength": 64
+            },
+            "default": [],
+            "description": "Unique registered probe names or resource IDs. Empty selects the app defaults."
+          },
+          "region": {
+            "type": "array",
+            "minItems": 4,
+            "maxItems": 4,
+            "items": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "description": "Start only. Visible window fraction [left, top, width, height]. Default is the whole window."
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "provider": "touchrig",
+      "scope": "debug",
+      "writes": true
+    },
+    "android.touchrig.watch.stop": {
+      "description": "Finish and retain the recording with a motion report. Call after the animation has settled. Android OnPreDraw, dp. Samples do not establish display timing.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "recordingId": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{32}$",
+            "description": "Defaults to the newest recording."
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "provider": "touchrig",
+      "scope": "debug",
+      "writes": true
+    },
+    "android.touchrig.watch.status": {
+      "description": "Read the last known recording state without starting or stopping an animation. Android OnPreDraw, dp. Samples do not establish display timing.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "recordingId": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{32}$",
+            "description": "Defaults to the newest recording."
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "provider": "touchrig",
+      "scope": "debug",
+      "writes": false
+    },
+    "android.touchrig.watch.list": {
+      "description": "List retained local recordings, newest first. Android OnPreDraw, dp. Samples do not establish display timing.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "provider": "touchrig",
+      "scope": "debug",
+      "writes": false
+    },
+    "android.touchrig.watch.frames": {
+      "description": "Page through one target's sampled geometry. A null model means its goal was unknown. Android OnPreDraw, dp. Samples do not establish display timing.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "after": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 240
+          },
+          "node": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256,
+            "description": "frames: \"#12\" node id, target, accessibility identifier or class."
+          },
+          "recordingId": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{32}$",
+            "description": "Defaults to the newest recording."
+          }
+        },
+        "required": [
+          "node"
+        ],
+        "additionalProperties": false
+      },
+      "provider": "touchrig",
+      "scope": "debug",
+      "writes": false
+    },
+    "android.touchrig.watch.tree": {
+      "description": "Read the watched nodes at a given time in milliseconds. Android OnPreDraw, dp. Samples do not establish display timing.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "atMs": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "recordingId": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{32}$",
+            "description": "Defaults to the newest recording."
+          }
+        },
+        "required": [
+          "atMs"
+        ],
+        "additionalProperties": false
+      },
+      "provider": "touchrig",
+      "scope": "debug",
+      "writes": false
+    },
+    "android.touchrig.watch.compare": {
+      "description": "Compare two targets, optionally from different recordings on the same platform. Android OnPreDraw, dp. Samples do not establish display timing.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "nodes": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 2,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            }
+          },
+          "otherRecordingId": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{32}$"
+          },
+          "recordingId": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{32}$",
+            "description": "Defaults to the newest recording."
+          },
+          "tolerance": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100
+          }
+        },
+        "required": [
+          "nodes"
+        ],
+        "additionalProperties": false
+      },
+      "provider": "touchrig",
+      "scope": "debug",
+      "writes": false
+    },
+    "android.touchrig.watch.report": {
+      "description": "Summarize motion segments, wrong-way movement, jumps and overshoot. Android OnPreDraw, dp. Samples do not establish display timing.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "recordingId": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{32}$",
+            "description": "Defaults to the newest recording."
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "provider": "touchrig",
+      "scope": "debug",
+      "writes": false
+    },
+    "android.touchrig.motion": {
+      "description": "Evaluate motion checks. Only outcome=passed is a pass. Display smoothness is not sampled. Android OnPreDraw, dp. Samples do not establish display timing.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "recordingId": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{32}$"
+          },
+          "checks": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 32,
+            "items": {
+              "type": "object"
+            }
+          }
+        },
+        "required": [
+          "recordingId",
+          "checks"
+        ],
+        "additionalProperties": false
+      },
+      "provider": "touchrig",
+      "scope": "debug",
+      "writes": false
     }
   }
 }

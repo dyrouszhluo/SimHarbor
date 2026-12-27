@@ -16,6 +16,7 @@ import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.RippleDrawable;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -36,6 +37,7 @@ import android.widget.TextView;
 import android.widget.Toast;
 import android.widget.VideoView;
 
+import androidx.media3.common.ColorInfo;
 import androidx.media3.common.MediaItem;
 import androidx.media3.common.MimeTypes;
 import androidx.media3.common.PlaybackException;
@@ -159,9 +161,10 @@ public final class EditorActivity extends Activity {
     }
 
     private void startPreview() {
-        player = new ExoPlayer.Builder(this).build();
+        player = new ExoPlayer.Builder(this, VideoInput.sources(this)).build();
         player.setVideoTextureView(surface);
         player.addListener(new Player.Listener() {
+            @Override public void onRenderedFirstFrame() { frameVideo(); }
             @Override public void onVideoSizeChanged(VideoSize size) { frameVideo(); }
             @Override public void onPlayerError(PlaybackException error) {
                 Log.e("Cutleaf", "Preview", error);
@@ -293,7 +296,14 @@ public final class EditorActivity extends Activity {
             surface.setTransform(matrix);
         }
         Paint paint = new Paint(Paint.FILTER_BITMAP_FLAG);
-        paint.setColorFilter(previewFilter(project.look()));
+        Look look = project.look();
+        boolean mono = false;
+        if (Build.VERSION.SDK_INT >= 33) {
+            var format = player.getVideoFormat();
+            mono = look.filter() == Filter.Mono && format != null && !ColorInfo.isTransferHdr(format.colorInfo);
+            surface.setRenderEffect(mono ? Mono.preview(look.matrix()) : null);
+        }
+        if (!mono) paint.setColorFilter(previewFilter(look));
         surface.setLayerPaint(paint);
     }
 

@@ -2,6 +2,7 @@ import contextlib
 import io
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -66,6 +67,50 @@ class SharedProject(TrioBase):
         self.assertTrue((self.app / "ios/BUILD.bazel").exists())
         self.assertTrue((self.app / "shared/Manrope-LICENSE.txt").exists())
         self.assertEqual(self.command("new", self.app, code=2)["error"]["code"], "ALREADY_EXISTS")
+
+    def test_read_only_templates_generate_an_editable_project(self):
+        release = self.root / "release"
+        templates = release / "templates"
+        shutil.copytree(ROOT / "templates", templates)
+        launcher = templates / "Trio/android/gradlew"
+        launcher.parent.chmod(0o700)
+        launcher.write_text("#!/bin/sh\n")
+        for path in [templates, *templates.rglob("*")]:
+            if path.is_dir():
+                self.addCleanup(path.chmod, 0o700)
+            path.chmod(0o555 if path.is_dir() or path == launcher else 0o444)
+
+        with (
+            mock.patch("simharbor.trio_project.BASE", templates / "Trio"),
+            mock.patch("simharbor.harmony.ROOT", release),
+            mock.patch("simharbor.scaffold.ROOT", release),
+        ):
+            generate(self.app, template="blank")
+
+        for path in self.app.rglob("*"):
+            self.assertTrue(path.stat().st_mode & 0o200, path)
+        self.assertEqual((self.app / "android/gradlew").stat().st_mode & 0o111, 0o111)
+        self.assertFalse((self.app / "android/app/build.gradle").stat().st_mode & 0o111)
+        page = self.app / "shared/index.html"
+        page.write_text(page.read_text().replace("Daybook", "Edited"))
+        self.assertEqual(Project.load(self.app).sync()["changed"], list(TARGETS))
+        for path in templates.rglob("*"):
+            self.assertFalse(path.stat().st_mode & 0o222, path)
+        self.assertEqual(
+            (templates / "Trio/shared/index.html").read_bytes(),
+            (ROOT / "templates/Trio/shared/index.html").read_bytes(),
+        )
+
+    def test_template_link_is_not_followed_or_published(self):
+        shared = self.root / "shared"
+        shared.mkdir()
+        (shared / "index.html").symlink_to(ROOT / "templates/Trio/shared/index.html")
+        with (
+            mock.patch("simharbor.trio_project.BASE", self.root),
+            self.assertRaisesRegex(Failure, "regular template file"),
+        ):
+            generate(self.app)
+        self.assertFalse(self.app.exists())
 
     def test_revision_drift_sync_and_idempotency(self):
         generate(self.app, name="Track", template="blank")

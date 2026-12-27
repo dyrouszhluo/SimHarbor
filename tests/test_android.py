@@ -22,6 +22,32 @@ XML = """<hierarchy>
 
 
 class CreationTests(unittest.TestCase):
+    def test_compact_motion_emulator_binds_resolution_to_private_home(self):
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            patch("simharbor.android_device.doctor", return_value={"apkReady": True, "systemImage": "image"}),
+            patch("simharbor.android_device.free_ports", return_value=(5680, 52000)),
+            patch("simharbor.android_device.run") as run,
+        ):
+            device = Device(Path(tmp))
+
+            def avd(*args, **kwargs):
+                base = Path(device.env["ANDROID_AVD_HOME"]) / (device.state["avd"] + ".avd")
+                base.mkdir()
+                (base / "config.ini").write_text("hw.lcd.width = 1080\n")
+
+            run.side_effect = avd
+            device.create(tmp, PACKAGE, apk_digest="d" * 64, compact=True)
+            config = next(device.base.rglob("config.ini")).read_text()
+            self.assertIn("hw.lcd.width=412", config)
+            self.assertIn("hw.lcd.height=892", config)
+            self.assertIn("hw.lcd.density=160", config)
+            self.assertTrue(Device(Path(tmp)).state["compact"])
+            self.assertNotIn("1080", config)
+            with self.assertRaises(Failure) as failed:
+                device.create(tmp, PACKAGE, apk_digest="d" * 64)
+            self.assertEqual(failed.exception.code, "ALREADY_EXISTS")
+
     def test_failed_avd_creation_cannot_resurrect_an_unregistered_device(self):
         with (
             tempfile.TemporaryDirectory() as tmp,

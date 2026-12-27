@@ -1,5 +1,7 @@
 # Using SimHarbor in this repository
 
+For [system motion](docs/system-motion.md), use `./scripts/system-motion ios --example --out NEW` to rehearse without a simulator. Replace `ios` with `android` or `harmony` as needed. Only a live run observes new renders. Add `--paired` to evaluate both controls in the same video frames and `--max-paired-px 1` for a one-pixel limit. Check `run.json` for the source, trace verdict and screen verdict. A fitted curve alone cannot establish display timing.
+
 For a local installation, see [standalone setup](docs/standalone.md). `./scripts/sandbox doctor` checks files without contacting any device. `status --batch-id ID` shows per-platform progress. Only the operator runs native jobs for reviewed sources. A `completed` job covers the declared steps. For Cutleaf require three `verified` jobs and `agreement.passed` in the [comparison](docs/mobile-workers.md). Never report a previous revision as the current build.
 
 For the [remote Workspace MCP](docs/cloud.md), start with `workspace_status`. Stay on the assigned branch, pin paged reads, and submit the returned revision as the next edit's base. Use `job_submit` only for authorized inspections. A completed inspection covers its declared checks. Native execution, acceptance and merges belong to the operator. Keep connection profiles out of project files and reports.

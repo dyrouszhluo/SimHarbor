@@ -13,6 +13,9 @@ namespace cutleaf {
 // Coast is a constant-rate 30 fps MP4 with stereo 48 kHz audio.
 constexpr int SourceSeconds = 8;
 constexpr int FrameRate = 30;
+constexpr int VideoScale = 90000;
+constexpr int FrameTicks = VideoScale / FrameRate;
+constexpr int AacFrames = 1024;
 constexpr int SampleRate = 48000;
 constexpr int Channels = 2;
 constexpr int SourceWidth = 1280;
@@ -48,12 +51,14 @@ struct Timeline {
         return clips.back().end;
     }
 
-    int videoFrames() const { return std::max(1, int(std::round(duration * FrameRate))); }
-    int audioFrames() const { return int(std::round(duration * SampleRate)); }
+    // Quantize once to MP4 ticks. A partial frame holds its image until the cut.
+    int videoTicks() const { return std::max(1, int(std::round(duration * VideoScale))); }
+    int videoFrames() const { return (videoTicks() + FrameTicks - 1) / FrameTicks; }
+    int audioFrames() const { return std::max(1, int(std::round(duration * SampleRate))); }
 
     int sourceFrame(int outputFrame) const
     {
-        return int(std::floor(sourceTime(outputFrame * duration / videoFrames()) * FrameRate + 1e-8));
+        return int(std::floor(sourceTime(double(outputFrame) / FrameRate) * FrameRate + 1e-8));
     }
 
     // Resample both channels at the same fractional position. Speed changes pitch.

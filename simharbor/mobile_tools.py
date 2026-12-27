@@ -28,6 +28,12 @@ def maven():
     return directory() / "android/offline-maven"
 
 
+def harmony_roots():
+    """Both layouts can live outside the checkout and the coordinator's state."""
+    base = directory()
+    return (base / "harmony", base / "harmony-6.1.1")
+
+
 if __name__ == "__main__":
     # The shell installers use the very same destination as the workers.
     try:

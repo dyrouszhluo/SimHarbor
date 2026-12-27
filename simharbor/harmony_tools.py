@@ -39,7 +39,7 @@ def tools(*, extra_roots=()):
         [Path(custom).expanduser()]
         if custom
         else [
-            mobile_tools.directory() / "harmony/command-line-tools",
+            *(base / "command-line-tools" for base in mobile_tools.harmony_roots()),
             *extra_roots,
             Path("/Applications/DevEco-Studio.app/Contents"),
             Path("/Applications/DevEco Studio.app/Contents"),

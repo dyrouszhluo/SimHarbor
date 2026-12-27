@@ -1,8 +1,45 @@
 #if DEBUG
 import Foundation
+import CoreGraphics
 #if canImport(UIKit)
 import UIKit
 #endif
+
+/// Normalized window coordinates. The sampling rectangle is recomputed on resize.
+struct WatchRegion: Sendable {
+    let values: [Double]
+
+    init() { values = [0, 0, 1, 1] }
+
+    init?(_ raw: Any) {
+        guard let numbers = raw as? [NSNumber], numbers.count == 4,
+              numbers.allSatisfy({ CFGetTypeID($0) != CFBooleanGetTypeID() && $0.doubleValue.isFinite })
+        else { return nil }
+        let rect = numbers.map { $0.doubleValue }
+        guard rect[0] >= 0, rect[1] >= 0, rect[2] > 0, rect[3] > 0,
+              rect[0] + rect[2] <= 1, rect[1] + rect[3] <= 1 else { return nil }
+        values = rect
+    }
+
+    func rect(in bounds: CGRect) -> CGRect {
+        let x = bounds.minX + CGFloat(values[0]) * bounds.width
+        let y = bounds.minY + CGFloat(values[1]) * bounds.height
+        return CGRect(x: x, y: y, width: CGFloat(values[2]) * bounds.width,
+                      height: CGFloat(values[3]) * bounds.height)
+    }
+}
+
+/// Projected bounds in window coordinates. An unclipped child can extend beyond its parent.
+struct WatchClip {
+    let visible: Bool
+    let children: CGRect
+
+    init(area: CGRect, bounds: CGRect, masksToBounds: Bool) {
+        let intersection = area.intersection(bounds)
+        visible = !intersection.isEmpty
+        children = masksToBounds ? intersection : area
+    }
+}
 
 /// Validated params of a "watch" frame.
 struct WatchRequest {
@@ -12,6 +49,7 @@ struct WatchRequest {
     let recordingId: String
     var targets: [String] = []
     var durationMs = 0
+    var region = WatchRegion()
 
     init?(op: Any?, params: Any?) {
         guard let op = op as? String, let operation = Operation(rawValue: op),
@@ -23,7 +61,7 @@ struct WatchRequest {
             if params.count != 1 { return nil }
             return
         }
-        guard Set(params.keys) == ["recordingId", "targets", "durationMs"],
+        guard Set(params.keys).isSubset(of: ["recordingId", "targets", "durationMs", "region"]),
               let targets = params["targets"] as? [String], targets.count <= 8,
               targets.allSatisfy({ target in
                   (1...256).contains(target.unicodeScalars.count)
@@ -31,6 +69,10 @@ struct WatchRequest {
               }),
               let number = params["durationMs"] as? NSNumber, CFGetTypeID(number) != CFBooleanGetTypeID(),
               let durationMs = params["durationMs"] as? Int, (100...15_000).contains(durationMs) else { return nil }
+        if let raw = params["region"] {
+            guard let area = WatchRegion(raw) else { return nil }
+            region = area
+        }
         self.targets = targets
         self.durationMs = durationMs
     }
@@ -110,7 +152,7 @@ final class LayerRecordingEncoder {
     ]
     private static let defaults = quantize(LayerValues())
 
-    private struct State {
+    private struct State: Equatable {
         let parent: Int?
         let model: [[Int64]]
         let presentation: [[Int64]]?
@@ -122,7 +164,6 @@ final class LayerRecordingEncoder {
     private let sampleLimit: Int
     private var previous: [Int: State] = [:]
     private var bytes: Int
-    private var skipped: Double?
     private var lastTime = 0.0
     private var maxWalk = 0.0
     private var totalWalk = 0.0
@@ -131,51 +172,62 @@ final class LayerRecordingEncoder {
     private(set) var isFull = false
 
     init(recordingId: String, screen: (width: Double, height: Double), scale: Double, durationMs: Int,
-         targets: [String], byteLimit: Int = maxBytes, sampleLimit: Int = maxSamples) {
+         targets: [String], region: WatchRegion = WatchRegion(),
+         byteLimit: Int = maxBytes, sampleLimit: Int = maxSamples) {
         self.byteLimit = byteLimit
         self.sampleLimit = sampleLimit
         let size = [screen.width, screen.height].map { Self.number($0, 100) }.joined(separator: ",")
         let names = targets.map(Self.quote).joined(separator: ",")
-        header = Data(("{\"type\":\"header\",\"version\":1,\"recordingId\":\(Self.quote(recordingId)),\"unit\":\"pt\","
+        let area = region.values.map { String($0) }.joined(separator: ",")
+        header = Data(("{\"type\":\"header\",\"version\":2,\"recordingId\":\(Self.quote(recordingId)),\"unit\":\"pt\","
             + "\"screen\":[\(size)],\"scale\":\(Self.number(scale, 100)),\"durationMs\":\(durationMs),"
-            + "\"targets\":[\(names)]}\n").utf8)
+            + "\"targets\":[\(names)],\"region\":[\(area)]}\n").utf8)
         bytes = header.count
     }
 
-    /// The line to append, or nil when the sample changed nothing or no longer fits.
+    /// Never diff a partial tree: omitted nodes would look like genuine removals.
     func encode(_ frame: LayerFrame) -> Data? {
-        guard !isFull else { return nil }
+        guard !isFull, !frame.truncated, frame.nodes.count <= Self.maxNodes else {
+            isFull = true
+            return nil
+        }
+        let full = samples == 0 || (samples + 1).isMultiple(of: 30)
+        var mutated = false
         var next: [Int: State] = [:]
         var added: [String] = []
         var changed: [String] = []
-        for node in frame.nodes.prefix(Self.maxNodes) {
+        for node in frame.nodes {
+            guard node.animations.count <= Self.maxAnimations else {
+                isFull = true
+                return nil
+            }
             let state = State(parent: node.parent, model: Self.quantize(node.model),
                               presentation: node.presentation.map(Self.quantize),
                               animations: Self.list(node.animations))
             next[node.id] = state
             if let old = previous[node.id] {
-                if let line = Self.change(node.id, from: old, to: state) { changed.append(line) }
+                if full {
+                    if old != state { mutated = true }
+                    added.append(Self.add(node, state))
+                } else if let line = Self.change(node.id, from: old, to: state) {
+                    changed.append(line)
+                    mutated = true
+                }
             } else {
                 added.append(Self.add(node, state))
+                mutated = true
             }
         }
         let removed = previous.filter { id, state in
             next[id] == nil && state.parent.map { previous[$0] == nil || next[$0] != nil } != false
         }.keys.sorted()
 
-        guard samples == 0 || !added.isEmpty || !changed.isEmpty || !removed.isEmpty || frame.late > 0 else {
-            account(frame)
-            skipped = frame.t
-            previous = next
-            return nil
-        }
         var line = "{\"type\":\"frame\",\"i\":\(samples),\"t\":\(Self.number(frame.t, 100))"
-        if let skipped { line += ",\"hold\":\(Self.number(skipped, 100))" }
+        if full { line += ",\"full\":true" }
         if frame.late > 0 { line += ",\"late\":\(frame.late)" }
-        if !added.isEmpty { line += ",\"add\":[\(added.joined(separator: ","))]" }
+        if full || !added.isEmpty { line += ",\"add\":[\(added.joined(separator: ","))]" }
         if !removed.isEmpty { line += ",\"remove\":[\(removed.map(String.init).joined(separator: ","))]" }
         if !changed.isEmpty { line += ",\"set\":[\(changed.joined(separator: ","))]" }
-        if frame.truncated || frame.nodes.count > Self.maxNodes { line += ",\"truncated\":true" }
         line += "}\n"
         let data = Data(line.utf8)
         guard bytes + data.count <= byteLimit - Self.footerReserve else {
@@ -184,9 +236,8 @@ final class LayerRecordingEncoder {
         }
         account(frame)
         bytes += data.count
-        skipped = nil
         previous = next
-        changedFrames += 1
+        if mutated || !removed.isEmpty { changedFrames += 1 }
         return data
     }
 
@@ -312,17 +363,25 @@ final class LayerRecordingEncoder {
 /// Encodes and appends on a private queue so the main thread only copies values.
 final class WatchWriter: @unchecked Sendable {
     static let maxBacklog = 120
-    private let queue = DispatchQueue(label: "dev.apploop.animation-watch", qos: .userInitiated)
+    // A full tree costs much more than a single target. Bound both, including
+    // the frame currently being written. Stop rather than silently skipping it.
+    static let maxQueuedNodes = 8 * LayerRecordingEncoder.maxNodes
+    private let queue: DispatchQueue
     private let lock = NSLock()
     private var pending = 0
+    private var pendingNodes = 0
+    private var committed = (samples: 0, changedFrames: 0)
+    private var closing = false
     private var finished = false
     // Owned by the queue.
     private let encoder: LayerRecordingEncoder
     private let file: FileHandle
 
-    init(encoder: LayerRecordingEncoder, file: FileHandle) throws {
+    init(encoder: LayerRecordingEncoder, file: FileHandle,
+         queue: DispatchQueue = DispatchQueue(label: "dev.apploop.animation-watch", qos: .userInitiated)) throws {
         self.encoder = encoder
         self.file = file
+        self.queue = queue
         try file.write(contentsOf: encoder.header)
     }
 
@@ -330,38 +389,63 @@ final class WatchWriter: @unchecked Sendable {
 
     /// False when the encoder has fallen too far behind.
     func append(_ frame: LayerFrame) -> Bool {
-        let accepted = lock.withLock {
-            guard pending < Self.maxBacklog else { return false }
+        lock.withLock {
+            guard !closing, pending < Self.maxBacklog,
+                  frame.nodes.count <= Self.maxQueuedNodes - pendingNodes else { return false }
             pending += 1
+            pendingNodes += frame.nodes.count
+            queue.async { [self] in write(frame) }
             return true
         }
-        guard accepted else { return false }
-        queue.async { [self] in
-            lock.withLock { pending -= 1 }
-            guard !isFinished else { return }
-            var failed = false
-            if let line = encoder.encode(frame) {
-                do { try file.write(contentsOf: line) } catch { failed = true }
-            }
-            if failed || encoder.isFull { close("limit") }
-        }
-        return true
     }
 
-    /// Returns after everything queued and the footer are written. Only the first reason counts.
+    private func write(_ frame: LayerFrame) {
+        defer {
+            lock.withLock {
+                pending -= 1
+                pendingNodes -= frame.nodes.count
+            }
+        }
+        guard !isFinished else { return }
+        if let line = encoder.encode(frame) {
+            do {
+                try file.write(contentsOf: line)
+                lock.withLock { committed = (encoder.samples, encoder.changedFrames) }
+            } catch {
+                close("limit")
+                return
+            }
+        }
+        if encoder.isFull { close("limit") }
+    }
+
+    /// Automatic stops run inside a display callback. Never wait for disk there.
+    func finishLater(_ reason: String) {
+        lock.withLock {
+            guard !closing else { return }
+            closing = true
+            queue.async { [self] in close(reason) }
+        }
+    }
+
+    /// Explicit stop must observe a complete file before returning the receipt.
     func finish(_ reason: String) {
-        queue.sync { close(reason) }
+        finishLater(reason)
+        queue.sync {}
     }
 
     func counts() -> (samples: Int, changedFrames: Int) {
-        queue.sync { (encoder.samples, encoder.changedFrames) }
+        lock.withLock { committed }
     }
 
     private func close(_ reason: String) {
         guard !isFinished else { return }
         try? file.write(contentsOf: encoder.footer(reason: reason))
         try? file.close()
-        lock.withLock { finished = true }
+        lock.withLock {
+            closing = true
+            finished = true
+        }
     }
 }
 
@@ -401,7 +485,9 @@ final class AnimationWatchRecorder: NSObject {
 
     let recordingId: String
     private let targets: [String]
+    private let region: WatchRegion
     private let durationMs: Int
+    private let refreshRate: Float
     private let writer: WatchWriter
     private let matches: [Match]
     private let entries = NSMapTable<CALayer, Entry>(
@@ -427,7 +513,7 @@ final class AnimationWatchRecorder: NSObject {
         let url = directory.appendingPathComponent(request.recordingId + ".jsonl")
         let encoder = LayerRecordingEncoder(
             recordingId: request.recordingId, screen: (screen.bounds.width, screen.bounds.height),
-            scale: screen.scale, durationMs: request.durationMs, targets: request.targets)
+            scale: screen.scale, durationMs: request.durationMs, targets: request.targets, region: request.region)
         do {
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
             try Data().write(to: url, options: .withoutOverwriting)
@@ -437,7 +523,9 @@ final class AnimationWatchRecorder: NSObject {
         }
         recordingId = request.recordingId
         targets = request.targets
+        region = request.region
         durationMs = request.durationMs
+        refreshRate = Float(screen.maximumFramesPerSecond)
         matches = request.targets.map { _ in Match() }
         super.init()
     }
@@ -445,11 +533,13 @@ final class AnimationWatchRecorder: NSObject {
     func begin() {
         start = CACurrentMediaTime()
         // Taken now so the state before the agent's next action is in the file.
-        capture(late: 0)
+        capture(at: start, late: 0)
         guard !writer.isFinished else { return }
         let proxy = WatchLinkProxy()
         proxy.recorder = self
         let link = CADisplayLink(target: proxy, selector: #selector(WatchLinkProxy.tick(_:)))
+        link.preferredFrameRateRange = CAFrameRateRange(minimum: min(60, refreshRate),
+                                                       maximum: refreshRate, preferred: refreshRate)
         link.add(to: .main, forMode: .common)
         self.link = link
         NotificationCenter.default.addObserver(
@@ -473,7 +563,11 @@ final class AnimationWatchRecorder: NSObject {
         link?.invalidate()
         link = nil
         NotificationCenter.default.removeObserver(self)
-        writer.finish(reason)
+        if reason == "limit" || reason == "duration" {
+            writer.finishLater(reason)
+        } else {
+            writer.finish(reason)
+        }
     }
 
     @objc private func enteredBackground() {
@@ -482,17 +576,20 @@ final class AnimationWatchRecorder: NSObject {
 
     func tick(_ link: CADisplayLink) {
         guard !writer.isFinished else { return finish("limit") }
+        guard link.timestamp > (lastTick?.timestamp ?? start) else { return }
         var late = 0
         if let lastTick, lastTick.interval > 0 {
             late = max(0, Int(((link.timestamp - lastTick.timestamp) / lastTick.interval).rounded()) - 1)
         }
         lastTick = (link.timestamp, link.targetTimestamp - link.timestamp)
-        capture(late: late)
+        capture(at: link.timestamp, late: late)
     }
 
-    private func capture(late: Int) {
+    private func capture(at timestamp: CFTimeInterval, late: Int) {
         now = CACurrentMediaTime()
-        let t = (now - start) * 1000
+        // Cost uses wall time. Motion uses the display clock, so a delayed
+        // callback cannot manufacture a short subsequent animation interval.
+        let t = (timestamp - start) * 1000
         guard t < Double(durationMs) else { return finish("duration") }
         walk()
         let walkMs = (CACurrentMediaTime() - now) * 1000
@@ -519,27 +616,62 @@ final class AnimationWatchRecorder: NSObject {
                 above = parent.superlayer
             }
         }
-        for window in windows { visit(window.layer, parent: nil, depth: 0, inside: targets.isEmpty) }
+        for window in windows {
+            let root = window.layer
+            let displayed = root.presentation()
+            let area = region.rect(in: (displayed ?? root).bounds)
+            visit(root, parent: nil, depth: 0, inside: targets.isEmpty,
+                  window: root, displayedWindow: displayed, area: area)
+            if truncated { break }
+        }
     }
 
-    private func visit(_ layer: CALayer, parent: Int?, depth: Int, inside: Bool) {
+    private func visit(_ layer: CALayer, parent: Int?, depth: Int, inside: Bool,
+                       window: CALayer, displayedWindow: CALayer?, area: CGRect) {
         let key = ObjectIdentifier(layer)
         let target = roots[key]
         let recorded = inside || target != nil
         guard recorded || ancestors.contains(key) else { return }
+        let presentation = layer === window ? displayedWindow : layer.presentation()
+        let shown = presentation ?? layer
+        guard !shown.isHidden, shown.opacity > 0 else { return }
+
+        // Never convert between the model and presentation trees. Core Animation applies
+        // the entire ancestor transform chain, including scroll offsets and anchor points.
+        let bounds: CGRect
+        if let presentation, let displayedWindow {
+            bounds = presentation.convert(presentation.bounds, to: displayedWindow)
+        } else {
+            bounds = layer.convert(layer.bounds, to: window)
+        }
+        let clip = WatchClip(area: area, bounds: bounds, masksToBounds: shown.masksToBounds)
+        let context = !recorded || !clip.visible
+        let view = layer.delegate as? UIView
+        let sensitive = view.map(RuntimeViewTree.isSensitive) ?? false
+        let children = sensitive || clip.children.isEmpty ? [] : layer.sublayers ?? []
+        guard !context || !children.isEmpty else { return }
         guard depth < RuntimeViewTree.maxDepth, nodes.count < LayerRecordingEncoder.maxNodes else {
             truncated = true
             return
         }
-        let view = layer.delegate as? UIView
-        let entry = entry(for: layer, parent: parent, target: target, context: !recorded)
+        let index = nodes.count
+        let selected = context ? nil : target
+        let entry = entry(for: layer, parent: parent, target: selected, context: context)
         nodes.append(LayerSample(
             id: entry.id, parent: parent, className: className(type(of: view ?? layer as AnyObject)),
-            identifier: view?.accessibilityIdentifier, target: target, context: !recorded,
-            model: Self.values(layer), presentation: layer.presentation().map(Self.values),
+            identifier: clip.visible ? view?.accessibilityIdentifier : nil, target: selected, context: context,
+            model: Self.values(layer), presentation: presentation.map(Self.values),
             animations: animations(layer, entry)))
-        if let view, RuntimeViewTree.isSensitive(view) { return }
-        for child in layer.sublayers ?? [] { visit(child, parent: entry.id, depth: depth + 1, inside: recorded) }
+        for child in children {
+            if truncated { return }
+            visit(child, parent: entry.id, depth: depth + 1, inside: recorded,
+                  window: window, displayedWindow: displayedWindow, area: clip.children)
+        }
+        // Keep a transform-only ancestor only while a visible descendant needs it.
+        if context && nodes.count == index + 1 {
+            nodes.removeLast()
+            entries.removeObject(forKey: layer)
+        }
     }
 
     /// A layer that moved, changed role or was absent from the previous walk gets a new id.
@@ -589,7 +721,11 @@ final class AnimationWatchRecorder: NSObject {
 
     private func animations(_ layer: CALayer, _ entry: Entry) -> [LayerAnimation] {
         guard let keys = layer.animationKeys(), !keys.isEmpty else { return [] }
-        return keys.prefix(LayerRecordingEncoder.maxAnimations).compactMap { key in
+        guard keys.count <= LayerRecordingEncoder.maxAnimations else {
+            truncated = true
+            return []
+        }
+        return keys.compactMap { key in
             guard let animation = layer.animation(forKey: key) else { return nil }
             // beginTime is absolute; fix the delay when the animation is first seen so it does not count down.
             if entry.delays[key]?.begin != animation.beginTime {

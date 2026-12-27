@@ -3,10 +3,8 @@
 
 using namespace cutleaf;
 
-int main()
+static void checkCrops(const Layout in, std::vector<uint8_t> &nv12)
 {
-    const Layout in{SourceWidth, SourceHeight};
-    std::vector<uint8_t> nv12(in.size(), 128);
     for (auto crop : {"16:9", "1:1", "4:3", "9:16"}) {
         const Grade grade(crop, "Vivid", 0.1);
         SoftwareEncoder encoder(grade);
@@ -19,4 +17,19 @@ int main()
         assert(delta.config == 0 && delta.size > 4);
         assert((delta.data[4] & 31) == 1); // P slice
     }
+}
+
+int main()
+{
+    const Layout in{SourceWidth, SourceHeight};
+    std::vector<uint8_t> nv12(in.size(), 128);
+    checkCrops(in, nv12);
+
+    // Exercise intra prediction on edges and residual masks at different contrasts.
+    for (int i = 0; i < in.size(); ++i) nv12[i] = uint8_t(i / 9 + (i / SourceWidth) * 3);
+    checkCrops(in, nv12);
+    for (uint32_t i = 0; i < nv12.size(); ++i) {
+        nv12[i] = uint8_t(((i * 2654435761u) ^ (i * 17798391u)) >> 24);
+    }
+    checkCrops(in, nv12);
 }

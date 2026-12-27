@@ -57,6 +57,13 @@
       </div>
       <div id="hint" role="status"></div>
     </section>
+    <section class="peaks" aria-label="定位逐帧差异">
+      <div class="intro">
+        <h2>最大画面差异</h2>
+        <p>曲线显示每组画面的平均亮度绝对差。选择一组可暂停在差异最大的帧。</p>
+      </div>
+      <div id="peaks"></div>
+    </section>
     <div class="intro">
       <h2>成片复核 <small id="checks"></small> <small id="agreement"></small></h2>
       <p>8 秒素材在 4 秒处分割，第二段末尾减去 0.5 秒。方形裁切、Mono、2 倍速，目标时长 3.75 秒。</p>
@@ -68,7 +75,8 @@
       <details>
         <summary>三端一致性判定标准</summary>
         <p class="note">检查主预览和左右两段缩略图。以像素最大和最小通道的差值衡量色度。原片各区均值至少 20，黑白预览不超过 5，缩略图不超过 8，亮度范围均至少 32。</p>
-        <p class="note">三段视频的平均帧率应在 30 ± 0.25 fps 以内。两两比较时，视频时长差不超过 34 ms，音轨时长差不超过 24 ms，亮度平均绝对误差不超过 10，相关性至少为 0.98，音量差不超过 1 dB。</p>
+        <p class="note">平均帧率应为 30 ± 0.25 fps，每端共 113 帧，含最后半帧。每帧显示时间相对 30 Hz 标准时刻、两端对应帧之间的偏差均不得超过 1 ms。视频时长差不超过 34 ms，音轨时长差不超过 24 ms，音量差不超过 1 dB。</p>
+        <p class="note">原有的 11 帧整体抽样和每一对匹配帧都要求亮度平均绝对差不超过 10，亮度相关性至少为 0.98。</p>
         <p class="note">以原片前 7.5 秒的海浪声按两倍速播放为基准，在前后 300 ms 内每 10 ms 比较一次音频包络。正数表示滞后。偏移绝对值不超过 50 ms，相关性至少为 0.9，低于 −58 dBFS 的连续静音不超过 80 ms。这些阈值只适用于本样片。</p>
       </details>
       <details>
@@ -82,7 +90,7 @@
     </div>
     <section class="block">
       <table aria-label="成片两两对比" id="pairs"></table>
-      <p class="note">各成片按自身时长等距取 11 帧，缩至 64 × 64 后比较对应像素的亮度，范围为 0 到 255。亮度差越小，采样画面越接近。采样无法证明逐帧一致，音量差也无法反映音高和波形差异。</p>
+      <p class="note">按显示时间双向就近配对，覆盖每端全部帧。另保留按成片时长等距抽取 11 帧的整体统计。画面缩至 64 × 64 后比较对应像素的亮度，范围为 0 到 255。通过容差检查不保证原分辨率逐像素相同，也不保证波形或音高相同。</p>
     </section>
   </main>
   <footer><span id="snapshot"></span><a href="comparison.json" download>下载校验数据 ↓</a></footer>

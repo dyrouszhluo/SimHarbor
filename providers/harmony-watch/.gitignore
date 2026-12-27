@@ -1,0 +1,15 @@
+.hvigor/
+.idea/
+.preview/
+.cxx/
+oh_modules/
+build/
+local.properties
+*.hap
+*.app
+*.p12
+*.p7b
+*.cer
+*.csr
+*.key
+/BuildProfile.ets

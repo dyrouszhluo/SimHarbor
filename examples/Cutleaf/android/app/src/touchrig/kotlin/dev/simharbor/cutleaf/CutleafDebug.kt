@@ -55,10 +55,17 @@ internal class CutleafDebug : Application(), EditorActivity.ObserverFactory {
                 editor.updateProject(project().filter(Project.Filter.Mono))
             }
         }
-        val bridge = AndroidRuntimeBridge.startIfOptedIn(editor, editor.intent, kit) ?: return null
+        val motion = MotionLab(editor, kit)
+        val bridge = AndroidRuntimeBridge.startIfOptedIn(editor, editor.intent, kit) ?: run {
+            motion.close()
+            return null
+        }
         return object : EditorActivity.Observer {
             override fun changed() = kit.log("editor.changed")
-            override fun close(recreating: Boolean) = bridge.stop(retainStreamConfiguration = recreating)
+            override fun close(recreating: Boolean) {
+                motion.close()
+                bridge.stop(retainStreamConfiguration = recreating)
+            }
         }
     }
 }

@@ -24,15 +24,19 @@ def settings():
     root = mobile_tools.directory()
     depot = Path(os.environ.get("SIMHARBOR_CLOUD_HOME", "~/.simharbor-cloud")).expanduser()
     depot = depot / "toolchains/harmony-6.1.1"
+    bases = (*mobile_tools.harmony_roots(), depot)
     tools = harmony_tools.tools(extra_roots=(depot / "command-line-tools",))
     image = os.getenv("SIMHARBOR_HARMONY_IMAGE_ROOT")
-    candidates = [Path(image).expanduser()] if image else [root / "harmony/images", depot / "images"]
+    candidates = [Path(image).expanduser()] if image else [base / "images" for base in bases]
     folder = next((p.resolve() for p in candidates if (p / "system-image").is_dir()), None)
     java = Path(os.getenv("JAVA_HOME") or root / "android/jdk/Contents/Home").expanduser()
     profile = os.getenv("SIMHARBOR_HARMONY_PROFILE")
-    local = depot / "profile"
-    if not profile and local.is_dir() and not local.is_symlink() and local.stat().st_uid == os.getuid():
-        profile = str(local)
+    if not profile:
+        for base in bases:
+            local = base / "profile"
+            if local.is_dir() and not local.is_symlink() and local.stat().st_uid == os.getuid():
+                profile = str(local)
+                break
     return {
         "tools": tools,
         "imageRoot": str(folder) if folder else None,

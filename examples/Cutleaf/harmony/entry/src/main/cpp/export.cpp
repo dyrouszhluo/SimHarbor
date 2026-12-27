@@ -1,4 +1,5 @@
 #include "edits.h"
+#include "mp4.h"
 #include "codec.h"
 #include "software.h"
 
@@ -55,7 +56,6 @@ void decode(const Request &req, Codec &decoder, int type, Consume consume)
     throw std::runtime_error("Missing Coast track");
 }
 
-constexpr int AacFrames = 1024;
 constexpr int PcmBytes = Channels * sizeof(int16_t);
 using Packets = std::vector<std::vector<uint8_t>>;
 
@@ -162,7 +162,7 @@ void encodeVideo(const Request &req, const Grade &grade, OH_AVFormat *target, Wr
         }
         // Consume this frame zero or more times before returning the decoder's buffer.
         while (sent < total && timeline.sourceFrame(sent) == decoded) {
-            const int64_t pts = std::llround(sent * timeline.duration * 1000000 / total);
+            const int64_t pts = std::llround(sent * 1000000.0 / FrameRate);
             const auto *src = bytes(buffer, attr.offset, in.size());
             if (encoder) {
                 encoder->process([&](OH_AVBuffer *input) {
@@ -205,7 +205,7 @@ void exportMp4(int fd, const Request &req)
     auto audio = format(OH_AVFormat_CreateAudioFormat(OH_AVCODEC_MIMETYPE_AUDIO_AAC, SampleRate, Channels));
     const Packets packets = req.muted ? Packets{} : encodeAudio(req, audio.get());
     auto video = format(OH_AVFormat_CreateVideoFormat(OH_AVCODEC_MIMETYPE_VIDEO_AVC, grade.width, grade.height));
-    OH_AVFormat_SetDoubleValue(video.get(), OH_MD_KEY_FRAME_RATE, req.timeline.videoFrames() / req.timeline.duration);
+    OH_AVFormat_SetDoubleValue(video.get(), OH_MD_KEY_FRAME_RATE, FrameRate);
 
     auto mux = own<OH_AVMuxer_Destroy>(OH_AVMuxer_Create(fd, AV_OUTPUT_FORMAT_MPEG_4), "Create MP4");
     int32_t videoTrack = -1, audioTrack = -1;
@@ -254,6 +254,7 @@ void render(const Request &request)
     if (fd < 0) throw std::runtime_error("Create temporary export");
     try {
         exportMp4(fd, request);
+        mp4::finishTiming(fd, request.timeline, request.muted);
     } catch (...) {
         close(fd);
         unlink(path.c_str());

@@ -108,6 +108,32 @@ def validate_manifest(data, name, at):
     return data
 
 
+def publication(entries):
+    """Build the exact Workspace manifest and content map without contacting a coordinator."""
+    objects, files = {}, {}
+    for key, body, mode in entries:
+        require(key not in files, "distinct workspace file names")
+        if len(body) <= 256 << 10 and b'"token"' in body and b'"url"' in body:
+            try:
+                value = parse_json(body)
+            except Failure:
+                value = None
+            if (
+                isinstance(value, dict)
+                and value.get("role") in ("worker", "owner", "agent")
+                and isinstance(value.get("token"), str)
+                and TOKEN.fullmatch(value["token"])
+            ):
+                raise Failure(
+                    "PRIVATE_PROFILE", "Move the SimHarbor profile outside the project or exclude it.", 3
+                )
+        digest = _checksum(body)
+        objects[digest] = body
+        files[key] = [digest, len(body), bool(mode)]
+    store.check_tree(files)
+    return files, objects
+
+
 class Client:
     def __init__(self, profile, *, timeout=60):
         self.profile = profile
@@ -191,27 +217,7 @@ class Client:
         )
 
     def publish(self, name, entries, *, base=None, note="Imported project"):
-        objects, files = {}, {}
-        for key, body, mode in entries:
-            require(key not in files, "distinct workspace file names")
-            if len(body) <= 256 << 10 and b'"token"' in body and b'"url"' in body:
-                try:
-                    value = parse_json(body)
-                except Failure:
-                    value = None
-                if (
-                    isinstance(value, dict)
-                    and value.get("role") in ("worker", "owner", "agent")
-                    and isinstance(value.get("token"), str)
-                    and TOKEN.fullmatch(value["token"])
-                ):
-                    raise Failure(
-                        "PRIVATE_PROFILE", "Move the SimHarbor profile outside the project or exclude it.", 3
-                    )
-            digest = _checksum(body)
-            objects[digest] = body
-            files[key] = [digest, len(body), bool(mode)]
-        store.check_tree(files)
+        files, objects = publication(entries)
         sizes = {d: len(v) for d, v in objects.items()}
         missing = self.call("workspace.missing", objects=sizes)["missing"]
         require(

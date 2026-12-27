@@ -8,6 +8,7 @@ from pathlib import Path
 from vendor.touchrig.apploop import inspect_app, stream_query, trace_tools, watch_store
 from vendor.touchrig.apploop.session_protocol import SessionError
 
+from . import watch_format
 from .common import encode, home
 from .errors import Failure, require
 
@@ -43,6 +44,8 @@ def register(cmd, catalog):
                 opts.update(action="store_true", default=None)
             elif field in ("where", "checks"):
                 opts.update(metavar="JSON", help="Inline JSON, @file or - for stdin")
+            elif field == "region":
+                opts.update(nargs=4, type=float, metavar=("LEFT", "TOP", "WIDTH", "HEIGHT"))
             elif rule["type"] == "array":
                 opts.update(nargs="+")
             else:
@@ -87,6 +90,7 @@ def validate(name, args):
         elif name == "touchrig.stream":
             stream_query.validate_query(options)
         elif name == "touchrig.watch":
+            watch_format.pop_region(options, options.get("operation"))
             watch_store.validate_query(options)
         elif name == "touchrig.timeline":
             trace_tools.options(options)
@@ -115,7 +119,7 @@ def availability(state):
 
 
 def invoke(state, name, args):
-    from . import ios_touchrig
+    from . import ios_touchrig, ios_watch
 
     if name != "touchrig.motion":
         return ios_touchrig.invoke(state, name, args)
@@ -127,7 +131,7 @@ def invoke(state, name, args):
     recording = args["recordingId"]
     try:
         data, _ = watch_store._read(ios_touchrig.recording_dir(state), recording)
-        result = motion_checks._result({"checks": args["checks"]}, motion.load(data), recording)
+        result = motion_checks._result({"checks": args["checks"]}, ios_watch.load(data), recording)
     except SessionError as exc:
         raise Failure(exc.code, str(exc), exc.exit_code) from None
     except motion.MotionError as exc:

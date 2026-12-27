@@ -1,13 +1,17 @@
 #!/bin/sh
 # Native timeline, pixel, and fallback encoder tests. No SDK or device needed.
-# Use Tests/run -fsanitize=address to exercise padded SIMD reads on arm64.
+# Run Tests/run -O3 -fsanitize=address,undefined -fno-sanitize-recover=all on arm64.
 set -eu
 cd "$(dirname "$0")"
 build="$(mktemp -d "${TMPDIR:-/tmp}/cutleaf-tests.XXXXXXXX")"
 trap 'rm -rf "$build"' EXIT
 "${CXX:-c++}" "$@" -std=c++17 -Wall -Wextra edits.cpp -o "$build/edits"
 "$build/edits"
-"${CC:-cc}" "$@" -std=c11 -O3 -DNDEBUG -fno-strict-aliasing -c ../entry/src/main/cpp/minih264.c -o "$build/avc.o"
+"${CXX:-c++}" "$@" -std=c++17 -Wall -Wextra mp4.cpp -o "$build/mp4"
+"$build/mp4"
+cpp=../entry/src/main/cpp
+"${NODE:-node}" "$cpp/prepare-avc.mjs" "$build/minih264e-patched.h"
+"${CC:-cc}" "$@" -I"$build" -std=c11 -O3 -DNDEBUG -fno-strict-aliasing -c "$cpp/minih264.c" -o "$build/avc.o"
 "${CXX:-c++}" "$@" -std=c++17 -Wall -Wextra software.cpp "$build/avc.o" -o "$build/software"
 "$build/software"
-echo 'Cutleaf timeline, pixel and H.264 tests passed'
+echo 'Cutleaf timeline, pixel, MP4 and H.264 tests passed'

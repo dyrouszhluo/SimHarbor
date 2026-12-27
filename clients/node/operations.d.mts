@@ -109,7 +109,7 @@ export interface Operations {
   /** Read live Debug SDK state. For changes supply processInstance and after=last seq. For wait also supply where (one equality) and check matched, gap and freshness. */
   'touchrig.stream': { operation: 'status' | 'snapshot' | 'changes' | 'wait'; after?: number; processInstance?: string; limit?: number; timeoutMs?: number; where?: Record<string,unknown> }
   /** Record a layer subtree frame by frame during an animation (iOS Simulator only), with model and presentation values. start, trigger the animation, then stop. report summarizes motion; frames needs node; tree needs atMs; compare needs two nodes. Reads also work after the session ends. */
-  'touchrig.watch': { operation: 'start' | 'stop' | 'status' | 'list' | 'report' | 'frames' | 'tree' | 'compare'; targets?: Array<string>; durationMs?: number; recordingId?: string; otherRecordingId?: string; node?: string; nodes?: Array<string>; atMs?: number; after?: number; limit?: number; tolerance?: number }
+  'touchrig.watch': { operation: 'start' | 'stop' | 'status' | 'list' | 'report' | 'frames' | 'tree' | 'compare'; targets?: Array<string>; durationMs?: number; recordingId?: string; otherRecordingId?: string; node?: string; nodes?: Array<string>; atMs?: number; after?: number; limit?: number; tolerance?: number; region?: Array<number> }
   /** Read recent actions, SDK changes or a retained incident. Use explain with an actionId, distinguish inferred links from explicit evidence, and check missing/gap before drawing conclusions. */
   'touchrig.timeline': { operation: 'list' | 'explain' | 'incident'; actionId?: string; after?: number; limit?: number }
   /** Check motion expectations against an existing TouchRig recording. Only outcome=passed is a pass. */
@@ -226,4 +226,22 @@ export interface Operations {
   'android.touchrig.diagnostics': { checkpointId?: string; pid?: number; limit?: number }
   /** Mark this Android package and boot before reproducing a failure. */
   'android.touchrig.diagnostics.checkpoint': Record<string,never>
+  /** Record up to eight registered targets in a Debug app. Trigger the animation after start. Android OnPreDraw, dp. Samples do not establish display timing. */
+  'android.touchrig.watch.start': { durationMs?: number; targets?: Array<string>; region?: Array<number> }
+  /** Finish and retain the recording with a motion report. Call after the animation has settled. Android OnPreDraw, dp. Samples do not establish display timing. */
+  'android.touchrig.watch.stop': { recordingId?: string }
+  /** Read the last known recording state without starting or stopping an animation. Android OnPreDraw, dp. Samples do not establish display timing. */
+  'android.touchrig.watch.status': { recordingId?: string }
+  /** List retained local recordings, newest first. Android OnPreDraw, dp. Samples do not establish display timing. */
+  'android.touchrig.watch.list': Record<string,never>
+  /** Page through one target's sampled geometry. A null model means its goal was unknown. Android OnPreDraw, dp. Samples do not establish display timing. */
+  'android.touchrig.watch.frames': { after?: number; limit?: number; node: string; recordingId?: string }
+  /** Read the watched nodes at a given time in milliseconds. Android OnPreDraw, dp. Samples do not establish display timing. */
+  'android.touchrig.watch.tree': { atMs: number; recordingId?: string }
+  /** Compare two targets, optionally from different recordings on the same platform. Android OnPreDraw, dp. Samples do not establish display timing. */
+  'android.touchrig.watch.compare': { nodes: Array<string>; otherRecordingId?: string; recordingId?: string; tolerance?: number }
+  /** Summarize motion segments, wrong-way movement, jumps and overshoot. Android OnPreDraw, dp. Samples do not establish display timing. */
+  'android.touchrig.watch.report': { recordingId?: string }
+  /** Evaluate motion checks. Only outcome=passed is a pass. Display smoothness is not sampled. Android OnPreDraw, dp. Samples do not establish display timing. */
+  'android.touchrig.motion': { recordingId: string; checks: Array<Record<string,unknown>> }
 }

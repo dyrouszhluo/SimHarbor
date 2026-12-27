@@ -1,0 +1,416 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+  <title>动画拟合与验证 · SimHarbor</title>
+  <style>
+    * { box-sizing: border-box }
+    :root {
+      --ink: #152f34; --muted: #53676c; --line: #dfe7e7; --green: #007669; --orange: #b64b09;
+      font: 14px/1.55 system-ui, -apple-system, "PingFang SC", sans-serif;
+      font-variant-numeric: tabular-nums; color: var(--ink); background: #f4f7f7;
+    }
+    body { max-width: 1130px; margin: auto; padding: 26px clamp(12px,3vw,36px) 48px; overflow-wrap: anywhere }
+    h1,h2,h3,p { margin: 0 }
+    h1 { font-size: clamp(23px,3vw,31px); letter-spacing: -.035em }
+    h2 { font-size: 17px }
+    h3 { font-size: 14px }
+    small,p,summary,.muted { font-size: 13px; color: var(--muted) }
+    header,.row,.tools,.legend { display: flex; align-items: center; gap: 10px; flex-wrap: wrap }
+    header,.row { justify-content: space-between }
+    header { margin: 5px 0 16px }
+    .brand { text-transform: uppercase; font-size: 11px; font-weight: 750; letter-spacing: .14em; color: var(--green) }
+    .brand b { margin: 0 8px; color: #9eaeae }
+    .badge { background: #ddf3eb; color: #006451; padding: 6px 14px; border-radius: 30px; font-weight: 650 }
+    .bad { color: #ab3a0e }
+    .badge.bad { background: #ffeadc }
+    section,.metrics { border: 1px solid var(--line); background: white; border-radius: 15px; margin-bottom: 14px }
+    section { padding: clamp(12px,2vw,22px) }
+    .metrics { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); padding-block: 14px }
+    .metrics div { padding-inline: clamp(10px,2vw,22px) }
+    .metrics div + div { border-left: 1px solid var(--line) }
+    .metrics strong { display: block; font-size: clamp(19px,2.6vw,26px); letter-spacing: -.035em }
+    .metrics span { font-size: 13px }
+    .metrics small { display: block }
+    .board { display: grid; grid-template-columns: minmax(250px,34%) minmax(0,1fr); margin-block: 16px; gap: 18px }
+    .lanes { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); border-radius: 11px;
+      background: #f2f6f6; min-width: 0; padding: 12px 0; text-align: center }
+    .lane { display: grid; grid-template-rows: auto 1fr auto; gap: 6px; padding: 0 8px; color: var(--green) }
+    .lane + .lane { color: var(--orange); border-left: 1px solid #d9e4e4 }
+    .lane strong { font-size: 17px }
+    .track { position: relative; min-height: 170px; background: linear-gradient(90deg,transparent calc(50% - .5px),#d8e3e2 50%,transparent calc(50% + .5px)) }
+    .ghost,.chip { position: absolute; width: min(80%,108px); aspect-ratio: 4.4; left: 50%; top: 50%; transform: translate(-50%,-50%); border-radius: 7px }
+    .ghost { border: 1px dashed currentColor; opacity: .4 }
+    .chip { background: currentColor; box-shadow: 0 3px 7px #24393916; display: grid; place-items: center }
+    .chip:after { content: ""; width: 7px; height: 7px; background: white; border-radius: 50% }
+    .legend { font-size: 12px; color: var(--muted); gap: 12px }
+    .key:before { content: ""; display: inline-block; width: 20px; border-top: 3px solid var(--green); vertical-align: middle; margin-right: 5px }
+    .key.alt:before { border-top: 3px dashed var(--orange) }
+    .key.hold:before { width: 7px; height: 7px; border-radius: 50%; border: 2px solid var(--green) }
+    canvas { display: block; width: 100%; touch-action: pan-y; cursor: crosshair }
+    #curve { height: 183px }
+    #residual { height: 97px }
+    .graphs { min-width: 0 }
+    .graphs .row, .readout { font-size: 12px; font-weight: 600; gap: 4px }
+    .readout { color: var(--orange) }
+    #seek { margin: 0; width: 100%; accent-color: var(--green); height: 28px; cursor: pointer }
+    .tools { margin-block: 6px 12px; gap: 7px }
+    button,select { font: inherit; background: white; color: var(--ink); border: 1px solid #ccdad9; border-radius: 8px;
+      min-height: 37px; padding: 5px 11px; cursor: pointer }
+    button:hover,select:hover { border-color: var(--green); background: #f3fafa }
+    button:disabled { opacity: .45; cursor: default }
+    #play { background: var(--green); color: white; border-color: var(--green); min-width: 76px }
+    #peak { color: var(--orange); border-color: #edcdb4 }
+    #time { flex: 1; font-weight: 650; white-space: nowrap; text-align: center }
+    :focus-visible { outline: 3px solid #087d9e; outline-offset: 3px }
+    .facts { border-top: 1px solid var(--line); padding-top: 12px; gap: 4px 12px }
+    .facts strong { color: var(--ink) }
+    table { width: 100%; table-layout: fixed; border-collapse: collapse; margin: 8px 0 }
+    th,td { padding: 9px 5px; border-bottom: 1px solid var(--line); text-align: right; font-size: 13px }
+    th { color: var(--muted); font-weight: 550 }
+    th:first-child,td:first-child { text-align: left }
+    .params { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 }
+    code { font: 13px/1.6 ui-monospace, monospace; user-select: all }
+    .params code { background: #eef6f5; padding: 3px 7px; border-radius: 5px }
+    details { margin-top: 12px }
+    summary { cursor: pointer; font-weight: 600; color: var(--green) }
+    #sources { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 16px; margin: 12px 0 }
+    #sources article { border-left: 3px solid var(--green); padding-left: 12px }
+    #sources article + article { border-color: var(--orange) }
+    #sources code { font-size: 11px; color: var(--muted) }
+    [hidden] { display: none !important }
+    @media (max-width: 710px) {
+      body { padding-top: 16px }
+      .board { grid-template-columns: minmax(0,1fr); gap: 12px; margin-block: 10px }
+      .track { min-height: 115px }
+      .lanes { padding: 7px 0 }
+      .lane { gap: 2px }
+      .lane strong { font-size: 14px }
+      #curve { height: 143px }
+      #residual { height: 83px }
+      #sources { grid-template-columns: minmax(0,1fr) }
+      .metrics span,.metrics small,td,th { font-size: 11px }
+      .metrics div { padding-inline: 7px }
+      .metrics { padding-block: 9px }
+      .tools { font-size: 12px; gap: 5px }
+      button,select { padding-inline: 8px }
+      #play { min-width: 62px }
+      #peak { margin-left: auto }
+      .legend { gap: 8px }
+      th,td { padding-inline: 2px }
+    }
+  </style>
+</head>
+<body>
+  <div class="brand">SimHarbor <b>/</b> Animation Watch</div>
+  <header><h1 id="title"></h1><span id="outcome" class="badge"></span></header>
+  <main>
+    <div class="metrics" id="metrics"></div>
+    <section aria-labelledby="comparison">
+      <div class="row">
+        <h2 id="comparison">同步回放</h2>
+        <div class="legend"><span class="key">系统参照</span><span class="key alt" id="alt"></span><span class="key hold" id="hold">留出样本</span></div>
+      </div>
+      <p id="explain"></p>
+      <div class="board">
+        <div class="lanes">
+          <div class="lane"><h3 id="ref"></h3><div class="track"><i class="ghost"></i><i class="ghost"></i><i class="chip"></i></div><strong id="a"></strong></div>
+          <div class="lane"><h3 id="other"></h3><div class="track"><i class="ghost"></i><i class="ghost"></i><i class="chip"></i></div><strong id="b"></strong></div>
+        </div>
+        <div class="graphs">
+          <div class="row"><span id="channel"></span><span class="muted">时间（ms）</span></div>
+          <canvas id="curve" role="img" aria-label="系统参照与对照轨的属性变化曲线"></canvas>
+          <div class="row"><span id="diff"></span><span id="error" class="readout"></span></div>
+          <canvas id="residual" role="img" aria-label="实际时间轴上的有符号残差"></canvas>
+        </div>
+      </div>
+      <input id="seek" type="range" min="0" step="any" value="0" aria-label="播放位置（毫秒）">
+      <div class="tools">
+        <button id="play">▶ 播放</button>
+        <button id="prev" aria-label="上一个系统实测样本">上一点</button>
+        <button id="next" aria-label="下一个系统实测样本">下一点</button>
+        <select id="rate" aria-label="播放速度">
+          <option value="0.1">0.1×</option><option value="0.25" selected>0.25×</option><option value="0.5">0.5×</option><option value="1">1×</option>
+        </select>
+        <span id="time"></span>
+        <button id="peak">定位最大残差</button>
+      </div>
+      <div class="row facts muted"><span id="peakText"></span><span id="rms"></span></div>
+      <p>两条轨迹都已去除静止段。按实际时间在相邻样本间做线性插值，先结束的轨迹停在末值。上一点和下一点按系统参照的实测样本步进。</p>
+    </section>
+    <section id="fit" hidden>
+      <div class="row"><h2>拟合参数</h2><strong id="family"></strong></div>
+      <div class="params" id="params"></div>
+      <table aria-label="训练和留出误差">
+        <thead><tr><th>样本组</th><th>点数</th><th>均方根误差</th><th>平均绝对误差</th><th>最大绝对误差</th></tr></thead>
+        <tbody id="scores"></tbody>
+      </table>
+      <p>训练集内部做三折交叉验证，自动选型同时考虑预测误差和参数个数。空心圆表示全程留出的系统样本，它们只用于复核。表内误差按总行程归一化。</p>
+      <details id="alternatives" hidden>
+        <summary>比较候选函数</summary>
+        <table aria-label="候选函数误差">
+          <thead><tr><th>函数</th><th>交叉验证均方根误差</th><th>留出均方根误差</th><th>留出最大误差</th></tr></thead>
+          <tbody id="rows"></tbody>
+        </table>
+      </details>
+    </section>
+    <section>
+      <h2>数据来源</h2>
+      <div id="sources"></div>
+      <p id="features"></p>
+      <p>曲线偏差按各自的运动时长和行程归一化后比较。图中残差保留实际时间和属性单位，因此会同时反映速度、时长和行程的差别。</p>
+    </section>
+  </main>
+  <script type="application/json" id="data">__MOTION_JSON__</script>
+  <script>
+    'use strict'
+    const $ = id => document.getElementById(id)
+    const data = JSON.parse($('data').textContent)
+    const { reference: ref, candidate: alt, errors, limits, model, channel, unit } = data
+    const fitting = data.mode === 'fit'
+    const other = fitting ? '拟合函数' : '回放实测'
+    const title = fitting ? '系统动画与拟合曲线' : '系统动画与回放实测'
+    const labels = { x: '水平位移', y: '垂直位移', w: '宽度变化', h: '高度变化', rotation: '旋转变化', opacity: '不透明度变化' }
+    const name = labels[channel] || channel
+    const platforms = { ios: 'iOS', android: 'Android', harmony: 'HarmonyOS', function: '函数' }
+    const platform = track => platforms[track.platform] || track.platform
+    const fmt = (n, places = 2) => String(Number(n.toFixed(places)))
+    const pct = n => fmt(n * 100, 3) + '%'
+    const amount = n => fmt(n, 3) + ' ' + unit
+    const ms = n => fmt(n, 2) + ' ms'
+    const held = new Set(data.heldIndices || [])
+    const total = Math.max(ref.durationMs, alt.durationMs)
+    const passed = data.outcome === 'passed'
+    function add(parent, tag, label) {
+      const child = document.createElement(tag)
+      child.textContent = label
+      parent.append(child)
+      return child
+    }
+    $('title').textContent = title
+    document.title = title + ' · SimHarbor'
+    $('outcome').textContent = (fitting ? '拟合' : '验证') + (passed ? '通过' : '未通过')
+    $('outcome').classList.toggle('bad', !passed)
+    $('alt').textContent = other
+    $('hold').hidden = !held.size
+    $('ref').textContent = '系统参照'
+    $('other').textContent = other
+    $('explain').textContent = '属性可视化，非真实录屏。' + (fitting ? '橙色卡片由拟合函数在实测时刻取值，尚未验证设备回放。' : '两条轨迹均来自独立采集的属性样本。')
+    $('channel').textContent = name + '（' + unit + '）'
+    $('diff').textContent = '残差（' + other + ' − 系统参照）'
+    $('peakText').textContent = '最大绝对残差 ' + amount(errors.peak) + ' · ' + ms(errors.peakMs)
+    if (Number.isFinite(limits.peak)) {
+      const over = errors.peak > limits.peak
+      $('peakText').textContent += ' · ' + (over ? '超限，限值 ' : '限值 ') + amount(limits.peak)
+      $('peakText').classList.toggle('bad', over)
+    }
+    $('rms').textContent = '均方根误差 ' + amount(errors.rmse)
+    for (const [label, value, limit, format] of [
+      ['时长差', errors.durationMs, limits.durationMs, ms],
+      ['行程差', errors.distance, limits.distance, amount],
+      ['曲线最大偏差', errors.normalizedPeak, limits.curve, pct],
+    ]) {
+      const box = add($('metrics'), 'div', '')
+      const bad = Math.abs(value) > limit
+      add(box, 'span', label)
+      add(box, 'strong', format(Math.abs(value))).classList.toggle('bad', bad)
+      add(box, 'small', (bad ? '超限 · ' : '') + '限值 ' + format(limit))
+    }
+    function row(table, cells) {
+      const tr = add($(table), 'tr', '')
+      cells.forEach(cell => add(tr, 'td', cell))
+    }
+    if (model) {
+      $('fit').hidden = false
+      $('family').textContent = model.family
+      for (const [key, value] of Object.entries(model.parameters))
+        add($('params'), 'code', key + ' = ' + value)
+      for (const [label, set] of [['训练', model.training], ['交叉验证', model.crossValidation], ['留出', model.holdout]]) {
+        if (!set) continue
+        row('scores', [label, set.count, pct(set.rmse), pct(set.meanAbs), pct(set.maxAbs)])
+      }
+      for (const item of data.candidates || []) {
+        $('alternatives').hidden = false
+        row('rows', [item.family, item.crossValidation ? pct(item.crossValidation.rmse) : '—', pct(item.holdout.rmse), pct(item.holdout.maxAbs)])
+      }
+    }
+    for (const [label, track] of [['系统参照', ref], [other, alt]]) {
+      const article = add($('sources'), 'article', '')
+      add(article, 'h3', label + ' · ' + platform(track) + ' · ' + track.node)
+      add(article, 'p', ms(track.durationMs) + ' · ' + name + ' ' + amount(track.delta) + ' · ' + track.points.length + ' 点')
+      if (track.recordingId) add(article, 'code', track.recordingId)
+    }
+
+    if (data.features) {
+      const facts = []
+      if (Number.isFinite(data.features.overshoot)) facts.push('超调量 ' + pct(data.features.overshoot))
+      if (Number.isFinite(data.features.peakSpeed)) facts.push('峰值速度 ' + amount(data.features.peakSpeed) + '/s')
+      if (facts.length) $('features').textContent = '系统参照 · ' + facts.join(' · ')
+    }
+    // The union of both sets of sample times includes every corner of the interpolated residual.
+    function value(points, t) {
+      let lo = 0, hi = points.length - 1
+      if (t >= points[hi][0]) return points[hi][1]
+      while (hi - lo > 1) {
+        const mid = (lo + hi) >> 1
+        if (points[mid][0] <= t) lo = mid
+        else hi = mid
+      }
+      const [a, x] = points[lo], [b, y] = points[hi]
+      return x + (y - x) * (t - a) / (b - a)
+    }
+    const times = [...new Set([...ref.points, ...alt.points].map(p => p[0]))].sort((a, b) => a - b)
+    const residual = times.map(t => [t, value(alt.points, t) - value(ref.points, t)])
+    const values = [...ref.points, ...alt.points].map(p => p[1])
+    const low = Math.min(0, ...values), high = Math.max(0, ...values)
+    const span = high - low || 1
+    const amplitude = Math.max(0.001, ...residual.map(p => Math.abs(p[1])))
+    const green = '#007669', orange = '#b64b09'
+    const tracks = document.querySelectorAll('.track')
+    // Non-positional channels use the same signed value scale as the plot.
+    if (channel !== 'y') $('explain').textContent += '卡片高度位置表示属性变化量。'
+    function place(element, v) {
+      const position = (v - low) / span
+      element.style.top = (14 + 72 * (channel === 'y' ? position : 1 - position)) + '%'
+    }
+    tracks.forEach((track, index) => {
+      place(track.children[0], 0)
+      place(track.children[1], index ? alt.delta : ref.delta)
+    })
+    const left = 48, right = 15
+    let time = 0, request = 0, last = 0
+    function plot(canvas, diff) {
+      const width = canvas.clientWidth, height = canvas.clientHeight
+      const scale = Math.min(devicePixelRatio || 1, 3)
+      const w = Math.max(1, width - left - right), h = height - 36
+      const ctx = canvas.getContext('2d')
+      if (canvas.width !== Math.round(width * scale) || canvas.height !== Math.round(height * scale)) {
+        canvas.width = Math.round(width * scale)
+        canvas.height = Math.round(height * scale)
+      }
+      ctx.setTransform(scale, 0, 0, scale, 0, 0)
+      ctx.clearRect(0, 0, width, height)
+      ctx.font = '11px system-ui'
+      const x = t => left + t / total * w
+      const y = v => {
+        if (diff) return 11 + h * (.5 - v / (2 * amplitude))
+        const p = (v - low) / span
+        return 11 + h * (channel === 'y' ? p : 1 - p)
+      }
+      function path(points, color, size = 1, dash = []) {
+        ctx.beginPath()
+        ctx.setLineDash(dash)
+        ctx.strokeStyle = color
+        ctx.lineWidth = size
+        for (const [a,b] of points) ctx.lineTo(a,b)
+        ctx.stroke()
+      }
+      function dot(t, v, color, radius, hollow = false) {
+        ctx.beginPath()
+        ctx.arc(x(t), y(v), radius, 0, Math.PI * 2)
+        ctx.fillStyle = hollow ? 'white' : color
+        ctx.fill()
+        ctx.setLineDash([])
+        ctx.lineWidth = 1.8
+        ctx.strokeStyle = hollow ? color : 'white'
+        ctx.stroke()
+      }
+      ctx.fillStyle = '#53676c'
+      ctx.textAlign = 'right'
+      const ticks = diff ? [-amplitude, 0, amplitude] : [low, low + span/4, low + span/2, low + 3*span/4, high]
+      for (const v of ticks) {
+        path([[left,y(v)],[left+w,y(v)]], v === 0 ? '#b2c5c5' : '#e3eaea')
+        ctx.fillText(fmt(v, diff ? 3 : 2), left - 7, y(v) + 4, left - 8)
+      }
+      const count = w < 320 ? 3 : 5
+      for (let i = 0; i <= count; i++) {
+        const t = total * i / count
+        ctx.textAlign = i === count ? 'right' : 'center'
+        ctx.fillText(fmt(t,1), x(t), height - 6)
+      }
+      if (diff) {
+        path(residual.map(([t,v]) => [x(t),y(v)]), orange, 2)
+        dot(errors.peakMs, value(residual, errors.peakMs), orange, 4, true)
+      } else {
+        for (const track of [ref,alt]) {
+          const points = track.points.map(([t,v]) => [x(t),y(v)])
+          points.push([x(total),y(track.delta)])
+          path(points, track === ref ? green : orange, track === ref ? 3 : 2.4, track === ref ? [] : [6,4])
+        }
+        for (const i of held) dot(...ref.points[i], green, 3.5, true)
+      }
+      path([[x(time),4],[x(time),h+16]], '#354950', 1.25, [3,3])
+      if (diff) dot(time, value(residual,time), orange, 4)
+      else {
+        dot(time, value(ref.points,time), green, 5.5)
+        dot(time, value(alt.points,time), orange, 3.5)
+      }
+    }
+    const seek = $('seek')
+    seek.max = total
+    function show(t) {
+      time = Math.max(0, Math.min(total, t))
+      seek.value = time
+      seek.setAttribute('aria-valuetext', ms(time))
+      $('time').textContent = fmt(time,1) + ' / ' + ms(total)
+      const a = value(ref.points,time), b = value(alt.points,time)
+      $('a').textContent = amount(a)
+      $('b').textContent = amount(b)
+      $('error').textContent = amount(b - a)
+      $('prev').disabled = time <= 0
+      $('next').disabled = time >= ref.durationMs
+      place(tracks[0].lastElementChild,a)
+      place(tracks[1].lastElementChild,b)
+      plot($('curve'),false)
+      plot($('residual'),true)
+    }
+    function pause() {
+      cancelAnimationFrame(request)
+      request = 0
+      $('play').textContent = time === total ? '↻ 重播' : '▶ 播放'
+    }
+    function jump(t) {
+      show(t)
+      pause()
+    }
+    function tick(now) {
+      show(time + Math.max(0,now - last) * Number($('rate').value))
+      last = now
+      if (time === total) pause()
+      else request = requestAnimationFrame(tick)
+    }
+    $('play').onclick = () => {
+      if (request) return pause()
+      if (time === total) show(0)
+      $('play').textContent = 'Ⅱ 暂停'
+      last = performance.now()
+      request = requestAnimationFrame(tick)
+    }
+    $('prev').onclick = () => {
+      for (let i = ref.points.length - 1; i >= 0; i--)
+        if (ref.points[i][0] < time) return jump(ref.points[i][0])
+    }
+    $('next').onclick = () => {
+      for (const [t] of ref.points) if (t > time) return jump(t)
+    }
+    $('peak').onclick = () => jump(errors.peakMs)
+    seek.oninput = () => jump(seek.valueAsNumber)
+    for (const canvas of [$('curve'), $('residual')]) {
+      const scrub = event => jump((event.clientX - canvas.getBoundingClientRect().left - left) /
+        Math.max(1,canvas.clientWidth - left - right) * total)
+      canvas.onpointerdown = event => {
+        canvas.setPointerCapture(event.pointerId)
+        scrub(event)
+      }
+      canvas.onpointermove = event => {
+        if (canvas.hasPointerCapture(event.pointerId)) scrub(event)
+      }
+    }
+    document.addEventListener('visibilitychange', () => { if (document.hidden) pause() })
+    window.addEventListener('resize', () => show(time))
+    show(0)
+  </script>
+</body>
+</html>

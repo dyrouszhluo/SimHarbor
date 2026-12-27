@@ -1474,6 +1474,17 @@
             "type": "number",
             "minimum": 0,
             "maximum": 100
+          },
+          "region": {
+            "type": "array",
+            "minItems": 4,
+            "maxItems": 4,
+            "items": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "description": "Start only. Visible window fraction [left, top, width, height]. Default is the whole window."
           }
         },
         "required": [
@@ -1487,6 +1498,7 @@
       "options": {
         "start": [
           "durationMs",
+          "region",
           "targets"
         ],
         "stop": [

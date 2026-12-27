@@ -85,7 +85,12 @@ class SandboxTests(unittest.TestCase):
             self.assertFalse(sandbox._files("borrowed"))
 
     def test_incomplete_distribution_flags_missing_offline_reports_before_running_jobs(self):
-        for absent in ("simharbor/web/native-review.css", "simharbor/web/trio-compare.js"):
+        for absent in (
+            "simharbor/web/native-review.css",
+            "simharbor/web/trio-compare.js",
+            "simharbor/sandbox_collect.py",
+            "simharbor/sandbox_project.py",
+        ):
             with (
                 self.subTest(file=absent),
                 patch.object(sandbox, "_files", side_effect=lambda *names, missing=absent: missing not in names),
@@ -93,6 +98,30 @@ class SandboxTests(unittest.TestCase):
                 report = sandbox.doctor()
                 self.assertFalse(report["checks"]["Coordinator and workers"]["found"])
                 self.assertFalse(report["ok"])
+
+    def test_local_commands_without_git_docker_or_credentials(self):
+        (self.home / "python3").symlink_to(sys.executable)
+        root = self.home / "FirstApp"
+
+        def execute(*args, code=0):
+            result = subprocess.run(
+                [sandbox.ROOT / "scripts/sandbox", *args],
+                cwd=self.home,
+                capture_output=True,
+                timeout=15,
+            )
+            self.assertEqual(result.returncode, code, result.stdout + result.stderr)
+            self.assertNotIn(b"do-not-", result.stdout + result.stderr)
+            return json.loads(result.stdout)
+
+        self.assertTrue(execute("new", root)["ok"])
+        original = execute("check", "-p", root)["data"]["digest"]
+        page = root / "shared/index.html"
+        page.write_text(page.read_text().replace("FirstApp", "Edited"))
+        self.assertEqual(execute("check", "-p", root, code=1)["error"]["code"], "ASSETS_STALE")
+        self.assertEqual(len(execute("sync", "-p", root)["data"]["changed"]), 3)
+        self.assertNotEqual(execute("check", "-p", root)["data"]["digest"], original)
+        self.assertFalse(self.cloud.exists())
 
     def test_script_runs_outside_repo_without_creating_home_state_or_exposing_secrets(self):
         # Alpine's BusyBox env does not implement -S.

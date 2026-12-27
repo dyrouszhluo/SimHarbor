@@ -1,0 +1,282 @@
+#!/usr/bin/env python3
+"""Exercise the production readers on deterministic host data. This does not measure device FPS."""
+
+import argparse
+import json
+import random
+import sys
+import time
+from pathlib import Path
+
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from simharbor import animation, ios_watch, watch_format  # noqa: E402
+from simharbor.common import encode  # noqa: E402
+from simharbor.errors import Failure  # noqa: E402
+from vendor.touchrig.apploop import motion  # noqa: E402
+
+KEY = "a" * 32
+NAMES = [f"tile{j}" for j in range(8)]
+SCENES = ("static", "sparse", "churn", "dense")
+
+
+def check(valid, message):
+    if not valid:
+        raise ValueError(message)
+
+
+def state(scene, i, ios):
+    """Independent absolute states. Missing layers get fresh Core Animation IDs when they return."""
+    current = {}
+    count = 24 if ios else 8
+    for j in range(count):
+        cycle, step = divmod(i + j, 10) if scene == "churn" else (0, 0)
+        if step == 9:
+            continue
+        move = i if scene == "dense" else i // 7 if scene == "sparse" and j == 0 else 0
+        key = cycle * count + j + 1 if ios else NAMES[j]
+        current[key] = (30 + move % 250, 30 + j * 30)
+    return current
+
+
+def flat_frame(current, selected):
+    return {
+        "nodes": {k: [*current[k], 20, 16, 1, 0] for k in selected},
+        "goals": {k: [current[k][0] + 5, current[k][1], 20, 16, 1, 0] for k in selected},
+    }
+
+
+def layer_frame(current, selected, added):
+    payload = []
+    for key in selected:
+        x, y = current[key]
+        node = {"n": key, "m": {"pos": [x + 5, y]}, "q": {"pos": [x, y]}}
+        if added:
+            node.update(p=None, c="Tile")
+            node["m"]["bounds"] = [0, 0, 20, 16]
+        payload.append(node)
+    return payload
+
+
+def generate(scene, n, ios):
+    previous, rows = {}, []
+    baseline = changed = removed = 0
+    for i in range(n):
+        current = state(scene, i, ios)
+        changed += current != previous
+        gone = sorted(previous.keys() - current.keys())
+        removed += len(gone)
+        full = i == 0 or (i + 1) % 30 == 0
+        row = {"i": i, "t": i * 7}
+        updated = [k for k, v in current.items() if previous.get(k) != v]
+        if ios:
+            row["type"] = "frame"
+            snapshot = layer_frame(current, current, True)
+            baseline += len(encode({**row, "add": snapshot})) + 1
+            if full:
+                row["add"] = snapshot
+            else:
+                for name, add in (("add", True), ("set", False)):
+                    keys = [k for k in updated if (k not in previous) == add]
+                    if keys:
+                        row[name] = layer_frame(current, keys, add)
+        else:
+            snapshot = flat_frame(current, current)
+            baseline += len(encode({"t": row["t"], **snapshot})) + 1
+            if full or updated:
+                row.update(snapshot if full else flat_frame(current, updated))
+        if full:
+            row["full"] = True
+        if gone:
+            row["remove"] = gone
+        rows.append(row)
+        previous = current
+
+    header = {"version": 2, "recordingId": KEY, "targets": [] if ios else NAMES, "region": [0, 0, 1, 1]}
+    if ios:
+        header.update(type="header", unit="pt", screen=[390, 844], scale=3, durationMs=15000)
+        footer = {
+            "type": "end",
+            "reason": "limit" if n == 2000 else "stopped",
+            "samples": n,
+            "changedFrames": changed,
+            "t": rows[-1]["t"],
+            "maxSampleMs": 0,
+            "meanSampleMs": 0,
+        }
+        baseline += len(encode(header)) + len(encode(footer)) + 2
+        data = "".join(encode(row) + "\n" for row in [header, *rows, footer])
+    else:
+        header.update(reason="limit" if n == 2000 else "stopped", frames=[])
+        baseline += len(encode(header)) - 1
+        data = encode({**header, "frames": rows})
+    return data.encode(), baseline, changed, removed
+
+
+def check_layer(rec, key, index, point):
+    model, shown = motion._state(rec, rec.nodes[key], index)
+    x, y = point
+    check(
+        model["pos"] == (x + 5, y)
+        and shown["pos"] == point
+        and model["bounds"] == shown["bounds"] == (0, 0, 20, 16),
+        f"wrong layer at {index}",
+    )
+
+
+def verify(rec, scene, n, ios, removed):
+    check(rec.samples == len(rec.lines) == len(rec.times) == n, "sample count")
+    check(rec.reason == ("limit" if n == 2000 else "stopped"), "end reason")
+    if ios:
+        check(sum(node.removed is not None for node in rec.nodes.values()) == removed, "removal count")
+    previous = {}
+    for i in range(n):
+        current = state(scene, i, ios)
+        check(rec.times[i] == i * 7 and rec.lines[i][0] == i, f"refresh {i}")
+        if ios:
+            for key in previous.keys() - current.keys():
+                check(rec.nodes[key].removed == i, f"wrong removal at {i}")
+            for key, point in current.items():
+                node = rec.nodes[key]
+                if key not in previous:
+                    check(node.added == i, f"wrong addition at {i}")
+                check_layer(rec, key, i, point)
+        else:
+            expected = flat_frame(current, current)
+            for nid, key in enumerate(NAMES, 1):
+                node = rec.nodes.get(nid)
+                if node is None or node.added > i:
+                    check(key not in current, f"missing target at {i}")
+                    continue
+                index, goal, shown = rec._series[nid][i - node.added]
+                check(index == i, "target index")
+                for value, field in ((goal, "goals"), (shown, "nodes")):
+                    actual = None if value is None else [value[k] for k in motion.CHANNELS]
+                    check(actual == expected[field].get(key), f"wrong {field} at {i}")
+        previous = current
+
+    if ios:
+        check(len(rec.nodes) == removed + len(previous), "unexpected extra layers")
+
+
+def run(platform, scene, n, probes):
+    ios = platform == "ios"
+    data, baseline, changed, removed = generate(scene, n, ios)
+    start = time.perf_counter()
+    rec = ios_watch.load(data) if ios else animation.decode(data, KEY, platform)
+    elapsed = time.perf_counter() - start
+    check(rec.footer and rec.footer["changedFrames"] == changed, "changed frame count")
+    verify(rec, scene, n, ios, removed)
+    frames = None if ios else json.loads(data)["frames"]
+    depth = 0
+    for i in probes:
+        first = watch_format.checkpoint(i)
+        check(first == max(0, (i + 1) // 30 * 30 - 1) and 0 <= i - first <= 29, "checkpoint distance")
+        depth = max(depth, i - first)
+        expected = state(scene, i, ios)
+        if ios:
+            local = ios_watch.seek(data, i)
+            check(len(local.lines) == i - first + 1 and local.times[-1] == i * 7, "seek range")
+            live = {k for k, v in local.nodes.items() if v.removed is None}
+            check(live == expected.keys(), f"seek visibility at {i}")
+            for key, point in expected.items():
+                check_layer(local, key, i - first, point)
+        else:
+            segment = list(watch_format.expand(frames[: i + 1], set(NAMES), start=first))
+            check(
+                len(segment) == i - first + 1
+                and segment[-1] == {"t": i * 7, "missed": 0, **flat_frame(expected, expected)},
+                f"seek state at {i}",
+            )
+    return {
+        "platform": platform,
+        "scene": scene,
+        "targets": 24 if ios else 8,
+        "samples": n,
+        "changedFrames": changed,
+        "removals": removed,
+        "fullBytes": baseline,
+        "v2Bytes": len(data),
+        "savedPercent": round(100 * (1 - len(data) / baseline), 2),
+        "decodeMs": round(elapsed * 1000, 3),
+        "seeks": len(probes),
+        "maxDeltas": depth,
+    }
+
+
+def ios_budget():
+    """Count compact row bytes at the node cap without constructing a huge decoded history."""
+    header = generate("static", 1, True)[0].splitlines()[0] + b"\n"
+    nodes = dict.fromkeys(range(1, motion.MAX_NODES + 1), (100, 200))
+    full = layer_frame(nodes, nodes, True)
+    first = {"type": "frame", "i": 0, "t": 0, "full": True, "add": full}
+    sample = header + encode(first).encode() + b"\n"
+    check(len(ios_watch.load(sample).nodes) == motion.MAX_NODES, "node capacity")
+    extra = dict(full[0], n=motion.MAX_NODES + 1)
+    try:
+        ios_watch.load(header + encode({**first, "add": [*full, extra]}).encode() + b"\n")
+    except motion.MotionError:
+        pass
+    else:
+        raise ValueError("excess layer accepted")
+
+    # A 1-point oscillation between x=100 and 101 keeps encoded field sizes constant.
+    full_bytes = len(encode(full)) + len(',"full":true,"add":')
+    delta_bytes = len(encode(layer_frame(nodes, nodes, False))) + len(',"set":')
+    limits = {}
+    for scene, size in (("static", 0), ("dense", delta_bytes)):
+        total = len(header) + 1024  # Swift footer reserve
+        for i in range(motion.MAX_SAMPLES):
+            total += len(encode({"type": "frame", "i": i, "t": 7 * i})) + 1
+            total += full_bytes if watch_format.full(i) else size
+            if total > motion.MAX_BYTES:
+                limits[scene] = i
+                break
+        else:
+            limits[scene] = motion.MAX_SAMPLES
+    return {
+        "nodes": motion.MAX_NODES,
+        "rejectedExtraNode": True,
+        "byteLimit": motion.MAX_BYTES,
+        "projectedSamplesWithinBudget": limits,
+    }
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--samples", type=int, default=2000, help="60 through 2000 per scene, default 2000")
+    n = parser.parse_args().samples
+    if not 60 <= n <= 2000:
+        parser.error("--samples must be 60 through 2000")
+    probes = sorted({0, 28, 29, 30, 58, 59, n - 1, *random.Random(42).sample(range(n), 24)})
+    results = []
+    for platform in ("android", "harmony", "ios"):
+        for scene in SCENES:
+            try:
+                results.append(run(platform, scene, n, probes))
+            except (Failure, ValueError, TypeError, KeyError, IndexError, AttributeError) as exc:
+                print(encode({"ok": False, "platform": platform, "scene": scene, "error": str(exc)}))
+                return 1
+    try:
+        limits = ios_budget()
+    except (ValueError, TypeError, KeyError, IndexError) as exc:
+        print(encode({"ok": False, "scene": "iosBudget", "error": str(exc)}))
+        return 1
+    print(
+        encode(
+            {
+                "ok": True,
+                "scope": "Synthetic host decode only, not device FPS",
+                "baseline": "Compact JSON, same envelope with complete state every refresh. No transport compression.",
+                "seed": 42,
+                "iosBudget": limits,
+                "results": results,
+            }
+        )
+    )
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

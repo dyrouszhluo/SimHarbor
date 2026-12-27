@@ -42,7 +42,7 @@ def parser():
     root.add_argument("--version", action="version", version=__version__)
     root.add_argument("--pretty", action="store_true", help="indent JSON results")
     commands = root.add_subparsers(dest="cmd", required=True)
-    from . import android, harmony, ios_files, scan, trio, workspace_cli
+    from . import android, harmony, ios_files, motion_compare, motion_fit, scan, trio, workspace_cli
 
     android.register(commands)
     harmony.register(commands)
@@ -59,6 +59,8 @@ def parser():
         return p
 
     rig.register(cmd, OPS)
+    motion_compare.register(cmd)
+    motion_fit.register(cmd)
     cmd("doctor", "Check the Mac toolchain", box=False)
     p = cmd("check-video", "Independently decode a short H.264 MP4 using local ffmpeg and ffprobe", box=False)
     p.add_argument("file")
@@ -286,6 +288,8 @@ def parser():
         pairing.add_argument("--android-home", help="pair an Android device using a separate SimHarbor home")
         if action == "serve":
             p.add_argument("--port", type=int, default=7411)
+            p.add_argument("--harmony-target", help="pair Animation Watch with one HDC target or @managed")
+            p.add_argument("--harmony-bundle", help="pin the HarmonyOS Debug app for Animation Watch")
             p.add_argument(
                 "--codex-cli",
                 action="store_true",
@@ -341,6 +345,14 @@ def operation(args):
 
 def handle(args, remainder):
     command = args.cmd
+    if command in ("motion-fit", "motion-verify"):
+        from . import motion_fit
+
+        return motion_fit.handle(args)
+    if command in ("motion-compare", "motion-export"):
+        from . import motion_compare
+
+        return motion_compare.compare(args) if command == "motion-compare" else motion_compare.export(args)
     if command == "workspace":
         from .workspace_cli import handle as workspace_handle
 
@@ -453,7 +465,15 @@ def handle(args, remainder):
             from .gateway import serve
 
             local = None
-            if args.android or args.android_home or args.codex_cli or args.movie is not None:
+            if (
+                args.android
+                or args.android_home
+                or args.codex_cli
+                or args.movie is not None
+                or args.harmony_target is not None
+                or args.harmony_bundle is not None
+                or (not args.device_only and "runtime" in session.state()["config"].get("touchrig", []))
+            ):
                 from .local_console import LocalConsole
 
                 require(not args.device_only, "paired tools require build access")
@@ -461,6 +481,8 @@ def handle(args, remainder):
                 local = LocalConsole(
                     session,
                     android_home=args.android_home or (home() if args.android else None),
+                    harmony_target=args.harmony_target,
+                    harmony_bundle=args.harmony_bundle,
                     movie=args.movie,
                     codex=args.codex_cli,
                 )
@@ -619,7 +641,11 @@ def main(argv=None):
             exit_code = 3 if data["result"].get("last", {}).get("status") == "blocked" else 1
         if args.cmd in ("matrix", "check-video") and not data["passed"]:
             exit_code = 1
-        if args.cmd == "motion-check" or getattr(args, "op", None) == "touchrig.motion":
+        if (
+            args.cmd in ("motion-check", "motion-compare", "motion-fit", "motion-verify")
+            or getattr(args, "op", None) in ("touchrig.motion", "android.touchrig.motion")
+            or (args.cmd in ("android", "harmony") and getattr(args, "operation", None) == "motion")
+        ):
             exit_code = {"passed": 0, "failed": 1}.get(data["outcome"], 3)
         if getattr(args, "op", None) == "android.verify" and data["phase"] != "verified":
             exit_code = 1 if data["phase"] == "failed" else 3

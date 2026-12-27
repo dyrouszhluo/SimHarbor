@@ -1,0 +1,210 @@
+{
+  "format": "simharbor-measurements/v1",
+  "scene": "160 logical units upward, system vs independent Y replay, local simulators",
+  "trials": {
+    "ios": {
+      "system": "iOS 27.3",
+      "referenceRecording": "e3983cc930e30448ea0ff5012e00a029",
+      "playbackSha256": "cb363945eb7ed4c78cfc60bf99fc37df917d29127da5a997a76ba847197ea462",
+      "model": "cubic-bezier",
+      "parameters": {
+        "x1": 0.365189738,
+        "y1": -0.01091745,
+        "x2": 0.639070499,
+        "y2": 0.987922065
+      },
+      "durationMs": 300.0,
+      "independent": {
+        "status": "passed",
+        "unit": "pt",
+        "discarded": 0,
+        "systemRepeatPeak": 0.0084,
+        "linearControlPeak": 17.99127,
+        "replayPeaks": [
+          0.3382,
+          0.3382,
+          0.33667
+        ]
+      },
+      "initialRun": {
+        "outcome": "passed",
+        "reasons": [],
+        "captureFailure": null
+      },
+      "paired": {
+        "source": "live",
+        "method": "simctl",
+        "width": 1206,
+        "height": 2622,
+        "discarded": 0,
+        "limitsPx": [
+          7.9957,
+          7.9957,
+          7.9957
+        ],
+        "peakPx": [
+          4.0177,
+          5.2472,
+          5.2472
+        ],
+        "overOnePx": 18,
+        "testedFrames": 19,
+        "exampleVideoSha256": "801e7d2addc3297c6b9729692d585f5cef9ee1abec4705d1691934cbb14d26bb"
+      }
+    },
+    "android": {
+      "system": "Android API 35",
+      "referenceRecording": "3c6d480303f7f120291206c91e55e38a",
+      "playbackSha256": "de099d0c8155f4862e772412c8ee63ddf07b42b8a9d9e47ed37ed567a3ffcd49",
+      "model": "viscous",
+      "parameters": {
+        "decay": 6.413837891
+      },
+      "durationMs": 200.0,
+      "independent": {
+        "status": "passed",
+        "unit": "dp",
+        "discarded": 2,
+        "systemRepeatPeak": 0.0,
+        "linearControlPeak": 74.667,
+        "replayPeaks": [
+          1.787,
+          1.787,
+          1.787
+        ]
+      },
+      "initialRun": {
+        "outcome": "passed",
+        "reasons": [],
+        "captureFailure": null
+      },
+      "paired": {
+        "source": "live",
+        "method": "screenrecord",
+        "width": 412,
+        "height": 892,
+        "discarded": 1,
+        "limitsPx": [
+          3.9751,
+          3.9751,
+          3.9751
+        ],
+        "peakPx": [
+          1.7674,
+          0.962,
+          0.962
+        ],
+        "overOnePx": 4,
+        "testedFrames": 12,
+        "exampleVideoSha256": "e8d976d0a8ad5191515900ba20c9520826d127458892b0bf6880e7b410e98bc4"
+      }
+    },
+    "harmony": {
+      "system": "HarmonyOS 6.1.1(24)",
+      "referenceRecording": "8a8db6d67ae94491c71ae46fa5634b85",
+      "playbackSha256": "7fbfb5cb12c28754ed4447f0f64d9d5f20dfab71259201a5957a04f36d3687e6",
+      "model": "cubic-bezier",
+      "parameters": {
+        "x1": 0.19228751,
+        "y1": 1.038642147,
+        "x2": 0.321310009,
+        "y2": 0.986017311
+      },
+      "durationMs": 752.1824,
+      "independent": {
+        "status": "passed",
+        "unit": "vp",
+        "discarded": 3,
+        "systemRepeatPeak": 0.27634,
+        "linearControlPeak": 90.87126,
+        "replayPeaks": [
+          0.28627,
+          0.28835,
+          0.28779
+        ]
+      },
+      "initialRun": {
+        "outcome": "inconclusive",
+        "reasons": [
+          "paired"
+        ],
+        "captureFailure": "WINDOW_UNAVAILABLE"
+      },
+      "paired": {
+        "source": "archived-pairs",
+        "method": "ScreenCaptureKit",
+        "width": 590,
+        "height": 1278,
+        "discarded": 0,
+        "limitsPx": [
+          5.0729,
+          5.0729,
+          5.0729
+        ],
+        "peakPx": [
+          0.6865,
+          0.6839,
+          0.6987
+        ],
+        "overOnePx": 0,
+        "testedFrames": 45,
+        "exampleVideoSha256": "e297828ac8f97a90582b4f3dae082ce736ab021a777539044941d89930255af7"
+      }
+    }
+  },
+  "iosTiming": {
+    "playbackSha256": "6c7b5d4d22838f6201e3923000e886f84b2112041fd5516403aadd7a894cf874",
+    "before": [
+      {
+        "peakPx": 33.2256,
+        "firstCrossingLagFrames": [
+          1,
+          1,
+          1
+        ]
+      },
+      {
+        "peakPx": 40.7398,
+        "firstCrossingLagFrames": [
+          1,
+          1,
+          1
+        ]
+      },
+      {
+        "peakPx": 41.9999,
+        "firstCrossingLagFrames": [
+          1,
+          1,
+          1
+        ]
+      }
+    ],
+    "after": [
+      {
+        "peakPx": 3.2019,
+        "firstCrossingLagFrames": [
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "peakPx": 5.2273,
+        "firstCrossingLagFrames": [
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "peakPx": 3.2709,
+        "firstCrossingLagFrames": [
+          0,
+          0,
+          0
+        ]
+      }
+    ]
+  }
+}

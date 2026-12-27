@@ -15,7 +15,18 @@ MAX_RECEIPTS = 128
 
 
 class LocalConsole:
-    def __init__(self, session, *, android_home=None, movie=None, codex=False, acceptance=None, transfer=False):
+    def __init__(
+        self,
+        session,
+        *,
+        android_home=None,
+        harmony_target=None,
+        harmony_bundle=None,
+        movie=None,
+        codex=False,
+        acceptance=None,
+        transfer=False,
+    ):
         require("build" in session.scopes, "local tools require build scope")
         self.session = session
         self.android = None
@@ -30,6 +41,13 @@ class LocalConsole:
             from .android_console import AndroidConsole
 
             self.android = AndroidConsole(android_home, movie=movie)
+        self.motion = None
+        if harmony_target is not None or harmony_bundle is not None or "debug" in session.scopes:
+            from .motion_console import MotionConsole
+
+            motion = MotionConsole(session, self.android, harmony_target, harmony_bundle)
+            if motion.ios or motion.android or motion.harmony:
+                self.motion = motion
         self.transfer = transfer is True and self.android is not None and self.movie is not None
         self._receipts = {}
 
@@ -39,6 +57,8 @@ class LocalConsole:
         return {
             **({"lab": True} if os.environ.get("SIMHARBOR_CUTLEAF_LAB") == "1" else {}),
             "android": self.android is not None,
+            **({"motion": True, "screenRecording": bool(media_tools)} if self.motion else {}),
+            **({"harmony": True} if self.motion and self.motion.harmony else {}),
             "acceptance": self.acceptance is not None,
             "movie": self.movie,
             "transfer": self.transfer,
@@ -53,13 +73,26 @@ class LocalConsole:
 
     @contextlib.contextmanager
     def movie_stream(self, platform):
-        from .api import CHUNK
+        from .api import CHUNK, MOTION_VIDEO
+
+        match = MOTION_VIDEO.fullmatch(platform)
+        if match:
+            with self.screen_file(*match.groups()) as (stream, digest):
+                yield os.fstat(stream.fileno()).st_size, digest, iter(lambda: stream.read(CHUNK), b"")
+            return
 
         with contextlib.ExitStack() as handles:
             with self.exported(platform) as (file, digest):
                 stream = handles.enter_context(file.open("rb"))
                 size = file.stat().st_size
             yield size, digest, iter(lambda: stream.read(CHUNK), b"")
+
+    @contextlib.contextmanager
+    def screen_file(self, platform, key):
+        self.session.state()
+        require(self.motion is not None, "Animation Watch enabled")
+        with self.motion.screens.opened(platform, key) as pair:
+            yield pair
 
     @contextlib.contextmanager
     def exported(self, platform):
@@ -164,6 +197,8 @@ class LocalConsole:
         if op == "movie.transfer":
             return self._transfer(args)
         self.session.state()
+        if self.motion and op.startswith(("motion.", "harmony.touchrig.")):
+            return self.motion.call(op, args)
         if op in ("acceptance.run", "acceptance.status") and self.acceptance is not None:
             require(not args, "host-owned checks")
             return self.acceptance.run() if op == "acceptance.run" else self.acceptance.status()

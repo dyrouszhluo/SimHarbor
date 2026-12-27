@@ -1,10 +1,16 @@
 cmake_minimum_required(VERSION 3.15)
 project(cutleaf LANGUAGES C CXX)
-file(SHA256 "${CMAKE_CURRENT_SOURCE_DIR}/vendor/minih264/minih264e.h" AVC_HASH)
-if(NOT AVC_HASH STREQUAL "2e1741fd7eebd067d44410d089f7616f7283766fe79304d202a6ee94a4f7d365")
-    message(FATAL_ERROR "Unexpected minih264e.h. See vendor/minih264/README.md")
+find_program(AVC_NODE node HINTS "$ENV{DEVECO_NODE_HOME}/bin" "$ENV{NODE_HOME}/bin")
+if(NOT AVC_NODE)
+    message(FATAL_ERROR "Node.js from the HarmonyOS toolchain is required for prepare-avc.mjs")
 endif()
-add_library(cutleaf SHARED binding.cpp export.cpp minih264.c)
+set(AVC_HEADER "${CMAKE_CURRENT_BINARY_DIR}/minih264e-patched.h")
+add_custom_command(OUTPUT "${AVC_HEADER}"
+    COMMAND "${AVC_NODE}" "${CMAKE_CURRENT_SOURCE_DIR}/prepare-avc.mjs" "${AVC_HEADER}"
+    DEPENDS prepare-avc.mjs vendor/minih264/minih264e.h
+    VERBATIM)
+add_library(cutleaf SHARED binding.cpp export.cpp minih264.c "${AVC_HEADER}")
+target_include_directories(cutleaf PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")
 target_compile_features(cutleaf PRIVATE cxx_std_17)
 target_compile_options(cutleaf PRIVATE -fexceptions -Wall -Wextra)
 set_source_files_properties(minih264.c PROPERTIES COMPILE_OPTIONS "-O3;-fno-strict-aliasing")

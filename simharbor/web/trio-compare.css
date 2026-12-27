@@ -58,6 +58,13 @@ select { color-scheme: dark; background: #2a312d; font-size: 13px; max-width: 15
 #hint.error { color: #ffdcb6 }
 .intro { margin: 29px 0 12px; align-items: baseline; flex-wrap: wrap }
 .intro p, .note { font-size: 13px; color: var(--soft) }
+#peaks { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 12px }
+#peaks button { background: white; border: 1px solid var(--rule); text-align: left; padding: 12px 16px }
+#peaks button:hover:not(:disabled) { border-color: var(--green); background: #f6fff2 }
+#peaks span { font: 12px ui-monospace, monospace; color: var(--green) }
+#peaks svg { height: 44px; margin: 7px 0; border-bottom: 1px solid var(--rule) }
+#peaks path { fill: none; stroke: var(--green); stroke-width: 1.7; vector-effect: non-scaling-stroke }
+#peaks .peak { stroke: #be5b25 }
 small { vertical-align: 2px; margin-left: 7px }
 .block { background: white; padding: 3px 18px; border-radius: 12px; border: 1px solid var(--rule) }
 table { border-collapse: collapse; width: 100%; table-layout: fixed }
@@ -87,6 +94,10 @@ footer a { white-space: nowrap }
   select { font-size: 12px; padding: 6px; max-width: 104px }
   output { font-size: 11px }
   .intro { margin-top: 21px; gap: 5px }
+  #peaks { grid-template-columns: 1fr; gap: 5px }
+  #peaks button { display: grid; grid-template-columns: 1fr 30%; align-items: center; padding: 8px; font-size: 12px }
+  #peaks svg { grid-column: 2; grid-row: 1/3; margin: 0; height: 33px }
+  #peaks span { font-size: 11px }
   .block { padding: 2px 7px }
   th, td { font-size: 11px; padding: 8px 2px }
   .note, .intro p, #hint { font-size: 12px }

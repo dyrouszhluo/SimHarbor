@@ -1,0 +1,625 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; media-src 'self' file:; base-uri 'none'; form-action 'none'">
+  <title>系统滚动复验 · SimHarbor</title>
+  <style>
+    * { box-sizing: border-box }
+    :root {
+      --ink: #152f34; --muted: #53676c; --line: #dfe7e7; --green: #007669;
+      font: 14px/1.6 system-ui, -apple-system, "PingFang SC", sans-serif;
+      font-variant-numeric: tabular-nums; color: var(--ink); background: #f4f7f7
+    }
+    [hidden] { display: none !important }
+    body { max-width: 1120px; margin: auto; padding: 28px clamp(12px,3vw,36px) 48px; overflow-wrap: anywhere }
+    h1,h2,h3,p,figure { margin: 0 }
+    h1 { font-size: clamp(23px,3vw,31px); letter-spacing: -.035em }
+    h2 { font-size: 17px }
+    h3 { font-size: 14px }
+    small,p,summary,figcaption { font-size: 13px; color: var(--muted) }
+    a { color: var(--green); text-underline-offset: 3px }
+    a:hover { color: #004e46 }
+    .row,header,.tools,nav { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 14px }
+    .row,header { justify-content: space-between }
+    header { margin-bottom: 16px }
+    .brand { text-transform: uppercase; color: var(--green); font-size: 11px; font-weight: 750; letter-spacing: .15em }
+    #warning { color: #80480f; font-weight: 650; background: #fff1d9; padding: 12px 16px; margin-bottom: 14px; border-radius: 10px }
+    .badge { display: inline-block; padding: 4px 12px; border-radius: 24px; color: #845313; background: #fff1d9; font-weight: 650 }
+    .pass { background: #ddf3eb; color: #006451 }
+    .fail { background: #ffeadf; color: #a6390b }
+    .control { background: #e8eff9; color: #305881 }
+    section,.summary { margin-bottom: 14px; padding: clamp(14px,2vw,22px); background: white; border-radius: 15px; border: 1px solid var(--line) }
+    .summary { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); padding-inline: 0 }
+    .summary > div { padding-inline: clamp(9px,2vw,22px) }
+    .summary > div + div { border-left: 1px solid var(--line) }
+    .summary strong { display: block; font-size: clamp(17px,2.3vw,24px); line-height: 1.35; margin: 5px 0 }
+    #why:not(:empty) { grid-column: 1/-1; padding: 14px 16px 0; color: var(--ink) }
+    nav,.tools,details { margin-top: 12px }
+    summary,button,select,input { cursor: pointer }
+    .params { display: flex; flex-wrap: wrap; gap: 7px; margin-block: 10px }
+    .params code { padding: 4px 10px; background: #f0f6f6; border-radius: 6px }
+    .attempt { display: grid; grid-template-columns: minmax(130px,1fr) 130px 2.55fr auto; gap: 8px 14px;
+      align-items: center; border-top: 1px solid var(--line); margin-top: 14px; padding-top: 14px }
+    .attempt > p { grid-column: 1/-1; color: #865027 }
+    .attempt small { display: block }
+    .attempt .badge { justify-self: start; font-size: 13px }
+    .attempt nav { margin-top: 0 }
+    .pair { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; margin: 14px 0 10px }
+    video { display: block; width: 100%; height: clamp(228px,49vh,470px); background: #10282d; border-radius: 10px; object-fit: contain }
+    figcaption { margin-top: 6px }
+    .tools { gap: 7px }
+    button,select { border: 1px solid #c9d9d9; border-radius: 8px; padding: 7px 10px; background: white; font: inherit; color: var(--ink) }
+    button:disabled { opacity: .5; cursor: default }
+    #play, #pairedPlay { background: var(--green); color: white; border-color: var(--green) }
+    input { width: 100%; accent-color: var(--green); margin: 8px 0 0 }
+    output { margin-left: auto; font-weight: 650 }
+    @media (max-width: 850px) {
+      .attempt { grid-template-columns: 1fr auto }
+      .attempt nav { justify-self: end }
+      .attempt .badge { justify-self: end }
+    }
+    @media (max-width: 520px) {
+      .attempt > div:nth-child(3) { grid-column: 1/-1 }
+      .attempt nav { justify-self: start }
+      .pair { gap: 6px }
+      button,select { padding: 6px 8px }
+      .summary small { font-size: 12px }
+    }
+    .inspection { display: grid; grid-template-columns: minmax(0, 36%) minmax(0,1fr); margin-top: 16px; gap: 18px; align-items: center }
+    #pairedStats { font-size: 16px }
+    #pairedReason, #pairedNotice { color: #96420e }
+    #pairedPlot { margin-top: 16px }
+    #residuals { display: block; width: 100%; height: 128px; margin-top: 6px; background: #f2f6f6; border-radius: 8px; cursor: pointer }
+    #pairedTime, #pairedValue { margin-top: 8px }
+    #pairedValue { color: var(--green) }
+    @media (max-width: 768px) {
+      .inspection { grid-template-columns: minmax(0,1fr) }
+      #pairedVideo { height: clamp(226px,40vh,380px) }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <div class="brand">SimHarbor　 /　 Motion Lab</div>
+      <h1 id="title">系统滚动复验</h1>
+      <p id="target"></p>
+    </div>
+    <div id="overall"></div>
+  </header>
+  <p id="warning" hidden>未完成录屏，以下仅为属性测量</p>
+  <div class="summary">
+    <div><small id="baselineLabel">系统重复测量</small><strong id="baseline"></strong><small id="baselineNote">system-repeat</small></div>
+    <div><small>线性反例</small><strong id="linear"></strong><small id="linearNote">预期曲线超限</small></div>
+    <div><small>复验通过</small><strong id="count"></strong><small id="countNote">独立回放轮次</small></div>
+    <p id="why"></p>
+  </div>
+  <section id="paired" hidden>
+    <div class="row"><h2 id="pairedTitle">同屏逐帧核对</h2><div id="pairedVerdict"></div></div>
+    <p id="pairedContext">左侧为系统滚动，右侧为拟合回放。取同一个原始视频帧中的两个卡片中心测量，不做时间插值、拉伸或平移。</p>
+    <nav id="pairedRounds" aria-label="同屏复验轮次"></nav>
+    <div class="inspection">
+      <figure>
+        <video id="pairedVideo" muted playsinline controls preload="metadata" aria-label="左系统，右拟合"></video>
+        <figcaption><a id="pairedMovie" href="screen-paired.mp4">原始录屏</a> <span id="pairedSource"></span></figcaption>
+      </figure>
+      <div>
+        <h3 id="pairedStats"></h3>
+        <p id="pairedLimits"></p>
+        <p id="pairedErrors"></p>
+        <p id="pairedCrossings"></p>
+        <p id="pairedReason"></p>
+        <div id="pairedPlot" hidden>
+          <div class="row"><h3>同帧残差 · 右 Y − 左 Y</h3><small id="pairedScale"></small></div>
+          <svg id="residuals" viewBox="0 0 600 140" preserveAspectRatio="none" role="img" aria-label="每个实测时间点的纵向位置差，正值表示右卡片较低"></svg>
+          <div class="row"><small id="pairedStart"></small><small>视频时间 · ms</small><small id="pairedEnd"></small></div>
+          <div class="row"><strong id="pairedTime"></strong><strong id="pairedValue"></strong></div>
+          <p id="pairedPositions"></p>
+        </div>
+        <div id="pairedTools" hidden>
+          <input type="range" id="pairedSeek" aria-label="同屏实测帧" min="0" value="0" step="1">
+          <div class="tools">
+            <button id="pairedPlay">播放</button><button id="pairedPrev">上一帧</button><button id="pairedNext">下一帧</button>
+            <select id="pairedRate" aria-label="同屏播放速度">
+              <option value="1">原速</option><option value="0.5">0.5×</option><option value="0.25">0.25×</option><option value="0.1">0.1×</option>
+            </select>
+            <button id="pairedPeak">定位峰值</button>
+          </div>
+        </div>
+        <p id="pairedNotice"></p>
+      </div>
+    </div>
+  </section>
+  <section id="screens" hidden>
+    <div class="row"><h2>全屏录制对照</h2><div id="screenVerdict"></div></div>
+    <p id="screenMethod"></p>
+    <p id="comparison"></p>
+    <p id="pixelLimits"></p>
+    <div class="pair">
+      <figure><video muted playsinline controls preload="metadata" aria-label="系统滚动"></video><figcaption></figcaption></figure>
+      <figure><video muted playsinline controls preload="metadata" aria-label="拟合回放"></video><figcaption></figcaption></figure>
+    </div>
+    <p id="syncInfo"></p>
+    <div id="player" hidden>
+      <input type="range" id="seek" aria-label="从首个位移起的毫秒数" min="0" value="0" step="any">
+      <div class="tools">
+        <button id="play">播放</button><button id="prev">上一帧</button><button id="next">下一帧</button>
+        <select id="rate" aria-label="播放速度">
+          <option value="1">原速</option><option value="0.5">0.5×</option><option value="0.25">0.25×</option>
+        </select>
+        <button id="peak">定位峰值</button><output id="time"></output>
+      </div>
+    </div>
+  </section>
+  <section id="fit" hidden>
+    <div class="row"><h2 id="model"></h2><small id="samples"></small></div>
+    <div class="params" id="parameters"></div>
+    <p id="quality"></p>
+    <p id="peaks"></p>
+    <nav id="downloads"></nav>
+    <details id="hash"><summary>回放表 SHA-256</summary><code></code></details>
+  </section>
+  <section>
+    <div class="row"><h2>属性采样与复验</h2><a href="run.json">查看 run.json</a></div>
+    <p id="limits"></p>
+    <p id="method">系统重复测量未通过时，基准证据不足。线性滚动是故意设置的反例，须判定为 failed 且原因含 curve。仅证据不足的采样会重试。</p>
+    <div id="runs"></div>
+  </section>
+  <script type="application/json" id="data">__RUN_JSON__</script>
+  <script>
+    'use strict'
+    const $ = id => document.getElementById(id)
+    const data = JSON.parse($('data').textContent)
+    const { runs, platform, model, features, limits = {} } = data
+    const unit = { ios: 'pt', android: 'dp', harmony: 'vp' }[platform] || ''
+    const finite = Number.isFinite
+    const fmt = (n, digits = 3) => finite(n) ? String(Number(n.toFixed(digits))) : '—'
+    const pct = n => finite(n) ? fmt(n * 100) + '%' : '—'
+    const status = v => ({ passed: '通过', failed: '未通过', inconclusive: '证据不足', incomplete: '未完成' }[v] || '未测')
+    const messages = new Map(Object.entries({
+      'system-variability': '系统重复测量未通过，无法确认基准稳定',
+      'playback-changed': '本次拟合的表与拍摄时使用的表不同，无法用旧录像验证新参数',
+      'reference-travel': '同屏场景需要向上滚动 160 个逻辑单位的参考',
+      'component-geometry': '快照尺寸或像素格式变化',
+      'component-order': '快照返回乱序',
+      'component-snapshot': '组件快照失败',
+      'component-capacity': '组件快照达到容量上限',
+      'Component requests or completions exceeded the timing budget.': '组件快照用时或相邻返回间隔超限',
+      peakPx: '同帧位置偏差超限', startErrorPx: '起点差超限', endErrorPx: '终点差超限',
+      'linear-control': '线性反例未能确认曲线差异', reproduction: '有复验未通过或证据不足',
+      screen: '录屏对照未通过或证据不足', reference: '参考采样未能建立可用模型', peak: '峰值偏差超限', curve: '归一化曲线偏差超限',
+      durationMs: '时长差超限', distance: '位移差超限', direction: '运动方向相反',
+      training: '训练误差超限', holdout: '留出样本误差超限',
+      'Sampling gap during motion': '运动中采样间隔超限',
+      'No unique blue card with a white center was visible.': '未能识别唯一的白点蓝卡',
+      'The initial card below the window center was not captured.': '未拍到卡片的初始位置',
+      'The card stayed at its starting position.': '卡片停留在原位',
+      'Insufficient continuous screen evidence of movement.': '连续画面不足以判断移动',
+      'No stable starting interval before the first visible movement.': '移动前缺少稳定画面',
+      'The first visible movement skipped part of the trajectory after a long hold.': '长时间静止后首次移动跳过了部分轨迹',
+      'Too few motion frames or a long gap between visible positions.': '运动帧过少或可见位置之间间隔过长',
+      'The detected card changed size.': '卡片尺寸发生变化',
+      'No stable final interval after motion.': '移动结束后缺少稳定画面',
+      'The visible card did not travel upward by the expected distance.': '卡片向上移动距离与预期不符',
+      'The same-time card position exceeds the pixel tolerance.': '同一时刻的卡片位置偏差超限',
+      'The start or end position differs.': '起止位置偏差超限',
+      'The visible motion durations differ.': '可见运动时长差超限'
+    }))
+    const reasons = row => Array.isArray(row?.reasons) ? row.reasons.map(r => messages.get(r) || r).join('，') : ''
+    function add(parent, tag, text, cls = '') {
+      const el = document.createElement(tag)
+      el.textContent = text
+      el.className = cls
+      parent.append(el)
+      return el
+    }
+    function link(parent, path, label, download = false) {
+      const a = add(parent, 'a', label)
+      a.href = path
+      if (download) a.download = ''
+    }
+    function badge(parent, value, control = false) {
+      const cls = control ? 'control' : value === 'passed' ? 'pass' : value === 'failed' ? 'fail' : ''
+      add(parent, 'span', control ? '未通过 · 符合预期' : status(value), 'badge ' + cls)
+    }
+    $('title').textContent = ({ ios: 'iOS', android: 'Android', harmony: 'HarmonyOS' }[platform] || '') + ' 系统滚动复验'
+    $('target').textContent = [data.node, 'Y 轴 · ' + unit, '每次采样最多尝试 ' + fmt(data.attemptsPerCapture) + ' 次'].join('　/　')
+    if (data.source === 'example') {
+      $('target').textContent = '离线复算 · 使用已录制的样本，未启动设备　/　' + data.node + '　/　Y 轴 · ' + unit
+    }
+    const archived = data.source === 'archived-pairs'
+    const saved = data.source === 'paired-from' || archived
+    if (saved) {
+      $('target').textContent = (archived ? '独立采集的同屏录像 · 离线复算' : '已有参考 · 新同屏实测') + '　/　' + $('target').textContent
+      $('method').textContent = (archived ? '使用相同的进度表在另一台临时模拟器单独采集，按保存的原始录像重新测量。' :
+        '本轮只拟合已有参考并测量新录屏。') + '未重跑独立属性复验、系统重测和线性反例。'
+    }
+    const expectedControl = row => row?.outcome === 'failed' && Array.isArray(row.reasons) && row.reasons.includes('curve')
+    const missingVideo = data.screenFailure || data.pairedFailure
+    $('warning').hidden = !missingVideo
+    if (data.pairedFailure && !data.screenFailure) {
+      $('warning').textContent = data.screens ? '未完成同屏录制，双屏对照单独展示。' : '未完成同屏录制，以下仅为属性测量'
+    } else if (data.screenFailure && data.paired) {
+      $('warning').textContent = '未完成双屏录制，同屏核对单独展示。'
+    }
+    messages.set('paired', data.pairedFailure ? '同屏录制失败 · ' + data.pairedFailure.code : '同屏证据不足或偏差超限')
+    if (data.pairedFailure?.code === 'WINDOW_DISPLAY') {
+      messages.set('paired', '显示器休眠，窗口视频无画面。可以单独运行 --harmony-component-video 检查应用内组件。')
+    }
+    if (saved && missingVideo) $('warning').textContent = '同屏录制未完成。已有参考的拟合不能验证新画面。'
+    if (data.screenFailure?.code) messages.set('screen', '录屏失败 · ' + data.screenFailure.code)
+    $('limits').textContent = '允许上限 · 时长差 ' + fmt(limits.durationMs) + ' ms　位移差 ' + fmt(limits.distance) +
+      ' ' + unit + '　峰值 ' + fmt(limits.peak) + ' ' + unit + '　曲线 ' + pct(limits.curve) + '　采样间隔 ' + fmt(limits.maxGapMs) + ' ms'
+    const names = /^(reference|system-repeat|linear|replay-([1-6]))-([1-6])$/
+    const latest = new Map()
+    for (const row of runs) {
+      const match = typeof row.name === 'string' && row.name.match(names)
+      const item = add($('runs'), 'article', '', 'attempt')
+      if (!match) {
+        add(item, 'p', '记录名无效，已禁用链接。')
+        continue
+      }
+      const [, key, round, attempt] = match
+      const title = { reference: '参考拟合', 'system-repeat': '系统重测', linear: '线性反例' }[key] || '复验 ' + round
+      const info = add(item, 'div', '')
+      add(info, 'h3', title + ' · 第 ' + attempt + ' 次')
+      add(info, 'small', row.name)
+      latest.set(key, row)
+      badge(item, row.outcome, key === 'linear' && expectedControl(row))
+      const error = row.errors
+      const metrics = add(item, 'div', error ? '峰值 ' + fmt(error.peak) + ' ' + unit + ' · 曲线 ' +
+        pct(error.normalizedPeak) : '无有效误差')
+      if (error) add(metrics, 'small', '时长差 ' + fmt(error.durationMs) + ' ms · 位移差 ' + fmt(error.distance) + ' ' + unit)
+      const nav = add(item, 'nav', '')
+      const report = row.outcome === 'passed' || row.outcome === 'failed'
+      const path = report ? 'index.html' : key === 'reference' ? 'fit.json' : 'verification.json'
+      link(nav, row.name + '/' + path, report ? '查看曲线' : '查看记录')
+      link(nav, row.name + '.json', '原始属性', true)
+      if (reasons(row)) add(item, 'p', reasons(row))
+    }
+    const baseline = latest.get('system-repeat')
+    const linear = latest.get('linear')
+    const replays = [...latest].filter(([key]) => key.startsWith('replay-')).map(([, row]) => row)
+    $('baseline').textContent = status(baseline?.outcome)
+    $('linear').textContent = expectedControl(linear) ? '符合预期' :
+      linear?.outcome === 'passed' ? '未检出差异' : status(linear?.outcome)
+    $('count').textContent = replays.filter(row => row.outcome === 'passed').length + ' / ' + fmt(data.repeats)
+    if (saved) {
+      $('baselineLabel').textContent = '已有参考'
+      $('baselineNote').textContent = '拟合结果'
+      $('baseline').textContent = status(data.fitOutcome)
+      $('linearNote').textContent = '本次仅做同屏检查'
+      $('count').textContent = (data.pairedAttempts || []).filter(t => t.outcome === 'passed').length + ' / ' + fmt(data.repeats)
+      $('countNote').textContent = archived ? '归档录像轮次' : '新同屏录像轮次'
+    }
+    // Older runs could accept a duration-only mismatch as the negative control.
+    const weakControl = linear && !expectedControl(linear)
+    const insufficient = missingVideo || weakControl || (saved && !data.paired) || (data.paired && data.paired.outcome !== 'passed')
+    badge($('overall'), data.outcome === 'passed' && insufficient ? 'inconclusive' : data.outcome)
+    $('why').textContent = reasons(data) || (data.outcome === 'incomplete' ? '实验尚未完成，以下为已保存记录。' :
+      weakControl ? messages.get('linear-control') : '')
+    if (data.traceOutcome) $('limits').prepend('属性判定 · ' + status(data.traceOutcome) + '　/　')
+    const ref = latest.get('reference')
+    if (model && ref?.outcome === 'passed' && ref.name === data.reference) {
+      $('fit').hidden = false
+      $('model').textContent = '拟合模型 · ' + model.family
+      $('samples').textContent = (finite(features?.durationMs) ? fmt(features.durationMs) + ' ms · ' : '') + fmt(features?.samples) + ' 个参考样本 · 行程 ' + fmt(features?.travel) + ' ' + unit
+      for (const [key, value] of Object.entries(model.parameters || {})) {
+        add($('parameters'), 'code', key + ' = ' + fmt(value, 9))
+      }
+      $('quality').textContent = '最大归一化误差 · 训练 ' + pct(model.training?.maxAbs) + '　留出 ' +
+        pct(model.holdout?.maxAbs) + '　·　三折内部交叉验证 RMSE ' + pct(model.crossValidation?.rmse)
+      const peaks = replays.map(row => row.errors?.peak).filter(finite)
+      const amount = n => finite(n) ? fmt(n, 5) + ' ' + unit : '—'
+      $('peaks').textContent = '系统重测峰值偏差 ' + amount(baseline?.errors?.peak) + '　·　最差回放峰值偏差 ' +
+        amount(Math.max(...peaks)) + '　·　回放表在对照与复验前固定'
+      if (saved) $('peaks').textContent = '按已有轨迹生成进度表。同屏录像不参与参数求解。'
+      for (const file of ['playback.json', 'SimHarborMotion.swift', 'SimHarborMotion.kt', 'SimHarborMotion.ts']) {
+        link($('downloads'), ref.name + '/' + file, file, true)
+      }
+      $('hash').hidden = !data.playbackSha256
+      $('hash').querySelector('code').textContent = data.playbackSha256
+    }
+    if (data.paired && !data.pairedFailure) {
+      const choice = new URLSearchParams(location.search).get('round')
+      let selected = data.paired
+      for (const trial of data.pairedAttempts || []) {
+        const match = typeof trial.name === 'string' && trial.name.match(/^screen-paired-([1-6])-([1-6])$/)
+        if (!match || !Array.isArray(trial.points)) continue
+        const worst = trial.name === data.paired.name
+        const text = '复验 ' + match[1] + '·' + match[2] + (worst ? '（判定依据）' : '') + ' ' +
+          (finite(trial.peakPx) ? fmt(trial.peakPx) + ' px' : status(trial.outcome))
+        if (trial.name === choice) selected = trial
+        link($('pairedRounds'), '?round=' + trial.name + '#paired', text)
+      }
+      const source = selected === data.paired ? 'screen-paired.mp4' : selected.name + '.mp4'
+      $('pairedMovie').href = source
+      showPaired(selected, source)
+    }
+    if (data.screens && !data.screenFailure) showScreens(data.screens)
+
+    function showPaired(report, source) {
+      $('paired').hidden = false
+      const video = $('pairedVideo')
+      const slider = $('pairedSeek')
+      const notice = $('pairedNotice')
+      const points = Array.isArray(report.points) ? report.points : []
+      const valid = points.length && points.every((p, i) => Array.isArray(p) && p.length === 3 &&
+        p.every(finite) && p[0] >= 0 && (!i || p[0] > points[i - 1][0]))
+      badge($('pairedVerdict'), report.outcome)
+      if (report.captureError) {
+        video.parentElement.hidden = true
+        $('pairedTitle').textContent = '组件采集无有效录像'
+        $('pairedContext').textContent = '调试应用已丢弃本轮快照。'
+        $('pairedReason').textContent = reasons(report)
+        return
+      }
+      $('pairedSource').textContent = [report.method, report.width && report.width + ' × ' + report.height,
+        finite(report.frameCount) && '检出 ' + fmt(report.detectedFrames) + '/' + fmt(report.frameCount) + ' 帧'
+      ].filter(Boolean).join(' · ')
+      if (report.component) {
+        const info = report.component
+        $('pairedTitle').textContent = 'ArkUI 组件快照逐帧核对'
+        $('pairedContext').textContent = '左侧为系统滚动，右侧为拟合回放。两者取自同一张缩放的组件快照。时间为请求时刻，数值按快照像素计。未测量屏幕合成和实际显示延迟。'
+        $('pairedMovie').textContent = '快照序列视频'
+        $('pairedSource').textContent += ' · 忙时跳过 ' + fmt(info.skippedWhileBusy) + ' 次 · 最慢请求 ' +
+          fmt(info.maxLatencyMs) + ' ms · 运动段最长返回间隔 ' + fmt(info.maxCompletionGapMs) + ' ms'
+      }
+      $('pairedStats').textContent = '峰值 ' + fmt(report.peakPx) + ' px' +
+        (finite(report.peakPtsMs) ? ' @ ' + fmt(report.peakPtsMs) + ' ms' : '') + '　RMSE ' + fmt(report.rmsePx) + ' px'
+      $('pairedLimits').textContent = '峰值上限 ' + fmt(report.limits?.peakPx) + ' px　最大帧间隔 ' +
+        fmt(report.maxGapMs) + ' ms（上限 ' + fmt(report.limits?.maxGapMs) + ' ms）'
+      if (valid && finite(report.overLimitFrames)) {
+        $('pairedLimits').textContent += '　运动段超限 ' + report.overLimitFrames + '/' + points.length + ' 帧'
+      }
+      if (Array.isArray(report.crossings) && report.crossings.length) {
+        const marks = report.crossings.map(c => {
+          const d = c.frameDifference
+          return c.percent + '% ' + (d === 0 ? '同帧' :
+            (d > 0 ? '晚' : '早') + Math.abs(d) + ' 帧（' + fmt(Math.abs(c.timeDifferenceMs)) + ' ms）')
+        })
+        $('pairedCrossings').textContent = '首次到达系统行程各位置的录像帧 · 右卡相对左卡　' + marks.join('　')
+      }
+      $('pairedErrors').textContent = [
+        finite(report.startErrorPx) && '起点差 ' + fmt(report.startErrorPx) + ' px',
+        finite(report.endErrorPx) && '终点差 ' + fmt(report.endErrorPx) + ' px',
+        finite(report.deltaSystemPx) && '左位移 ' + fmt(report.deltaSystemPx) + ' px',
+        finite(report.deltaReplayPx) && '右位移 ' + fmt(report.deltaReplayPx) + ' px'
+      ].filter(Boolean).join('　')
+      $('pairedReason').textContent = reasons(report)
+      video.onerror = () => {
+        $('pairedTools').hidden = true
+        notice.textContent = '无法读取同屏录屏，请检查 ' + source + ' 和浏览器解码支持。'
+      }
+      video.src = source
+      if (!valid) {
+        notice.textContent = '缺少有效的同帧采样点，仅可播放原始录屏。'
+        return
+      }
+      const first = points[0][0], last = points[points.length - 1][0]
+      const residuals = points.map(([, left, right]) => right - left)
+      const peakIndex = points.findIndex(([t]) => t === report.peakPtsMs)
+      const bound = Math.max(0.001, ...residuals.map(Math.abs))
+      const plot = $('residuals')
+      const x = t => last === first ? 300 : 6 + (t - first) / (last - first) * 588
+      function line(x1, y1, x2, y2, stroke, width) {
+        const node = document.createElementNS('http://www.w3.org/2000/svg', 'line')
+        for (const [key, value] of Object.entries({ x1, y1, x2, y2, stroke, 'stroke-width': width })) {
+          node.setAttribute(key, value)
+        }
+        plot.append(node)
+        return node
+      }
+      $('pairedPlot').hidden = false
+      $('pairedStart').textContent = fmt(first)
+      $('pairedEnd').textContent = fmt(last)
+      $('pairedScale').textContent = '±' + fmt(bound) + ' px'
+      line(0, 70, 600, 70, '#b3c9c9', 1)
+      points.forEach(([t], i) => {
+        const y = 70 - residuals[i] / bound * 62
+        const color = i === peakIndex ? '#b64b09' : '#007669'
+        line(x(t), 70, x(t), y, color, 3)
+        line(x(t) - 3, y, x(t) + 3, y, color, 4)
+      })
+      const cursor = line(6, 0, 6, 140, '#152f34', 1.6)
+      slider.max = points.length - 1
+      $('pairedPeak').hidden = peakIndex < 0
+      $('pairedPlay').disabled = points.length === 1
+      const nearest = t => points.reduce((best, [ms], i) =>
+        Math.abs(ms - t) < Math.abs(points[best][0] - t) ? i : best, 0)
+      function display(i) {
+        const [t, left, right] = points[i]
+        slider.value = i
+        slider.setAttribute('aria-valuetext', fmt(t) + ' ms')
+        cursor.setAttribute('visibility', 'visible')
+        cursor.setAttribute('x1', x(t))
+        cursor.setAttribute('x2', x(t))
+        $('pairedTime').textContent = fmt(t) + ' ms · ' + (i + 1) + '/' + points.length
+        $('pairedPositions').textContent = '左 Y ' + fmt(left) + ' px　右 Y ' + fmt(right) + ' px'
+        $('pairedValue').textContent = '残差 ' + fmt(residuals[i]) + ' px'
+        $('pairedPrev').disabled = i === 0
+        $('pairedNext').disabled = i === points.length - 1
+      }
+      let callback
+      function pause() {
+        if (video.cancelVideoFrameCallback && callback != null) video.cancelVideoFrameCallback(callback)
+        else cancelAnimationFrame(callback)
+        video.pause()
+        $('pairedPlay').textContent = Number(slider.value) === points.length - 1 ? '重播' : '播放'
+      }
+      function seek(i) {
+        display(i)
+        pause()
+        video.currentTime = points[i][0] / 1000
+      }
+      display(0)
+      video.onloadedmetadata = () => {
+        if (last > video.duration * 1000) {
+          notice.textContent = '采样时间超出视频时长，仅可播放原始录屏。'
+          return
+        }
+        video.controls = false
+        $('pairedTools').hidden = false
+        seek(0)
+        plot.onclick = event => {
+          const rect = plot.getBoundingClientRect()
+          const fraction = ((event.clientX - rect.left) / rect.width * 600 - 6) / 588
+          seek(nearest(first + fraction * (last - first)))
+        }
+      }
+      slider.oninput = () => seek(Number(slider.value))
+      $('pairedPrev').onclick = () => seek(Math.max(0, Number(slider.value) - 1))
+      $('pairedNext').onclick = () => seek(Math.min(points.length - 1, Number(slider.value) + 1))
+      $('pairedPeak').onclick = () => seek(peakIndex)
+      $('pairedRate').onchange = () => { video.playbackRate = Number($('pairedRate').value) }
+      function tick(time, frame) {
+        if (video.paused) return
+        const ms = (frame?.mediaTime ?? video.currentTime) * 1000
+        if (ms >= last - .001) return seek(points.length - 1)
+        const i = nearest(ms)
+        if (Math.abs(points[i][0] - ms) <= 1) display(i)
+        else {
+          cursor.setAttribute('visibility', 'hidden')
+          $('pairedTime').textContent = fmt(ms) + ' ms'
+          $('pairedValue').textContent = '该帧无实测值'
+          $('pairedPositions').textContent = ''
+        }
+        watch()
+      }
+      function watch() {
+        callback = video.requestVideoFrameCallback ? video.requestVideoFrameCallback(tick) : requestAnimationFrame(tick)
+      }
+      video.onended = () => seek(points.length - 1)
+      $('pairedPlay').onclick = async () => {
+        if (!video.paused) return seek(nearest(video.currentTime * 1000))
+        if (Number(slider.value) === points.length - 1) seek(0)
+        try {
+          notice.textContent = ''
+          await video.play()
+          if (video.paused) return
+          $('pairedPlay').textContent = '暂停'
+          watch()
+        } catch (error) {
+          if (error.name !== 'AbortError') notice.textContent = '播放中断，请重新播放或打开原始录屏。'
+        }
+      }
+    }
+
+    function showScreens({ reference = {}, candidate = {}, comparison = {} }) {
+      const bounds = comparison.limits
+      if (bounds) $('pixelLimits').textContent = '录屏上限 · 峰值 ' + fmt(bounds.peakPx) +
+        ' px　起止偏差 ' + fmt(bounds.endpointPx) + ' px　时长差 ' + fmt(bounds.durationMs) + ' ms'
+      $('screens').hidden = false
+      if (data.screenMethod) $('screenMethod').textContent = '录制方式 · ' + data.screenMethod
+      badge($('screenVerdict'), comparison.outcome)
+      const pair = [reference, candidate]
+      const videos = [...$('screens').querySelectorAll('video')]
+      const labels = ['系统滚动', '拟合回放']
+      const files = ['screen-system.mp4', 'screen-replay.mp4']
+      const peak = comparison.peakMs
+      const info = $('syncInfo')
+      const slider = $('seek')
+      const marks = (reference.points || []).map(p => p[0]).filter(t => finite(t) && t >= 0)
+      const starts = pair.map(s => s.onsetPtsMs)
+      const offsets = starts.map(t => t / 1000)
+      let active = false, playing = false, frame, end
+      $('comparison').textContent = [
+        comparison.observedOnly && '仅比较实测区间',
+        finite(comparison.peakPx) && '峰值 ' + fmt(comparison.peakPx) + ' px' + (finite(peak) ? ' @ ' + fmt(peak) + ' ms' : ''),
+        finite(comparison.rmsePx) && '均方根误差 ' + fmt(comparison.rmsePx) + ' px',
+        finite(comparison.durationDeltaMs) && '时长差 ' + fmt(comparison.durationDeltaMs) + ' ms',
+        finite(comparison.endpointDeltaPx) && '起止偏差 ' + fmt(comparison.endpointDeltaPx) + ' px',
+        reasons({ reasons: comparison.reasons?.filter(r =>
+          !reference.reasons?.some(reason => r === 'Reference: ' + reason) &&
+          !candidate.reasons?.some(reason => r === 'Replay: ' + reason)) })
+      ].filter(Boolean).join('　·　')
+      function pause() {
+        playing = false
+        cancelAnimationFrame(frame)
+        videos.forEach(v => v.pause())
+        $('play').textContent = '播放'
+      }
+      function independent(message) {
+        if (active) pause()
+        active = false
+        $('player').hidden = true
+        videos.forEach(v => { v.controls = true })
+        info.textContent = message
+      }
+      function display(t) {
+        slider.value = t
+        $('prev').disabled = t <= 0
+        $('next').disabled = t >= end
+        $('time').textContent = fmt(t) + ' / ' + fmt(end) + ' ms'
+      }
+      function seek(t) {
+        pause()
+        display(t)
+        videos.forEach((v, i) => { v.currentTime = offsets[i] + t / 1000 })
+      }
+      function tick() {
+        if (!playing) return
+        const t = Math.max(0, (videos[0].currentTime - offsets[0]) * 1000)
+        if (t >= end || videos.some(v => v.ended)) return seek(end)
+        const wanted = offsets[1] + t / 1000
+        if (!videos[1].seeking && Math.abs(videos[1].currentTime - wanted) > 0.025) videos[1].currentTime = wanted
+        display(t)
+        frame = requestAnimationFrame(tick)
+      }
+      function setup() {
+        if (active || !videos.every(v => v.readyState >= 1 && !v.error)) return
+        if (!starts.every(t => finite(t) && t >= 0)) return independent('缺少首个位移时间，两段视频可独立播放。')
+        const spans = pair.map((s, i) => s.durationMs ?? (s.endPtsMs ?? starts[i]) - starts[i])
+        end = Math.min(Math.max(...spans, ...marks), ...videos.map((v, i) => v.duration * 1000 - starts[i]))
+        if (!(end > 0)) return independent('没有共同播放区间，两段视频可独立播放。')
+        active = true
+        videos.forEach(v => { v.controls = false })
+        $('player').hidden = false
+        slider.max = end
+        $('peak').hidden = !finite(peak) || peak < 0 || peak > end
+        $('prev').hidden = $('next').hidden = !marks.length
+        info.textContent = '按各自首个可见位移对齐至 0 ms。' +
+          (marks.length ? '逐帧使用系统录屏的实测时间点。' : '')
+        seek(0)
+      }
+      videos.forEach((v, i) => {
+        const s = pair[i]
+        const caption = v.nextElementSibling
+        link(caption, files[i], labels[i])
+        caption.append(' · ' + [
+          status(s.outcome),
+          finite(s.onsetPtsMs) && '起动 ' + fmt(s.onsetPtsMs) + ' ms',
+          finite(s.deltaPx) && '位移 ' + fmt(s.deltaPx) + ' px',
+          finite(s.durationMs) && '时长 ' + fmt(s.durationMs) + ' ms',
+          finite(s.motionFrames) && '运动 ' + fmt(s.motionFrames) + ' 帧',
+          finite(s.frameCount) && '检出 ' + fmt(s.detectedFrames) + '/' + fmt(s.frameCount) + ' 帧',
+          finite(s.maxGapMs) && '最大间隔 ' + fmt(s.maxGapMs) + ' ms',
+          reasons(s)
+        ].filter(Boolean).join(' · '))
+        v.onloadedmetadata = setup
+        v.onerror = () => independent('无法读取录屏，请检查同目录下的 MP4 文件和浏览器解码支持。')
+        v.src = files[i]
+      })
+      slider.oninput = () => seek(Number(slider.value))
+      $('prev').onclick = () => seek([...marks].reverse().find(t => t < Number(slider.value) - .001) ?? 0)
+      $('next').onclick = () => seek(marks.find(t => t > Number(slider.value) + .001 && t <= end) ?? end)
+      $('peak').onclick = () => seek(peak)
+      $('rate').onchange = () => videos.forEach(v => { v.playbackRate = Number($('rate').value) })
+      $('play').onclick = async () => {
+        if (playing) return pause()
+        if (Number(slider.value) >= end) seek(0)
+        playing = true
+        $('play').textContent = '暂停'
+        try {
+          await Promise.all(videos.map(v => v.play()))
+          if (playing) tick()
+        } catch {
+          if (playing) independent('同步播放受阻，请分别播放。')
+        }
+      }
+    }
+  </script>
+</body>
+</html>

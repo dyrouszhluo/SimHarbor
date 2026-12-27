@@ -2,6 +2,8 @@
 
 在 Linux 或 macOS 上解压完整源码，进入包含 `scripts/`、`simharbor/` 和 `deploy/` 的目录。准备 Python 3.9 或更高版本。工作区、分支合并和检查任务只需要本机容器引擎，无需 Codex、外部账号、模型密钥、其他 Git 仓库或手机。TouchRig 源码随仓库提供。
 
+**没有服务也能先试。** 用 [PocketStart](sandbox-project.md) 创建应用、同步资源和检查待发布清单。用[系统动画示例](system-motion.md)里的采样文件离线生成 Swift、Kotlin、TypeScript 函数和复验报告。这两步都不需要容器。安装原生 SDK 后可在本机运行 `./scripts/system-motion` 做独立的模拟器实测。
+
 ## 生成可搬走的源码包
 
 如果已经拿到完整源码包，可直接跳到[首次启动](#首次启动)。仓库维护者在 Git 工作目录执行以下命令。打包默认读取 `HEAD`，不带尚未提交的文件。可用 `--ref` 指定完整的 Git 提交或树对象 ID。
@@ -68,7 +70,7 @@ export SIMHARBOR_ENGINE_HOME="$SIMHARBOR_CLOUD_HOME"
 | 视频解码与验收 | 安装 FFmpeg 和 ffprobe，或在 Apple Silicon 上运行 `./scripts/setup-media`。 |
 | TouchRig | 用 `./scripts/check-touchrig` 离线核验随附版本。应用端还需集成对应的 Debug SDK，见 [TouchRig](touchrig.md)。 |
 
-HarmonyOS Worker 会在所选云端配置目录下查找 `toolchains/harmony-6.1.1/command-line-tools` 和 `toolchains/harmony-6.1.1/images`。未设置 `JAVA_HOME` 时可使用移动工具目录里的 `android/jdk/Contents/Home`。已有外部安装时，在执行原生任务的终端内显式指定位置。
+HarmonyOS Worker 依次检查移动工具目录下的 `harmony/`、`harmony-6.1.1/` 和云端配置目录下的 `toolchains/harmony-6.1.1/`，查找 `command-line-tools/`、`images/` 和本机用户拥有的 `profile/`。因此可以在切换 `SIMHARBOR_CLOUD_HOME` 后继续使用原来的 `SIMHARBOR_MOBILE_TOOLS`。未设置 `JAVA_HOME` 时可使用移动工具目录里的 `android/jdk/Contents/Home`。也可在执行原生任务的终端内显式指定位置。
 
 ```sh
 export SIMHARBOR_HARMONY_TOOLS="/path/to/command-line-tools"
@@ -102,24 +104,22 @@ export SIMHARBOR_MOBILE_TOOLS="$HOME/.simharbor-cloud/toolchains"
 
 ## 从零开发一个三端应用
 
-先运行 `up`，下面的命令均在同一仓库根目录执行。此例使用仓库自带的空白模板。应用名决定 Android 和 HarmonyOS 的包名，先保留 `PocketStart`，后续改名时同步修改任务文件。
+先运行 `up`，下面的命令均在同一仓库根目录执行。此例使用仓库自带的空白模板。创建时生成 `sandbox.json`。请先查看 `plan.json` 和源码，确认可以交给服务。需要更改应用名或只运行部分平台时，见[本地项目指南](sandbox-project.md)。
 
 ```sh
 demo="$(mktemp -d)"
-./harbor trio new "$demo/PocketStart" --name PocketStart --template blank
-./harbor trio check "$demo/PocketStart"
-./scripts/sandbox run --project "$demo/PocketStart" \
-  --spec examples/cloud/ios-starter.json \
-  --spec examples/cloud/android-starter.json \
-  --spec examples/cloud/harmony-starter.json \
-  --allow-harmony-window --allow-unsigned-emulator --out "$demo/first"
+./scripts/sandbox new "$demo/PocketStart" --name PocketStart
+./scripts/sandbox check -p "$demo/PocketStart" --files > "$demo/plan.json"
+digest="$(python3 -c 'import json,sys; print(json.load(sys.stdin)["data"]["digest"])' < "$demo/plan.json")"
+./scripts/sandbox run -p "$demo/PocketStart" --expect "$digest" --out "$demo/first" \
+  --allow-harmony-window --allow-unsigned-emulator
 ```
 
-三个原生壳使用同一份本地网页。任务先进入调试器，读取调用栈，恢复并分离，然后等待 Start，点击一次，确认 Ready。每份 `--spec` 只控制一个平台。暂时没有某个 SDK 时，删除那一端的参数即可。仅启用需要的鸿蒙选项。首次启动该版本的 Emulator 前请按厂商流程自行阅读与接受适用协议，SimHarbor 不代为接受。
+三个原生壳使用同一份本地网页。任务先进入调试器，读取调用栈，恢复并分离，然后等待 Start，点击一次，确认 Ready。只跑 iOS 时请在 `check` 和 `run` 中都加入 `--platform ios`，移除鸿蒙选项。仅启用需要的鸿蒙选项。首次启动该版本的 Emulator 前请按厂商流程自行阅读与接受适用协议，SimHarbor 不代为接受。
 
 用浏览器打开 `$demo/first/index.html`。每台设备的 `receipt.json`、`screen.png` 和可选的 `debug.json`、`touchrig.json` 放在各自子目录。`completed` 表示任务声明的步骤通过，未请求的测试和调试不会计分。没有提供 `steps` 的启动检查不能证明具体功能可用。想验证跨端音画一致性，请运行[完整原生剪辑案例](mobile-workers.md)。
 
-下一轮可以先编辑模板的共享页面，再执行 `./harbor trio sync "$demo/PocketStart"` 和 `./harbor trio check "$demo/PocketStart"`。若界面文字或操作变化，记得同步修改对应任务中的断言。复制上面的 `run` 命令，将输出目录换成 `"$demo/second"`。
+下一轮可以先编辑模板的共享页面，再执行 `./scripts/sandbox sync -p "$demo/PocketStart"`。重新运行上面生成 `plan.json` 和 `digest` 的两条命令。若界面文字或操作变化，记得同步修改对应任务中的断言。复制上面的 `run` 命令，将输出目录换成 `"$demo/second"`。
 
 ## 接入已有项目
 

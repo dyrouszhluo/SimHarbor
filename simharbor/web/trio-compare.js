@@ -34,11 +34,8 @@ const videos = panes.map(p => p.video);
 const clock = videos[0];
 const seek = $("seek");
 const duration = Math.min(...outputs.map(o => o.media.duration));
-const rate = fps(outputs[0]);
-const useRate = rate > 0 && rate <= 240;
-const frame = 1 / (useRate ? rate : 30);
-const instructions = "按最短视频时长同步播放，步进以" + (useRate ? " iOS 平均帧率" : "每秒 30 帧") +
-  "为准。可单独监听任一音轨。";
+const timestamps = ids.map(id => data.platforms[id].frames.ptsUs.map(t => t / 1e6));
+const instructions = "按最短视频时长同步播放，逐帧步进使用 iOS 实测时间戳。可单独监听任一音轨。";
 let running = false, cycle = 0, animation = 0, failure = "";
 seek.max = duration;
 function showPosition(t) {
@@ -74,6 +71,7 @@ function loop() {
 }
 function failed() {
   stop();
+  for (const button of document.querySelectorAll("#peaks button")) button.disabled = true;
   failure = "浏览器无法同步播放。请确认文件夹完整，并用 MP4 链接单独检查视频。";
   if (!$("transport").hidden) {
     $("hint").textContent = failure;
@@ -102,24 +100,32 @@ function scrub(t) {
   stop();
   align(t);
 }
+function step(direction) {
+  const times = timestamps[0];
+  const end = times.findIndex(t => t > clock.currentTime + .00001);
+  const at = clock.currentTime >= duration ? times.length : (end < 0 ? times.length : end) - 1;
+  const next = at + direction;
+  scrub(next < 0 ? 0 : next >= times.length ? duration : times[next] + .00001);
+}
 seek.oninput = () => scrub(seek.valueAsNumber);
-$("prev").onclick = () => scrub(clock.currentTime - frame);
-$("next").onclick = () => scrub(clock.currentTime + frame);
+$("prev").onclick = () => step(-1);
+$("next").onclick = () => step(1);
 $("sound").onchange = () => {
   for (const { key, video } of panes) video.muted = key !== $("sound").value;
 };
 document.addEventListener("visibilitychange", () => { if (document.hidden) stop(); });
 
 function ready() {
-  if (videos.every(v => v.readyState >= 1 && Number.isFinite(v.duration))) {
-    for (const control of [seek, $("play"), $("prev"), $("next")]) control.disabled = false;
+  if (!failure && videos.every(v => v.readyState >= 1 && Number.isFinite(v.duration))) {
+    for (const control of [seek, $("play"), $("prev"), $("next"), ...document.querySelectorAll("#peaks button")]) {
+      control.disabled = false;
+    }
   }
 }
 for (const video of videos) {
   video.addEventListener("loadedmetadata", ready);
   video.addEventListener("error", failed);
 }
-ready();
 showPosition(0);
 $("hint").textContent = instructions;
 for (const button of document.querySelectorAll("nav button")) {
@@ -168,13 +174,67 @@ function metric(label, render) {
 function proof(label, render) {
   row("proof", label, outputs.map((p, i) => render(p, ids[i])));
 }
+
+function plot(rows, peak, scale) {
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("viewBox", "0 0 240 44");
+  svg.setAttribute("preserveAspectRatio", "none");
+  svg.setAttribute("aria-hidden", "true");
+  const x = i => 2 + i * 236 / Math.max(1, rows.length - 1);
+  const y = row => 41 - row.lumaMae * 38 / scale;
+  function draw(d, type) {
+    const path = document.createElementNS(svg.namespaceURI, "path");
+    path.setAttribute("d", d);
+    path.setAttribute("class", type);
+    svg.append(path);
+  }
+  draw("M" + rows.map((r, i) => x(i) + " " + y(r)).join("L"), "trace");
+  draw("M" + x(peak) + " 1V43", "peak");
+  return svg;
+}
+
+// Seek inside both matched frames. When a dropped frame leaves no overlap,
+// hold the two selected frames separately and keep the third near the pair.
+function jump(pair, row) {
+  document.querySelector("nav [data-stage=movie]").click();
+  const match = [[ids.indexOf(pair.left), row.left], [ids.indexOf(pair.right), row.right]];
+  const start = Math.max(...match.map(([k, i]) => timestamps[k][i]));
+  const end = Math.min(...match.map(([k, i]) => timestamps[k][i + 1] ?? outputs[k].media.duration));
+  scrub(start < end ? (start + end) / 2 : start);
+  if (start >= end) {
+    for (const [k, i] of match) videos[k].currentTime = timestamps[k][i] + .00001;
+  }
+  $("hint").textContent = match.map(([k, i]) =>
+    names[ids[k]] + " 第 " + (i + 1) + " 帧（" + seconds(timestamps[k][i]) + "）"
+  ).join(" / ") + " · 亮度差 " + row.lumaMae.toFixed(3) + " · 相关性 " + row.lumaCorrelation.toFixed(4);
+  $("play").focus({ preventScroll: true });
+  document.querySelector(".stage").scrollIntoView({ block: "nearest" });
+}
+
+const scale = Math.max(1, ...data.pairs.map(p => p.frames.peakLumaMae));
+for (const pair of data.pairs) {
+  const { rows, peakIndex } = pair.frames;
+  const row = rows[peakIndex];
+  const at = timestamps[ids.indexOf(pair.left)][row.left];
+  const button = document.createElement("button");
+  const title = document.createElement("b");
+  const note = document.createElement("span");
+  title.textContent = names[pair.left] + " / " + names[pair.right];
+  note.textContent = row.lumaMae.toFixed(3) + " · " + seconds(at);
+  button.append(title, plot(rows, peakIndex, scale), note);
+  button.setAttribute("aria-label", "定位 " + title.textContent + " 最大亮度差 " + note.textContent);
+  button.disabled = true;
+  button.onclick = () => jump(pair, row);
+  $("peaks").append(button);
+}
+ready();
 const checks = {
   h264: "H.264", visible: "画面可见", duration: "预期时长", ratio: "方形画幅",
   monochrome: "黑白", motion: "动态画面", aac: "AAC", audible: "声音可听",
   sync: "音视频对齐", composition: "中心裁切", motionTiming: "运动时序",
 };
 $("checks").textContent = outputs.length * Object.keys(checks).length + " 项检查通过";
-const groups = { preview: "编辑器预览", cadence: "帧率", timing: "音视频时长", picture: "画面亮度", level: "音量", sound: "声音时序" };
+const groups = { preview: "编辑器预览", cadence: "帧率或帧时间戳", timing: "音视频时长", picture: "画面亮度", level: "音量", sound: "声音时序" };
 const missed = Object.keys(groups).filter(k => !data.agreement.checks[k]);
 $("agreement").textContent = missed.length ? "三端仍有差异" : "三端在容差内一致";
 if (missed.length) {
@@ -189,6 +249,8 @@ metric("黑白预览", p => p.monitor.passed ? "通过" : "请复核");
 metric("预览色度变化", p => p.monitor.sourceChroma.toFixed(1) + " → " + p.monitor.timelineChroma.toFixed(1));
 metric("两段缩略图色度", p => p.monitor.clipChroma.map(c => c.toFixed(1)).join(" / "));
 metric("平均帧率", p => fps(p).toFixed(2) + " fps");
+metric("解码帧数", p => p.frames.count);
+metric("偏离 30 Hz 最大值", p => p.frames.maxGridDeltaMs + " ms");
 metric("视频时长", p => seconds(p.media.duration));
 metric("与时间线之差", p => ms(1000 * p.media.duration - p.state.durationMs));
 metric("音轨时长", p => seconds(p.media.audioDuration));
@@ -223,6 +285,11 @@ proof("容器时长", p => seconds(p.media.containerDuration));
 for (const [id, label] of Object.entries(checks)) proof(label, p => p.checks[id] ? "通过" : "失败");
 row("pairs", "两两对比", data.pairs.map(p => names[p.left] + " / " + names[p.right]), true);
 for (const [label, key, suffix] of [
-  ["平均亮度绝对差", "lumaMae", ""], ["亮度相关性", "lumaCorrelation", ""],
+  ["逐帧配对数", "compared", ""], ["最大时间戳差", "maxPtsDeltaMs", " ms"],
+  ["逐帧亮度差均值", "meanLumaMae", ""], ["逐帧最大亮度差", "peakLumaMae", ""],
+  ["逐帧最低相关性", "minLumaCorrelation", ""]
+]) row("pairs", label, data.pairs.map(p => p.frames[key] + suffix));
+for (const [label, key, suffix] of [
+  ["11 帧亮度绝对差", "lumaMae", ""], ["11 帧亮度相关性", "lumaCorrelation", ""],
   ["视频时长差", "videoDeltaMs", " ms"], ["音轨时长差", "audioDeltaMs", " ms"], ["音量差", "rmsDeltaDb", " dB"]
 ]) row("pairs", label, data.pairs.map(p => p[key] + suffix));

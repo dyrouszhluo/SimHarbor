@@ -181,6 +181,7 @@ class Device:
                 )
                 and isinstance(state.get("tunnels", {}), dict)
                 and type(state.get("touchrig", False)) is bool
+                and type(state.get("compact", False)) is bool
                 and isinstance(state.get("package"), str)
                 and PACKAGE.fullmatch(state["package"])
                 and type(state.get("port")) is int
@@ -231,8 +232,9 @@ class Device:
             "ANDROID_SERIAL": self.serial,
         }
 
-    def create(self, project, package, *, module="app", apk_digest=None):
+    def create(self, project, package, *, module="app", apk_digest=None, compact=False):
         require(PACKAGE.fullmatch(package), "package")
+        require(type(compact) is bool, "compact display")
         require(MODULE.fullmatch(module), "module")
         path = Path(project).expanduser().resolve()
         if apk_digest is None:
@@ -249,9 +251,10 @@ class Device:
                 or self.state["package"] != package
                 or self.state.get("module", "app") != module
                 or self.state.get("apkDigest") != apk_digest
+                or self.state.get("compact", False) != compact
             ):
                 raise Failure(
-                    "ALREADY_EXISTS", "A different Android project or APK is bound. Use another SIMHARBOR_HOME."
+                    "ALREADY_EXISTS", "Different Android project, APK or display. Use another SIMHARBOR_HOME."
                 )
             return
         report = doctor()
@@ -269,6 +272,8 @@ class Device:
             state["apkDigest"] = apk_digest
         elif module != "app":
             state["module"] = module
+        if compact:
+            state["compact"] = True
         base = self.root / state["avd"]
         base.mkdir(mode=0o700)
         self.state = state
@@ -293,9 +298,10 @@ class Device:
             )
             config = Path(self.env["ANDROID_AVD_HOME"]) / (self.state["avd"] + ".avd") / "config.ini"
             settings = {
-                "hw.lcd.width": "1080",
-                "hw.lcd.height": "2340",
-                "hw.lcd.density": "420",
+                # Similar logical viewport at mdpi for software-rendered timing experiments.
+                "hw.lcd.width": "412" if compact else "1080",
+                "hw.lcd.height": "892" if compact else "2340",
+                "hw.lcd.density": "160" if compact else "420",
                 "hw.keyboard": "yes",
                 "hw.ramSize": "3072",
                 "disk.dataPartition.size": "4G",

@@ -138,6 +138,13 @@ class CompareTests(Case):
         self.dest = self.root / "exports"
         for fake in (
             patch.object(viewer, "SAMPLE", source),
+            patch.object(
+                viewer.cloud_frames,
+                "read",
+                return_value=viewer.cloud_frames.Track(
+                    [round(i * 1_000_000 / 30) for i in range(113)], [[0, 100]] * 113
+                ),
+            ),
             patch.object(viewer.cloud_preview, "analyze", return_value={"passed": True}),
             patch.object(
                 viewer.cloud_audio,
@@ -184,6 +191,8 @@ class CompareTests(Case):
         self.assertEqual(list(summary["platforms"]), list(jobs.MOBILE))
         self.assertEqual(len(summary["pairs"]), 3)
         self.assertEqual(summary["pairs"][0]["lumaMae"], 2)
+        self.assertEqual(summary["pairs"][0]["frames"]["compared"], 113)
+        self.assertEqual(summary["platforms"]["ios"]["frames"]["ptsUs"][-1], 3_733_333)
         self.assertEqual(self.check.call_count, 3)
         self.assertEqual(self.check.call_args.kwargs["reference"].name, "Coast.mp4")
         self.assertEqual(self.check.call_args.kwargs["speed"], 2)
@@ -245,10 +254,15 @@ class CompareTests(Case):
         for key, group, field, limit, failure in (
             ("preview", other["monitor"], "passed", True, False),
             ("cadence", other["media"], "frameRate", "121/4", "60/1"),
+            ("cadence", other["frames"], "count", 113, 112),
+            ("cadence", other["frames"], "maxGridDeltaMs", 1, 1.001),
+            ("cadence", pairs[0]["frames"], "maxPtsDeltaMs", 1, 1.001),
             ("timing", pairs[2], "videoDeltaMs", 34, 35),
             ("timing", pairs[0], "audioDeltaMs", 24, 24.1),
             ("picture", pairs[1], "lumaMae", 10, 11),
             ("picture", pairs[2], "lumaCorrelation", 0.98, 0.9799),
+            ("picture", pairs[0]["frames"], "peakLumaMae", 10, 10.01),
+            ("picture", pairs[1]["frames"], "minLumaCorrelation", 0.98, 0.97999),
             ("level", pairs[0], "rmsDeltaDb", 1, 1.01),
             ("sound", other["sound"], "audioLagMs", -50, -60),
             ("sound", other["sound"], "audioLagMs", 50, 60),

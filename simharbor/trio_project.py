@@ -2,6 +2,7 @@
 
 import base64
 import hashlib
+import json
 import re
 import shutil
 from dataclasses import dataclass
@@ -12,6 +13,7 @@ from . import harmony, scaffold
 from .common import atomic, encode, locked, mkdir, new_directory, parse_json, write_json
 from .errors import Failure, require
 from .host import ROOT
+from .template_copy import copy_template
 from .workspace import check_project_location
 
 BASE = ROOT / "templates/Trio"
@@ -25,6 +27,7 @@ ARCHIVE_ENTRIES = {
     "android": "assets/web/index.html",
     "harmony": "resources/rawfile/web/index.html",
 }
+SHARED = ("shared/index.html", "shared/style.css", "shared/app.js", "shared/Manrope.woff2")
 VERSION = 1
 MAX_SIZE = 8 * 1024 * 1024
 
@@ -55,10 +58,12 @@ def read(root, relative, limit=MAX_SIZE):
 
 
 def pack(root):
-    page = read(root, "shared/index.html").decode("utf-8")
-    css = read(root, "shared/style.css").decode("utf-8")
-    script = read(root, "shared/app.js").decode("utf-8")
-    font = read(root, "shared/Manrope.woff2")
+    return pack_shared(*(read(root, path) for path in SHARED))
+
+
+def pack_shared(html, stylesheets, javascript, font):
+    """Pack the same bytes for local sync and immutable publication checks."""
+    page, css, script = (data.decode("utf-8") for data in (html, stylesheets, javascript))
     require(font[:4] == b"wOF2", "Manrope font")
     require("</script" not in script.lower() and "</style" not in css.lower(), "inline asset closing tag")
     styles = '<link rel="stylesheet" href="style.css">'
@@ -79,7 +84,7 @@ def validate(name, bundle, template):
     require(template in ("ledger", "blank"), "template")
 
 
-def generate(destination, name=None, bundle=None, template="ledger"):
+def generate(destination, name=None, bundle=None, template="ledger", *, plan_factory=None):
     root = Path(destination).expanduser().absolute()
     check_project_location(root.resolve())
     name = name if name is not None else root.name
@@ -89,7 +94,7 @@ def generate(destination, name=None, bundle=None, template="ledger"):
     mkdir(root.parent)
     with new_directory(root) as stage:
         shared = stage / "shared"
-        shutil.copytree(BASE / "shared", shared)
+        copy_template(BASE / "shared", shared)
         page = shared / "index.html"
         page.write_text(page.read_text().replace("__APP__", name))
         (stage / "acceptance.json").write_text((BASE / f"{template}.json").read_text().replace("__APP__", name))
@@ -114,7 +119,7 @@ def generate(destination, name=None, bundle=None, template="ledger"):
             resources=[shared / "index.html"],
             customize=replace_shell,
         )
-        shutil.copytree(BASE / "android", stage / "android")
+        copy_template(BASE / "android", stage / "android")
         for relative in ("app/src/main/AndroidManifest.xml", "settings.gradle", "app/build.gradle"):
             file = stage / "android" / relative
             file.write_text(file.read_text().replace("__APP__", name).replace("__BUNDLE__", bundle))
@@ -130,6 +135,9 @@ def generate(destination, name=None, bundle=None, template="ledger"):
             ".DS_Store\n.env\n*.p12\n*.cer\n*.p7b\n*.jks\n*.keystore\n*.key\n*.p8\nnode_modules/\n"
         )
         shutil.copyfile(ROOT / "LICENSE", stage / "LICENSE")
+        if plan_factory is not None:
+            plan = plan_factory(bundle)
+            (stage / "sandbox.json").write_text(json.dumps(plan, indent=2) + "\n", encoding="utf-8")
     return {
         **meta,
         "project": str(root),

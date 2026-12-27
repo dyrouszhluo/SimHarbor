@@ -17,17 +17,20 @@ import androidx.media3.common.PlaybackParameters;
 import androidx.media3.common.Timeline;
 import androidx.media3.common.audio.AudioProcessor;
 import androidx.media3.common.audio.SonicAudioProcessor;
+import androidx.media3.common.util.Clock;
 import androidx.media3.effect.FrameDropEffect;
 import androidx.media3.effect.Presentation;
 import androidx.media3.effect.RgbMatrix;
 import androidx.media3.effect.SpeedChangeEffect;
 import androidx.media3.exoplayer.MetadataRetriever;
 import androidx.media3.transformer.Composition;
+import androidx.media3.transformer.DefaultDecoderFactory;
 import androidx.media3.transformer.DefaultEncoderFactory;
 import androidx.media3.transformer.DefaultMuxer;
 import androidx.media3.transformer.EditedMediaItem;
 import androidx.media3.transformer.EditedMediaItemSequence;
 import androidx.media3.transformer.Effects;
+import androidx.media3.transformer.ExoPlayerAssetLoader;
 import androidx.media3.transformer.InAppMp4Muxer;
 import androidx.media3.transformer.Transformer;
 
@@ -126,7 +129,8 @@ final class Media {
         effects.add(Presentation.createForWidthAndHeight(project.ratio().width, project.ratio().height,
                 Presentation.LAYOUT_SCALE_TO_FIT_WITH_CROP));
         float[] matrix = project.look().matrix();
-        effects.add((RgbMatrix) (timestamp, hdr) -> matrix);
+        RgbMatrix grade = (timestamp, hdr) -> matrix;
+        effects.add(project.look().filter() == Project.Filter.Mono ? Mono.effect(matrix, grade) : grade);
         return effects;
     }
 
@@ -195,7 +199,9 @@ final class Media {
                 .experimentalSetForceAudioTrack(audio).build();
         Composition.Builder composition = new Composition.Builder(sequence)
                 .setHdrMode(Composition.HDR_MODE_TONE_MAP_HDR_TO_SDR_USING_OPEN_GL);
-        Transformer.Builder transformer = new Transformer.Builder(context);
+        Transformer.Builder transformer = new Transformer.Builder(context)
+                .setAssetLoaderFactory(new ExoPlayerAssetLoader.Factory(context,
+                        new DefaultDecoderFactory.Builder(context).build(), Clock.DEFAULT, VideoInput.sources(context)));
         if (audio && project.speed() != 1) {
             AacPriming priming = new AacPriming(new DefaultEncoderFactory.Builder(context).build(),
                     new InAppMp4Muxer.Factory().setVideoDurationUs(videoDurationUs(project)),

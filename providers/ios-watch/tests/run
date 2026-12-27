@@ -1,0 +1,13 @@
+#!/bin/sh
+# macOS host only. No simulator or running app required.
+set -eu
+cd "$(dirname "$0")/../../.."
+cmp examples/Beacon/TouchRig/AnimationWatch.swift examples/Cutleaf/ios/TouchRig/AnimationWatch.swift
+tmp=$(mktemp -d)
+cleanup() {
+    if [ -f "$tmp/check" ]; then unlink "$tmp/check"; fi
+    rmdir "$tmp"
+}
+trap cleanup EXIT
+swiftc -D DEBUG examples/Beacon/TouchRig/*.swift providers/ios-watch/tests/main.swift -o "$tmp/check"
+"$tmp/check"
