@@ -5,7 +5,7 @@ import shutil
 import stat
 from pathlib import Path
 
-from . import PROTOCOL, __version__, build, devices, history, interactions, runtime, worker
+from . import PROTOCOL, __version__, build, devices, history, interactions, rig, runtime, worker
 from .common import locked, tail
 from .contract import OPS, details, validate
 from .errors import Failure, require
@@ -36,6 +36,8 @@ def description(state, status, scopes, schemas=False):
     }
     if cfg["kind"] in ("xcode", "bazel"):
         result["project"] = {k: cfg[k] for k in ("kind", "scheme", "target", "configuration", "path") if k in cfg}
+        if cfg.get("workspaceRef"):
+            result["workspaceRef"] = cfg["workspaceRef"]
     if status == "Booted":
         result["recording"] = worker.rpc(state, "video", action="status")
         style = devices.sim("ui", state["udid"], "appearance", check=False)
@@ -59,11 +61,15 @@ def description(state, status, scopes, schemas=False):
                         result["plugins"][channel] = {"characteristics": list(info["characteristics"])}
                 except Failure as exc:
                     result["unavailable"][channel] = exc.code
+    providers = rig.availability(state) if "debug" in scopes else {}
     for name, op in OPS.items():
         if op.scope not in scopes:
             continue
         reason = None
-        if op.provider == "touchrig" and name.split(".")[0] not in result["plugins"]:
+        if name.startswith("touchrig."):
+            if not providers.get(name):
+                reason = "Start a Debug app with the current RuntimeKit stream or open an existing recording."
+        elif op.provider == "touchrig" and name.split(".")[0] not in result["plugins"]:
             reason = "Requires a running app with the opted-in TouchRig provider."
         elif name in ("build", "run") and cfg["kind"] == "device":
             reason = "No build profile."
@@ -135,6 +141,8 @@ def run_app(state, *, launch_options=None):
 
 
 def dispatch(state, name, args, scopes=FULL):
+    if name.startswith("touchrig."):
+        return rig.invoke(state, name, args)
     if name == "boot":
         devices.boot(state)
         return {"state": "Booted"}
@@ -194,6 +202,22 @@ def dispatch(state, name, args, scopes=FULL):
     return interactions.interaction(state, name, args)
 
 
+# These calls operate only on the frozen task, its private source copy or recorded
+# evidence. They need the instance lock and identity, but never need CoreSimulator.
+WORKSPACE_CALLS = frozenset(
+    {
+        "agent.context",
+        "agent.files",
+        "agent.read",
+        "agent.create",
+        "agent.patch",
+        "agent.diff",
+        "agent.scenario",
+        "agent.evidence",
+    }
+)
+
+
 class Session:
     def __init__(self, name, scopes=FULL, identity=None, pin_task=False):
         state = devices.load(name, identity)
@@ -221,6 +245,8 @@ class Session:
             raise Failure("UNAVAILABLE", "Unknown operation or scope. Call describe.", 3)
         args = {} if args is None else args
         validate(args, OPS[name].inputs)
+        if name.startswith("touchrig."):
+            rig.validate(name, args)
         if name in ("events", "build.log", "status"):
             state = self.state()
             if name == "events":
@@ -230,12 +256,25 @@ class Session:
             return devices.summary(state, devices.verify(state, allow_missing=True))
         with locked(self.name):
             state = self.state()
+            if name in WORKSPACE_CALLS:
+
+                def offline():
+                    return dispatch(state, name, args, self.scopes)
+
+                if OPS[name].writes:
+                    return history.execute(state, name, args, request_id, offline)
+                return offline()
             status = devices.verify(state)
             if name == "describe":
                 return description(state, status, self.scopes, **args)
             if state.get("registerClone") and name != "boot":
                 raise Failure("NOT_BOOTED", "Call boot to register the cloned app on the new device.", 3)
-            if status != "Booted" and name not in ("build", "boot") and not name.startswith("agent."):
+            if (
+                status != "Booted"
+                and name not in ("build", "boot")
+                and not name.startswith("agent.")
+                and not rig.stored(name, args)
+            ):
                 raise Failure("NOT_BOOTED", f"Simulator state is {status}. Call boot.", 3)
 
             def perform():
@@ -250,6 +289,8 @@ class Session:
                 )
                 or name == "gatt"
                 and args["action"] == "inspect"
+                or name == "touchrig.watch"
+                and args["operation"] not in ("start", "stop")
             )
             if OPS[name].writes and not read_only:
                 return history.execute(state, name, args, request_id, perform)

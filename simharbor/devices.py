@@ -37,10 +37,10 @@ def resolve(profiles, model=None, runtime=None):
 
 
 def doctor():
-    tools = {
-        name: shutil.which(name)
-        for name in ("xcodebuild", "xcrun", "rsync", "bazelisk", "bazel", "docker", "apploop")
-    }
+    from .rig import ENGINE
+
+    tools = {name: shutil.which(name) for name in ("xcodebuild", "xcrun", "rsync", "bazelisk", "bazel", "docker")}
+    tools["apploop"] = str(ENGINE / "bin/apploop") if (ENGINE / "bin/apploop").is_file() else None
     if not tools["bazelisk"]:
         from .build import bazel_tool
 

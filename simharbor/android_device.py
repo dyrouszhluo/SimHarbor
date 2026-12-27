@@ -92,7 +92,13 @@ def doctor():
     }
 
 
-def free_ports():
+def free_ports(lease=None):
+    """Probe TCP listeners and optionally reserve the pair across concurrent AVD launches.
+
+    The emulator must bind both TCP ports itself. SimHarbor launchers hold a
+    separate loopback UDP socket on the console number until the AVD is ready.
+    A kernel-owned lease spans independent data homes and disappears on exit.
+    """
     for port in range(5680, 5585, -2):
         try:
             with socket.socket() as a, socket.socket() as b, socket.socket() as c:
@@ -101,6 +107,8 @@ def free_ports():
                 c.bind(("127.0.0.1", 0))
                 server_port = c.getsockname()[1]
                 if server_port > 1024 and server_port != 5037:
+                    if lease is not None:
+                        lease.bind(("127.0.0.1", port))
                     return port, server_port
         except OSError:
             continue
@@ -170,6 +178,7 @@ class Device:
                     or (isinstance(state["apkDigest"], str) and re.fullmatch("[0-9a-f]{64}", state["apkDigest"]))
                 )
                 and isinstance(state.get("tunnels", {}), dict)
+                and type(state.get("touchrig", False)) is bool
                 and isinstance(state.get("package"), str)
                 and PACKAGE.fullmatch(state["package"])
                 and type(state.get("port")) is int
@@ -342,7 +351,7 @@ class Device:
             + f" -P {self.state['serverPort']} --one-device {self.serial} server nodaemon",
         )
 
-    def start_server(self, recover=False):
+    def start_server(self, recover=False, *, lease=None):
         if recover:
             # Keep the console port and AVD identity. Do not contact an occupied server port.
             try:
@@ -354,7 +363,7 @@ class Device:
                     "ADB_PORT_BUSY", "The registered private adb port is unavailable. Retry later.", 3
                 ) from exc
         else:
-            self.state["port"], self.state["serverPort"] = free_ports()
+            self.state["port"], self.state["serverPort"] = free_ports(lease)
         self.state.pop("tunnels", None)
         server = self.spawn(
             "server",
@@ -375,10 +384,9 @@ class Device:
             self.check()
 
     def boot(self):
-        running = self.running()
-        if not self.server_running():
-            self.start_server(recover=running)
-        if running:
+        if self.running():
+            if not self.server_running():
+                self.start_server(recover=True)
             # Give the emulator time to register with the replacement private adb server.
             for _ in range(20):
                 if self.command("get-state", check=False, timeout=3) == "device":
@@ -386,8 +394,12 @@ class Device:
                 time.sleep(0.2)
             else:
                 raise Failure("ADB_FAILED", "Emulator did not reconnect. Run android stop, then boot.", 3)
-        emulator = None
-        if not running:
+            return self.wait_for_boot()
+        if self.server_running():
+            # A previous launch exited. Its adb serial may now belong to a different pair.
+            self.down()
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as lease:
+            self.start_server(lease=lease)
             emulator = self.spawn(
                 "emulator",
                 [
@@ -409,6 +421,16 @@ class Device:
                     "-no-metrics",
                 ],
             )
+            try:
+                self.wait_for_boot(emulator)
+            except Failure:
+                # Stop only the direct child we launched. A misbound AVD cannot
+                # be shut down via adb without risking the other device.
+                if emulator.poll() is None:
+                    emulator.terminate()
+                raise
+
+    def wait_for_boot(self, emulator=None):
         deadline = time.monotonic() + 180
         while (not emulator or emulator.poll() is None) and time.monotonic() < deadline:
             try:
@@ -416,7 +438,7 @@ class Device:
                     self.command("shell", "wm", "dismiss-keyguard")
                     return
             except Failure:
-                if running:
+                if emulator is None:
                     raise
             time.sleep(2)
         raise Failure(
@@ -452,6 +474,10 @@ class Device:
             if running:
                 if not server:
                     self.start_server(recover=True)
+                if self.state.get("touchrig") is True:
+                    from .android_touchrig import disconnect
+
+                    disconnect(self)
                 # Closing the transport can interrupt the reply. Require confirmed exit
                 # of both processes instead of relying on the final adb response.
                 self.command("emu", "kill", check=False)

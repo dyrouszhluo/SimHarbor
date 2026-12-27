@@ -85,6 +85,29 @@ public final class EditorActivity extends Activity {
     private TextView undoButton, redoButton, play, clock, total, name, delete, split, mute;
     private int tool = R.id.tool_trim;
 
+    interface Observer {
+        void changed();
+        void close(boolean recreating);
+    }
+
+    interface ObserverFactory {
+        Observer attach(EditorActivity editor);
+    }
+
+    private Observer observer;
+
+    Project currentProject() { return project; }
+    String screen() { return dialog == null ? "editor" : export == null ? "preview" : "export"; }
+
+    void updateProject(Project next) {
+        if (dialog != null || player == null || pendingImports != 0) throw new IllegalStateException("Busy");
+        edit(next);
+    }
+
+    private void changed() {
+        if (observer != null) observer.changed();
+    }
+
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
         if (state != null) {
@@ -107,6 +130,7 @@ public final class EditorActivity extends Activity {
             public boolean onSurfaceTextureDestroyed(SurfaceTexture texture) { return true; }
             public void onSurfaceTextureUpdated(SurfaceTexture texture) {}
         });
+        if (getApplication() instanceof ObserverFactory factory) observer = factory.attach(this);
         main.post(tick);
     }
 
@@ -122,6 +146,8 @@ public final class EditorActivity extends Activity {
     }
 
     @Override protected void onDestroy() {
+        if (observer != null) observer.close(isChangingConfigurations());
+        observer = null;
         if (export != null) export.cancel();
         if (dialog != null) dialog.dismiss();
         if (player != null) player.release();
@@ -217,6 +243,7 @@ public final class EditorActivity extends Activity {
         Project previous = project;
         project = next;
         render(previous);
+        changed();
     }
 
     private void render(Project previous) {
@@ -749,6 +776,7 @@ public final class EditorActivity extends Activity {
                         }
                     }).build();
             export.start(Media.composition(project), pending.getAbsolutePath());
+            changed();
             Transformer current = export;
             main.post(new Runnable() {
                 @Override public void run() {
@@ -779,10 +807,12 @@ public final class EditorActivity extends Activity {
         dialog.dismiss();
         dialog = null;
         startPreview();
+        changed();
     }
 
     private void exported(File file) {
         LinearLayout body = sheet("Export complete");
+        changed();
         VideoView preview = new VideoView(this);
         add(body, preview, MATCH_PARENT, Math.min(210, getResources().getConfiguration().screenHeightDp / 3), 0);
         preview.setVideoPath(file.getAbsolutePath());

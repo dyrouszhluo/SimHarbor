@@ -115,7 +115,18 @@ case "$*" in
   "serve "*|"loop "*|"matrix "*)
     start_engine
     exec "$root/harbor" "$@" --docker ;;
+  cutleaf|"cutleaf "*)
+    shift
+    start_engine
+    exec "$root/scripts/cutleaf" "$@" --docker ;;
+  "workspace exec "*)
+    start_engine
+    exec "$root/harbor" "$@" ;;
+  smoke-workspace|"smoke-workspace "*)
+    shift
+    start_engine
+    exec "$root/scripts/smoke-workspace" "$@" ;;
   *)
-    echo "Usage: ./scripts/isolated start | status | serve NAME [--edit] | loop NAME --example | matrix TASK --project DIR --image IMAGE | stop" >&2
+    echo "Usage: ./scripts/isolated start | status | serve NAME [--android] [--edit] | cutleaf [--touchrig] | workspace exec NAME [options] -- COMMAND | smoke-workspace | loop NAME --example | matrix TASK --project DIR --image IMAGE | stop" >&2
     exit 2 ;;
 esac

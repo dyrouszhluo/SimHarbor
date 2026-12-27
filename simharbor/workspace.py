@@ -17,6 +17,8 @@ EXCLUDES = (
     "xcuserdata",
     "DerivedData",
     ".simharbor",
+    ".tools",
+    ".touchrig",
     ".build",
     ".env",
     ".env.*",

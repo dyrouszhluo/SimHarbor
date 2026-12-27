@@ -3,10 +3,28 @@
 import http.client
 import os
 import re
+import stat
+from pathlib import Path
 from urllib.parse import urlsplit
 
 from .common import encode, parse_json
 from .errors import Failure, require
+
+
+def private_url(file):
+    """Read the one private URL written by the local launcher. Never log its contents."""
+    if file is None:
+        return None
+    flags = os.O_RDONLY | os.O_NONBLOCK | os.O_NOFOLLOW
+    with os.fdopen(os.open(Path(file).expanduser(), flags), "rb") as stream:
+        info = os.fstat(stream.fileno())
+        require(
+            stat.S_ISREG(info.st_mode) and info.st_uid == os.getuid() and info.st_mode & 0o077 == 0,
+            "a private URL file owned by this user (chmod 600)",
+        )
+        raw = stream.read(513)
+    require(len(raw) <= 512 and raw.isascii() and len(raw.splitlines()) == 1 and b"#" in raw, "one console URL")
+    return raw.decode("ascii").strip()
 
 
 class Client:
@@ -79,6 +97,9 @@ class Client:
     def frame(self):
         return self._request("GET", "/v1/frame.jpg")
 
+    def android_frame(self):
+        return self._request("GET", "/local/android.png")
+
     def evidence(self, path, stream=None):
         """Load a proof image, review, screenshot or video. Pass a binary stream for large recordings."""
         from .api import CAPTURE, PROOF, REVIEW, VIDEO
@@ -88,3 +109,22 @@ class Client:
             "evidence URL path",
         )
         return self._request("GET", path, stream=stream)
+
+
+class GatewaySession(Client):
+    """Reuse the existing authenticated gateway for an agent's stdio MCP connection."""
+
+    def __init__(self, url=None):
+        from . import PROTOCOL
+        from .contract import OPS
+        from .pairing import optional_operations
+
+        super().__init__(url)
+        info = self.call("describe")
+        require(info.get("protocol") == PROTOCOL, "v1 gateway")
+        self.scopes = frozenset(info["scopes"])
+        # Only known operations are eligible. State-dependent native capabilities can
+        # become available later in a session (for example, after an app starts).
+        known = {**OPS, **optional_operations()}
+        advertised = set(info["capabilities"]) | set(info.get("unavailable", {}))
+        self.operations = {k: v for k, v in known.items() if k in advertised and v.scope in self.scopes}

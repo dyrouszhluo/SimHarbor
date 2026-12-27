@@ -4,7 +4,6 @@ import base64
 import contextlib
 import hmac
 import re
-import shutil
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -20,6 +19,7 @@ STATIC = {
     "/ui.js": ("ui.js", "text/javascript; charset=utf-8"),
     "/panels.js": ("panels.js", "text/javascript; charset=utf-8"),
     "/debug.js": ("debug.js", "text/javascript; charset=utf-8"),
+    "/touchrig.js": ("touchrig.js", "text/javascript; charset=utf-8"),
     "/review.js": ("review.js", "text/javascript; charset=utf-8"),
     "/": ("index.html", "text/html; charset=utf-8"),
     "/app.js": ("app.js", "text/javascript; charset=utf-8"),
@@ -229,17 +229,13 @@ class Request(BaseHTTPRequestHandler):
                 return self.reply(200, {"ok": True, "data": tools.call(payload)})
             if self.path == "/local/android.png":
                 return self.reply(200, tools.screen(), "image/png")
-            with contextlib.ExitStack() as handles:
-                # Unlink the private staging file before responding. The open file
-                # descriptor keeps this exact snapshot alive for the transfer.
-                platform = "ios" if self.path == "/local/ios.mp4" else "android"
-                with tools.exported(platform) as (file, digest):
-                    stream = handles.enter_context(file.open("rb"))
-                    size = file.stat().st_size
+            platform = "ios" if self.path == "/local/ios.mp4" else "android"
+            with tools.movie_stream(platform) as (size, digest, chunks):
                 self.begin(200, size, "video/mp4", digest)
                 try:
-                    shutil.copyfileobj(stream, self.wfile, 512 * 1024)
-                except OSError:
+                    for chunk in chunks:
+                        self.wfile.write(chunk)
+                except (OSError, Failure, ValueError):
                     self.close_connection = True
         except Failure as exc:
             # Command output and paths belong to the local terminal.
@@ -293,7 +289,7 @@ class Request(BaseHTTPRequestHandler):
             )
         try:
             request = parse_json(self.rfile.read(int(size)))
-            require(type(request) is dict and "op" in request, "call")
+            require(type(request) is dict and "op" in request and "console" not in request, "call")
         except Failure as exc:
             return self.reply(400, {"ok": False, "error": exc.public()})
         if self.path == "/local/action":

@@ -1225,6 +1225,473 @@
       "scope": "device",
       "writes": true
     },
+    "touchrig.inspect": {
+      "description": "Read the running app's state through its Debug RuntimeKit (iOS Simulator). kind: process (memory, CPU), screen, storage, database, network, push. Narrow storage, database and network with their fields. Sensitive names are redacted by the app.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "process",
+              "screen",
+              "storage",
+              "database",
+              "network",
+              "push"
+            ]
+          },
+          "views": {
+            "type": "boolean",
+            "description": "screen: include the view tree."
+          },
+          "key": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512,
+            "description": "storage: one defaults key."
+          },
+          "path": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1024,
+            "description": "storage, database: container-relative file."
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "storage path."
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 65536,
+            "description": "storage path: bytes. database sql: rows <=200. network: <=100."
+          },
+          "sql": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4096,
+            "description": "database path: one read-only statement."
+          },
+          "after": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "network: nextAfter cursor."
+          },
+          "seq": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "network: one request with headers and bodies."
+          },
+          "samples": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 20,
+            "default": 1,
+            "description": "process."
+          },
+          "intervalMs": {
+            "type": "integer",
+            "minimum": 100,
+            "maximum": 2000,
+            "default": 250,
+            "description": "process. Total wait <= 8000."
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "additionalProperties": false
+      },
+      "provider": "touchrig",
+      "scope": "debug",
+      "writes": false,
+      "options": {
+        "process": [
+          "intervalMs",
+          "samples"
+        ],
+        "screen": [
+          "views"
+        ],
+        "storage": [
+          "key",
+          "limit",
+          "offset",
+          "path"
+        ],
+        "database": [
+          "limit",
+          "path",
+          "sql"
+        ],
+        "network": [
+          "after",
+          "limit",
+          "seq"
+        ],
+        "push": []
+      },
+      "referenceRules": "Paths are app-relative. Use test data. Only one read-only SQLite query is allowed."
+    },
+    "touchrig.stream": {
+      "description": "Read live Debug SDK state. For changes supply processInstance and after=last seq. For wait also supply where (one equality) and check matched, gap and freshness.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "operation": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256,
+            "enum": [
+              "status",
+              "snapshot",
+              "changes",
+              "wait"
+            ]
+          },
+          "after": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "processInstance": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{32}$"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 20
+          },
+          "timeoutMs": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 5000
+          },
+          "where": {
+            "type": "object",
+            "maxProperties": 1,
+            "description": "One equality match, e.g. {\"login.status\":\"signed-in\"} or {\"storage.learned\":3}."
+          }
+        },
+        "required": [
+          "operation"
+        ],
+        "additionalProperties": false
+      },
+      "provider": "touchrig",
+      "scope": "debug",
+      "writes": false,
+      "sequence": [
+        "snapshot",
+        "changes",
+        "wait"
+      ],
+      "referenceRules": "Pass processInstance and after from the previous seq. Re-snapshot after a gap or restart."
+    },
+    "touchrig.watch": {
+      "description": "Record a layer subtree frame by frame during an animation (iOS Simulator only), with model and presentation values. start, trigger the animation, then stop. report summarizes motion; frames needs node; tree needs atMs; compare needs two nodes. Reads also work after the session ends.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "operation": {
+            "type": "string",
+            "enum": [
+              "start",
+              "stop",
+              "status",
+              "list",
+              "report",
+              "frames",
+              "tree",
+              "compare"
+            ]
+          },
+          "targets": {
+            "type": "array",
+            "maxItems": 8,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            },
+            "default": [],
+            "description": "start: accessibility identifiers or class names. Empty records every app window."
+          },
+          "durationMs": {
+            "type": "integer",
+            "minimum": 100,
+            "maximum": 15000,
+            "default": 15000,
+            "description": "Recording ends itself after this time; trigger the animation before then."
+          },
+          "recordingId": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{32}$",
+            "description": "Defaults to the newest recording."
+          },
+          "otherRecordingId": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{32}$"
+          },
+          "node": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256,
+            "description": "frames: \"#12\" node id, target, accessibility identifier or class."
+          },
+          "nodes": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 2,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            }
+          },
+          "atMs": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "after": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 240
+          },
+          "tolerance": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100
+          }
+        },
+        "required": [
+          "operation"
+        ],
+        "additionalProperties": false
+      },
+      "provider": "touchrig",
+      "scope": "debug",
+      "writes": true,
+      "options": {
+        "start": [
+          "durationMs",
+          "targets"
+        ],
+        "stop": [
+          "recordingId"
+        ],
+        "status": [
+          "recordingId"
+        ],
+        "list": [],
+        "report": [
+          "recordingId"
+        ],
+        "frames": [
+          "after",
+          "limit",
+          "node",
+          "recordingId"
+        ],
+        "tree": [
+          "atMs",
+          "recordingId"
+        ],
+        "compare": [
+          "nodes",
+          "otherRecordingId",
+          "recordingId",
+          "tolerance"
+        ]
+      },
+      "sequence": [
+        "start",
+        "trigger a UI action",
+        "stop",
+        "report",
+        "touchrig.motion"
+      ],
+      "mutations": [
+        "start",
+        "stop"
+      ]
+    },
+    "touchrig.timeline": {
+      "description": "Read recent actions, SDK changes or a retained incident. Use explain with an actionId, distinguish inferred links from explicit evidence, and check missing/gap before drawing conclusions.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "operation": {
+            "type": "string",
+            "enum": [
+              "list",
+              "explain",
+              "incident"
+            ]
+          },
+          "actionId": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{32}$"
+          },
+          "after": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          }
+        },
+        "required": [
+          "operation"
+        ],
+        "additionalProperties": false
+      },
+      "provider": "touchrig",
+      "scope": "debug",
+      "writes": false
+    },
+    "touchrig.motion": {
+      "description": "Check motion expectations against an existing TouchRig recording. Only outcome=passed is a pass.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "recordingId": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{32}$"
+          },
+          "checks": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 32,
+            "items": {
+              "type": "object"
+            }
+          }
+        },
+        "required": [
+          "recordingId",
+          "checks"
+        ],
+        "additionalProperties": false
+      },
+      "provider": "touchrig",
+      "scope": "debug",
+      "writes": false,
+      "checks": {
+        "moves": {
+          "required": [
+            "id",
+            "type",
+            "node",
+            "channel",
+            "minDelta"
+          ],
+          "optional": []
+        },
+        "noReversal": {
+          "required": [
+            "id",
+            "type",
+            "node",
+            "channel"
+          ],
+          "optional": [
+            "tolerance"
+          ]
+        },
+        "maxOvershoot": {
+          "required": [
+            "id",
+            "type",
+            "node",
+            "channel",
+            "max"
+          ],
+          "optional": []
+        },
+        "noJump": {
+          "required": [
+            "id",
+            "type",
+            "node",
+            "channel"
+          ],
+          "optional": []
+        },
+        "duration": {
+          "required": [
+            "id",
+            "type",
+            "node"
+          ],
+          "optional": [
+            "minMs",
+            "maxMs"
+          ]
+        },
+        "settles": {
+          "required": [
+            "id",
+            "type",
+            "node"
+          ],
+          "optional": []
+        },
+        "endsAt": {
+          "required": [
+            "id",
+            "type",
+            "node",
+            "rect"
+          ],
+          "optional": [
+            "tolerance"
+          ]
+        },
+        "aligned": {
+          "required": [
+            "id",
+            "type",
+            "nodes"
+          ],
+          "optional": [
+            "tolerance",
+            "offset"
+          ]
+        },
+        "smooth": {
+          "required": [
+            "id",
+            "type",
+            "node",
+            "maxMissed"
+          ],
+          "optional": []
+        }
+      },
+      "example": {
+        "id": "card-enters",
+        "node": "card",
+        "type": "moves",
+        "channel": "x",
+        "minDelta": 10
+      }
+    },
     "gatt": {
       "description": "Use TouchRig's in-process virtual BLE peripheral. No physical radio.",
       "inputSchema": {

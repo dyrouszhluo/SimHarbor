@@ -58,9 +58,12 @@ def require_android_export(device, previous):
 class Acceptance:
     """Replay the frozen behaviors. The UI cannot choose files, expectations or a replacement app."""
 
-    def __init__(self, ios, android_id=None):
+    def __init__(self, ios, android_id=None, *, project=None):
         self.ios = ios
         self.android_id = android_id
+        # Only the host chooses a different app build. Keep the reference movie
+        # and both frozen acceptance scenarios in the trusted distribution.
+        self.project = project or SAMPLE
         self._lock = threading.Lock()
         self._run = threading.Lock()
         self._state = {"phase": "idle", "platforms": {}}
@@ -88,7 +91,7 @@ class Acceptance:
 
     def _ios(self, folder, tests):
         state = self.ios.state()
-        require(Path(state["config"]["source"]).resolve() == SAMPLE / "ios", "Cutleaf iOS project")
+        require(Path(state["config"]["source"]).resolve() == self.project / "ios", "Cutleaf iOS project")
         if tests and state["config"]["kind"] == "xcode":
             self._update("ios", stage="XCTest")
             result = self.ios.call("test")
@@ -116,7 +119,7 @@ class Acceptance:
                 device.state
                 and device.state["avd"] == self.android_id
                 and device.state["package"] == BUNDLE
-                and Path(device.state["project"]) == SAMPLE / "android",
+                and Path(device.state["project"]) == self.project / "android",
                 "bound Cutleaf emulator",
             )
             if tests:
@@ -162,10 +165,12 @@ class Acceptance:
             raise Failure("BUSY", "Acceptance is already running.", 3)
         try:
             started = time.monotonic()
-            self.directory = mkdir(home() / "runs" / ("cutleaf-" + uuid.uuid4().hex))
+            evidence_id = uuid.uuid4().hex
+            self.directory = mkdir(home() / "runs" / ("cutleaf-" + evidence_id))
             targets = ["ios", "android"] if self.android_id else ["ios"]
             with self._lock:
                 self._state = {
+                    "evidenceId": evidence_id,
                     "phase": "running",
                     "started": now(),
                     "platforms": {k: {"phase": "running", "stage": "Starting"} for k in targets},

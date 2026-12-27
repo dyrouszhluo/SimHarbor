@@ -40,6 +40,31 @@ def render(root, result, *, bundle=False):
         "checks": sum(len(p["checks"]) for p in sources.values()),
         "evidence": "measurements.json" if bundle else "cross-check.json",
     }
+    return _page(root, data)
+
+
+def render_workspace(root, result, name):
+    """The workspace has a paired export only. Never imply a re-edit or native test was run."""
+    sources = result["platforms"]
+    media = {"ios": "ios.mp4", "android": "android.mp4"}
+    if (root / "Coast.mp4").is_file():
+        media["source"] = "Coast.mp4"
+    return _page(
+        root,
+        {
+            "workspace": name,
+            "revision": result["revision"],
+            "profile": {"xcode": "Xcode", "bazel": "Bazel"}.get(result.get("profile"), "iOS"),
+            "media": media,
+            "inspections": sum(len(entry["touchrig"].get("inspection", {})) for entry in sources.values()),
+            "assertions": sum(p["assertions"] for p in sources.values()),
+            "checks": sum(len(p["checks"]) for p in sources.values()),
+            "evidence": "acceptance.json",
+        },
+    )
+
+
+def _page(root, data):
     payload = json.dumps(data, ensure_ascii=True).replace("<", "\\u003c")
     page = Path(__file__).with_name("showcase.html").read_text(encoding="utf-8")
     require(page.count("__CUTLEAF__") == 1, "Cutleaf viewer template")

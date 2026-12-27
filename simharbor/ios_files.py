@@ -19,7 +19,7 @@ from .workspace import BUNDLE
 LIMIT = 32 * 1024**2
 ENTRIES = 256
 ROOTS = ("Documents", "Library/Caches", "tmp")
-RESERVED = {"apploopruntime", "apploopgatt", "keychains", "coresimulator"}
+RESERVED = {"apploopruntime", "apploopgatt", "apploopwatch", "keychains", "coresimulator"}
 
 
 def register(commands):

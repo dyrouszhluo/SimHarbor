@@ -8,7 +8,7 @@ import time
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-from . import android_actions, android_apk
+from . import android_actions, android_apk, android_touchrig
 from .android_device import TOOLS, Device, doctor
 from .common import locked, mkdir, now, parse_json, run, write_json
 from .contract import OPS, validate
@@ -21,6 +21,7 @@ def register(commands):
     root = commands.add_parser("android", help="Run trusted Gradle apps or APKs on a dedicated headless emulator")
     actions = root.add_subparsers(dest="android_action", required=True)
     android_actions.register(actions)
+    android_touchrig.register(actions)
     p = actions.add_parser("mcp", help="Serve MCP over stdio for the current Android instance")
     p.add_argument("--read-only", action="store_true", help="Expose observations, UI waits and diagnostics only")
     actions.add_parser("doctor", help="Inspect the Android CLI tools and AOSP API 35 image")
@@ -31,6 +32,7 @@ def register(commands):
     p.add_argument("--module", default="app", help="Top-level Gradle application module (default app)")
     p.add_argument("--package", required=True)
     p.add_argument("--run", action="store_true", help="Build, install and launch")
+    p.add_argument("--touchrig", action="store_true", help="Opt into RuntimeKit on each Debug launch")
     actions.add_parser("install", help="Install without launching").add_argument(
         "--apk", help="Local APK matching the bound package"
     )
@@ -107,12 +109,23 @@ def build(device, test=False, *, offline=False):
     task = f":{module}:testDebugUnitTest" if test else f":{module}:assembleDebug"
     log = folder / "gradle.log"
     flags = ["--console=plain", "--no-scan", "-Pandroid.builder.sdkDownload=false"]
+    if device.state.get("touchrig") is True:
+        flags.extend(
+            [
+                "-Psimharbor.touchrig=true",
+                "-Pkotlin.compiler.execution.strategy=in-process",
+                f"-Psimharbor.touchrigSdk={TOOLS.parents[1] / 'vendor/touchrig/providers/android-runtime'}",
+            ]
+        )
     mirror = TOOLS / "offline-maven"
     repo = TOOLS.parents[1]
     require(type(offline) is bool, "offline flag")
     if offline and not mirror.is_dir():
         raise Failure("OFFLINE_MISSING", "Prepare the Maven snapshot with ./scripts/android-offline first.", 3)
-    if offline or (project == repo / "examples/Cutleaf/android" and mirror.is_dir()):
+    if offline or (
+        mirror.is_dir()
+        and (project == repo / "examples/Cutleaf/android" or device.state.get("cutleafSnapshot") is True)
+    ):
         flags.extend(
             [
                 "--offline",
@@ -204,9 +217,20 @@ def swipe(device, x1, y1, x2, y2, duration=500):
     )
     width, height = dimensions(device)
     require(0 <= x1 < width and 0 <= x2 < width and 0 <= y1 < height and 0 <= y2 < height, "swipe within display")
-    foreground(device)
-    device.command("shell", "input", "swipe", x1, y1, x2, y2, duration)
-    return {"sent": True}
+    with android_touchrig.trace(
+        device, "swipe", x=x1 / width, y=y1 / height, endX=x2 / width, endY=y2 / height
+    ) as event:
+        foreground(device)
+        device.command("shell", "input", "swipe", x1, y1, x2, y2, duration)
+    return {"sent": True, **event}
+
+
+def tap_point(device, x, y, width, height):
+    require(0 <= x < width and 0 <= y < height, "tap within display")
+    with android_touchrig.trace(device, "tapPoint", x=x / width, y=y / height) as event:
+        foreground(device)
+        device.command("shell", "input", "tap", x, y)
+    return {"sent": True, **event}
 
 
 def media(device, file):
@@ -247,10 +271,19 @@ def launch(device, install=False):
     component = resolved.splitlines()[-1] if resolved else ""
     if not re.fullmatch(re.escape(package) + r"/[.a-zA-Z_][.a-zA-Z_0-9]*", component):
         raise Failure("LAUNCH_FAILED", "Cannot resolve a launcher in the bound package.", 3)
+    if device.state.get("touchrig") is True:
+        android_touchrig.disconnect(device)
+        launcher += ["--ez", "apploopRuntime", "true"]
     out = device.command("shell", "am", "start", "-W", "-S", *launcher, "-n", component)
     if "Status: ok" not in out:
         raise Failure("LAUNCH_FAILED", "Could not start the application.", 3, detail=out[-500:])
     foreground(device)
+    if device.state.get("touchrig") is True:
+        try:
+            result["stream"] = android_touchrig.execute(device, "stream.connect", {}, allow_writes=True)
+        except Failure as error:
+            error.details.update(launched=True, installed=install)
+            raise
     return {**result, "package": package, "serial": device.serial, "launched": True}
 
 
@@ -426,10 +459,17 @@ def interact(device, op, args):
         raise Failure("NOT_HITTABLE", "The selected control is disabled or not clickable.", 1)
     if op == "ui.type":
         require(node["type"].endswith("EditText"), "editable field")
-    if op != "ui.check":
-        x, y, right, bottom = node["bounds"]
+    if op == "ui.check":
+        return {"element": node}
+    x, y, right, bottom = node["bounds"]
+    point = [(x + right) // 2, (y + bottom) // 2]
+    trace = (
+        android_touchrig.trace(device, "tap", target=node.get("id"))
+        if op == "ui.tap"
+        else contextlib.nullcontext({})
+    )
+    with trace as event:
         require(foreground(device) == snapshot["package"], "unchanged foreground app")
-        point = [(x + right) // 2, (y + bottom) // 2]
         if op == "ui.press":
             device.command("shell", "input", "swipe", *point, *point, 700)
         else:
@@ -437,7 +477,7 @@ def interact(device, op, args):
         if op == "ui.type":
             foreground(device)
             device.command("shell", "input", "text", args["text"].replace(" ", "%s"))
-    return {"element": node}
+    return {"element": node, **event}
 
 
 def read_steps(path):
@@ -485,9 +525,7 @@ def gesture(device, op, args):
     start = point(args["x"], args["y"])
     if op == "ui.drag":
         return swipe(device, *start, *point(args["endX"], args["endY"]))
-    foreground(device)
-    device.command("shell", "input", "tap", *start)
-    return {"sent": True}
+    return tap_point(device, *start, width, height)
 
 
 def verify(device, path):
@@ -553,8 +591,12 @@ def handle(args):
                     device.create(args.apk, args.package, module=args.module, apk_digest=digest)
             else:
                 device.create(args.project, args.package, module=args.module)
+            if args.touchrig:
+                android_touchrig.set_enabled(device, True)
         if not device.state:
             raise Failure("NOT_FOUND", "Run android up first.", 3)
+        if action == "touchrig":
+            return android_touchrig.handle(device, args)
         if action in ("up", "boot"):
             device.boot()
             if getattr(args, "run", False):

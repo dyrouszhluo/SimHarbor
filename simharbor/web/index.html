@@ -214,6 +214,9 @@
           <button class="action" data-android="tree">
             <i data-icon="layers"></i>Elements<i data-icon="right"></i>
           </button>
+          <button class="action" id="android-touchrig" hidden>
+            <i data-icon="pulse"></i>TouchRig<i data-icon="right"></i>
+          </button>
           <button class="action" data-android="logs">
             <i data-icon="file"></i>Logcat<i data-icon="right"></i>
           </button>
@@ -235,6 +238,7 @@
             <div class="switch" id="inspect-mode">
               <button class="active" data-mode="elements"><i data-icon="layers"></i>Elements</button>
               <button data-mode="runtime"><i data-icon="pulse"></i>Runtime</button>
+              <button data-mode="touchrig"><i data-icon="target"></i>TouchRig</button>
             </div>
             <button class="icon" id="refresh" title="Refresh inspector" aria-label="Refresh inspector">
               <i data-icon="refresh"></i>
@@ -252,6 +256,7 @@
             <div class="scroll" id="nodes"></div>
           </div>
           <div id="runtime" class="scroll padded" hidden></div>
+          <div id="touchrig" class="scroll padded rig" hidden></div>
         </div>
         <div class="tab scroll padded" id="agent" hidden></div>
         <div class="tab scroll padded" id="debug" hidden></div>

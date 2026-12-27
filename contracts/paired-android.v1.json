@@ -1,0 +1,886 @@
+{
+  "description": "Optional operations. Only call entries currently advertised by describe.",
+  "protocol": "simharbor/v1",
+  "operations": {
+    "android.status": {
+      "description": "Inspect the bound emulator, package, display and foreground state.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "provider": "android",
+      "scope": "build",
+      "writes": false
+    },
+    "android.tree": {
+      "description": "Inspect visible controls, short resource IDs and physical pixel bounds.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "provider": "android",
+      "scope": "build",
+      "writes": false
+    },
+    "android.logs": {
+      "description": "Read recent app-process logcat lines, default 100.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "lines": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "provider": "android",
+      "scope": "build",
+      "writes": false
+    },
+    "android.tap": {
+      "description": "Tap one visible control by exact target ID or exact label. Supply exactly one.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "target": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "label": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "provider": "android",
+      "scope": "build",
+      "writes": true
+    },
+    "android.point": {
+      "description": "Tap an x,y point in screenshot pixels.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "x": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 32767
+          },
+          "y": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 32767
+          }
+        },
+        "required": [
+          "x",
+          "y"
+        ],
+        "additionalProperties": false
+      },
+      "provider": "android",
+      "scope": "build",
+      "writes": true
+    },
+    "android.swipe": {
+      "description": "Drag in screenshot pixels. Duration is in milliseconds and defaults to 500.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "x1": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 32767
+          },
+          "y1": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 32767
+          },
+          "x2": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 32767
+          },
+          "y2": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 32767
+          },
+          "duration": {
+            "type": "integer",
+            "minimum": 50,
+            "maximum": 5000
+          }
+        },
+        "required": [
+          "x1",
+          "y1",
+          "x2",
+          "y2"
+        ],
+        "additionalProperties": false
+      },
+      "provider": "android",
+      "scope": "build",
+      "writes": true
+    },
+    "android.back": {
+      "description": "Send Android Back while the app or its video picker is in front.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "provider": "android",
+      "scope": "build",
+      "writes": true
+    },
+    "android.launch": {
+      "description": "Cold launch the installed app, keeping its data.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "provider": "android",
+      "scope": "build",
+      "writes": true
+    },
+    "android.build": {
+      "description": "Build the bound trusted Gradle project without installing.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "provider": "android",
+      "scope": "build",
+      "writes": true
+    },
+    "android.run": {
+      "description": "Install and cold launch the pinned APK or a fresh debug build of the bound Gradle app.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "provider": "android",
+      "scope": "build",
+      "writes": true
+    },
+    "android.perf": {
+      "description": "Sample main app CPU, memory and frame statistics.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "provider": "android",
+      "scope": "build",
+      "writes": false
+    },
+    "android.app_status": {
+      "description": "Inspect the bound package, processes, memory and runtime permissions.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "provider": "android",
+      "scope": "build",
+      "writes": false
+    },
+    "android.terminate": {
+      "description": "Force-stop only the bound package. Its files are retained.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "provider": "android",
+      "scope": "build",
+      "writes": true
+    },
+    "android.open_url": {
+      "description": "Dispatch a link to the bound package only. Verify the outcome with android_wait.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2048
+          }
+        },
+        "required": [
+          "url"
+        ],
+        "additionalProperties": false
+      },
+      "provider": "android",
+      "scope": "build",
+      "writes": true
+    },
+    "android.key": {
+      "description": "Send a navigation key while the app or its video picker is in front.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256,
+            "enum": [
+              "back",
+              "enter",
+              "tab",
+              "escape",
+              "del",
+              "dpad_up",
+              "dpad_down",
+              "dpad_left",
+              "dpad_right",
+              "dpad_center"
+            ]
+          }
+        },
+        "required": [
+          "key"
+        ],
+        "additionalProperties": false
+      },
+      "provider": "android",
+      "scope": "build",
+      "writes": true
+    },
+    "android.location": {
+      "description": "Send a single GPS fix, in degrees, to the dedicated emulator.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "latitude": {
+            "type": "number",
+            "minimum": -90,
+            "maximum": 90
+          },
+          "longitude": {
+            "type": "number",
+            "minimum": -180,
+            "maximum": 180
+          }
+        },
+        "required": [
+          "latitude",
+          "longitude"
+        ],
+        "additionalProperties": false
+      },
+      "provider": "android",
+      "scope": "build",
+      "writes": true
+    },
+    "android.appearance": {
+      "description": "Set the emulator to light or dark mode.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "style": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256,
+            "enum": [
+              "light",
+              "dark"
+            ]
+          }
+        },
+        "required": [
+          "style"
+        ],
+        "additionalProperties": false
+      },
+      "provider": "android",
+      "scope": "build",
+      "writes": true
+    },
+    "android.network": {
+      "description": "Inspect or change the emulator speed and latency preset. Use full to restore.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "profile": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256,
+            "enum": [
+              "status",
+              "full",
+              "edge",
+              "umts",
+              "lte"
+            ]
+          }
+        },
+        "required": [
+          "profile"
+        ],
+        "additionalProperties": false
+      },
+      "provider": "android",
+      "scope": "build",
+      "writes": true
+    },
+    "android.wait": {
+      "description": "Assert the exact ID, label or both, optionally with a value. Use gone for absence.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "target": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "label": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "value": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "gone": {
+            "type": "boolean"
+          },
+          "timeoutMs": {
+            "type": "integer",
+            "minimum": 100,
+            "maximum": 30000
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "provider": "android",
+      "scope": "build",
+      "writes": false
+    },
+    "android.press": {
+      "description": "Long press a control by its unique target ID or label.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "target": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "label": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "provider": "android",
+      "scope": "build",
+      "writes": true
+    },
+    "android.type": {
+      "description": "Type plain ASCII into a unique editable control by target or label. Do not send secrets.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "target": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "label": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "additionalProperties": false
+      },
+      "provider": "android",
+      "scope": "build",
+      "writes": true
+    },
+    "android.test": {
+      "description": "Run the project's debug unit tests.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "provider": "android",
+      "scope": "build",
+      "writes": true
+    },
+    "android.verify": {
+      "description": "Execute the host project's fixed flow.json on the current app and report the verdict.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "provider": "android",
+      "scope": "build",
+      "writes": true
+    },
+    "android.touchrig.inspect": {
+      "description": "Read process, screen, storage, database, network or push from the connected Android Debug SDK. File paths are app-relative.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "process",
+              "screen",
+              "storage",
+              "database",
+              "network",
+              "push"
+            ]
+          },
+          "views": {
+            "type": "boolean",
+            "description": "screen: include the view tree."
+          },
+          "key": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512,
+            "description": "storage: one preference, <prefs>/<key>."
+          },
+          "path": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1024,
+            "description": "storage, database: file relative to the app data dir."
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "storage path."
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 65536,
+            "description": "storage path: bytes. database sql: rows <=200. network: <=100."
+          },
+          "sql": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4096,
+            "description": "database path: one read-only statement.",
+            "format": "multiline"
+          },
+          "after": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "network: nextAfter cursor."
+          },
+          "seq": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "network: one request with headers and bodies."
+          },
+          "samples": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 20,
+            "default": 1,
+            "description": "process."
+          },
+          "intervalMs": {
+            "type": "integer",
+            "minimum": 100,
+            "maximum": 2000,
+            "default": 250,
+            "description": "process. Total wait <= 8000."
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "additionalProperties": false
+      },
+      "provider": "touchrig",
+      "scope": "debug",
+      "writes": false,
+      "options": {
+        "process": [
+          "intervalMs",
+          "samples"
+        ],
+        "screen": [
+          "views"
+        ],
+        "storage": [
+          "key",
+          "limit",
+          "offset",
+          "path"
+        ],
+        "database": [
+          "limit",
+          "path",
+          "sql"
+        ],
+        "network": [
+          "after",
+          "limit",
+          "seq"
+        ],
+        "push": []
+      },
+      "referenceRules": "Paths are app-relative. Use test data. Only one read-only SQLite query is allowed."
+    },
+    "android.touchrig.runtime.inspect": {
+      "description": "Ask the running Android Debug SDK for registered state, actions and endpoints.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "provider": "touchrig",
+      "scope": "debug",
+      "writes": false
+    },
+    "android.touchrig.runtime.perform": {
+      "description": "Run a registered Debug action with exact arguments from actionSpecs.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "args": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "additionalProperties": false
+      },
+      "provider": "touchrig",
+      "scope": "debug",
+      "writes": true
+    },
+    "android.touchrig.runtime.mock": {
+      "description": "Configure a registered endpoint in the Android app's test transport.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "endpoint": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "outcome": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256,
+            "enum": [
+              "success",
+              "http-500",
+              "timeout",
+              "clear"
+            ]
+          }
+        },
+        "required": [
+          "endpoint",
+          "outcome"
+        ],
+        "additionalProperties": false
+      },
+      "provider": "touchrig",
+      "scope": "debug",
+      "writes": true
+    },
+    "android.touchrig.runtime.reset": {
+      "description": "Reset only registered test fixtures, logs and mock state.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "provider": "touchrig",
+      "scope": "debug",
+      "writes": true
+    },
+    "android.touchrig.stream.status": {
+      "description": "Inspect Android RuntimeKit connectivity, freshness and process instance.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "provider": "touchrig",
+      "scope": "debug",
+      "writes": false
+    },
+    "android.touchrig.stream.snapshot": {
+      "description": "Read the latest projected Android SDK snapshot. Check freshness and seq.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "provider": "touchrig",
+      "scope": "debug",
+      "writes": false
+    },
+    "android.touchrig.stream.changes": {
+      "description": "Read changes after a seq in the same processInstance. Resync on gap.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "after": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "processInstance": {
+            "type": "string",
+            "minLength": 32,
+            "maxLength": 32,
+            "pattern": "^[a-f0-9]{32}$"
+          },
+          "timeoutMs": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 5000
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 20
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "provider": "touchrig",
+      "scope": "debug",
+      "writes": false
+    },
+    "android.touchrig.stream.wait": {
+      "description": "Wait for a new publication matching one equality, e.g. {\"storage.muted\":true}. Check matched and gap.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "after": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "processInstance": {
+            "type": "string",
+            "minLength": 32,
+            "maxLength": 32,
+            "pattern": "^[a-f0-9]{32}$"
+          },
+          "timeoutMs": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 5000
+          },
+          "where": {
+            "type": "object",
+            "maxProperties": 1
+          }
+        },
+        "required": [
+          "after",
+          "processInstance",
+          "where"
+        ],
+        "additionalProperties": false
+      },
+      "provider": "touchrig",
+      "scope": "debug",
+      "writes": false
+    },
+    "android.touchrig.stream.connect": {
+      "description": "Connect the bound opted-in Debug process to a private authenticated stream.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "provider": "touchrig",
+      "scope": "debug",
+      "writes": true
+    },
+    "android.touchrig.stream.disconnect": {
+      "description": "Close this AVD's stream and its own reverse mapping.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "provider": "touchrig",
+      "scope": "debug",
+      "writes": true
+    },
+    "android.touchrig.timeline.list": {
+      "description": "Page through projected Android actions, SDK events and lifecycle changes.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "after": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "provider": "touchrig",
+      "scope": "debug",
+      "writes": false
+    },
+    "android.touchrig.timeline.explain": {
+      "description": "Look up an actionId and distinguish explicit traces from inferred links.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "actionId": {
+            "type": "string",
+            "minLength": 32,
+            "maxLength": 32,
+            "pattern": "^[a-f0-9]{32}$"
+          }
+        },
+        "required": [
+          "actionId"
+        ],
+        "additionalProperties": false
+      },
+      "provider": "touchrig",
+      "scope": "debug",
+      "writes": false
+    },
+    "android.touchrig.timeline.incident": {
+      "description": "Read retained evidence around the latest Android stream incident, if present.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "after": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "provider": "touchrig",
+      "scope": "debug",
+      "writes": false
+    },
+    "android.touchrig.diagnostics": {
+      "description": "Read bounded app-attributed Android crash and ANR evidence. Check missing buffers.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "checkpointId": {
+            "type": "string",
+            "minLength": 32,
+            "maxLength": 32,
+            "pattern": "^[a-f0-9]{32}$"
+          },
+          "pid": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 20
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "provider": "touchrig",
+      "scope": "debug",
+      "writes": false
+    },
+    "android.touchrig.diagnostics.checkpoint": {
+      "description": "Mark this Android package and boot before reproducing a failure.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "provider": "touchrig",
+      "scope": "debug",
+      "writes": true
+    }
+  }
+}

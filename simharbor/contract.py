@@ -1,7 +1,10 @@
 """The public operation catalog is shared by the CLI, MCP, Docker gateway and scenario evaluator."""
 
 import math
+import re
 from dataclasses import dataclass
+
+from vendor.touchrig.apploop import inspect_app, stream_query, trace_tools, watch_store
 
 from . import PROTOCOL
 from .errors import Failure, require
@@ -29,7 +32,7 @@ def schema(fields, required=()):
 def validate(args, spec, key="arguments"):
     kind = spec["type"]
     if kind == "object":
-        require(type(args) is dict and len(args) <= 100, key)
+        require(type(args) is dict and len(args) <= min(spec.get("maxProperties", 100), 100), key)
         if "properties" in spec:
             require(
                 set(args) <= spec["properties"].keys(),
@@ -44,7 +47,8 @@ def validate(args, spec, key="arguments"):
     elif kind == "string":
         require(
             type(args) is str
-            and spec.get("minLength", 1) <= len(args) <= spec["maxLength"]
+            and spec.get("minLength", 1) <= len(args) <= spec.get("maxLength", 256)
+            and ("pattern" not in spec or re.fullmatch(spec["pattern"], args))
             and "\0" not in args
             and ("enum" not in spec or args in spec["enum"]),
             key,
@@ -74,7 +78,7 @@ class Operation:
     writes: bool
 
 
-def catalog():
+def catalog(operations=None):
     return {
         "protocol": PROTOCOL,
         "operations": {
@@ -86,7 +90,7 @@ def catalog():
                 "writes": op.writes,
                 **details(key),
             }
-            for key, op in OPS.items()
+            for key, op in (OPS if operations is None else operations).items()
         },
     }
 
@@ -409,6 +413,50 @@ op(
 )
 op("runtime.reset", "Reset only app-registered test fixtures and mocks.", provider="touchrig", writes=True)
 op(
+    "touchrig.inspect",
+    inspect_app.DESCRIPTION,
+    inspect_app.FIELDS,
+    ["kind"],
+    provider="touchrig",
+    scope="debug",
+)
+op(
+    "touchrig.stream",
+    stream_query.DESCRIPTION,
+    {"operation": string(*stream_query.READS), **stream_query.FIELDS},
+    ["operation"],
+    provider="touchrig",
+    scope="debug",
+)
+op(
+    "touchrig.watch",
+    watch_store.DESCRIPTION,
+    watch_store.FIELDS,
+    ["operation"],
+    provider="touchrig",
+    scope="debug",
+    writes=True,
+)
+op(
+    "touchrig.timeline",
+    trace_tools.DESCRIPTION,
+    trace_tools.FIELDS,
+    ["operation"],
+    provider="touchrig",
+    scope="debug",
+)
+op(
+    "touchrig.motion",
+    "Check motion expectations against an existing TouchRig recording. Only outcome=passed is a pass.",
+    {
+        "recordingId": {"type": "string", "pattern": "^[a-f0-9]{32}$"},
+        "checks": {"type": "array", "minItems": 1, "maxItems": 32, "items": OBJECT},
+    },
+    ["recordingId", "checks"],
+    provider="touchrig",
+    scope="debug",
+)
+op(
     "gatt",
     "Use TouchRig's in-process virtual BLE peripheral. No physical radio.",
     {
@@ -607,6 +655,32 @@ def details(name):
             "sequence": ["attach", "status or pause", "stack", "scopes", "variables", "continue", "detach"],
             "referenceRules": "stopId is valid for one stop. Use frames[].id for frameId and "
             "scopes[].variablesReference for variables. Re-query after stepping.",
+        }
+    if name in ("touchrig.inspect", "android.touchrig.inspect"):
+        return {
+            "options": {key: sorted(value) for key, value in inspect_app._ALLOWED.items()},
+            "referenceRules": "Paths are app-relative. Use test data. Only one read-only SQLite query is allowed.",
+        }
+    if name == "touchrig.stream":
+        return {
+            "sequence": ["snapshot", "changes", "wait"],
+            "referenceRules": "Pass processInstance and after from the previous seq. Re-snapshot after a gap or restart.",
+        }
+    if name == "touchrig.watch":
+        return {
+            "options": {key: sorted(value) for key, value in watch_store._ALLOWED.items()},
+            "sequence": ["start", "trigger a UI action", "stop", "report", "touchrig.motion"],
+            "mutations": ["start", "stop"],
+        }
+    if name == "touchrig.motion":
+        from vendor.touchrig.apploop.motion_checks import _CHECKS
+
+        return {
+            "checks": {
+                kind: {"required": ["id", "type", *keys], "optional": list(optional)}
+                for kind, (keys, optional) in _CHECKS.items()
+            },
+            "example": {"id": "card-enters", "node": "card", "type": "moves", "channel": "x", "minDelta": 10},
         }
     if name == "gatt":
         return {

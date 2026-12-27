@@ -25,6 +25,12 @@ def inspect(device, apk, package):
     match = re.match(r"package: name='([^']+)'", info)
     if not match or match[1] != package:
         raise Failure("PACKAGE_MISMATCH", "APK application ID does not match the bound package.")
+    if device.state.get("touchrig") is True and "application-debuggable" not in info.splitlines():
+        raise Failure(
+            "ANDROID_DEBUG_REQUIRED",
+            "TouchRig requires a debuggable APK. Disable it locally for Release builds.",
+            3,
+        )
 
 
 @contextlib.contextmanager
@@ -70,6 +76,10 @@ def install(device, source=None):
 
 
 def replace(device, apk):
+    if device.state.get("touchrig") is True:
+        from .android_touchrig import disconnect
+
+        disconnect(device)
     # No uninstall, downgrade, or signature-check bypass, even on failure.
     output = device.command("install", "-r", "-t", apk, timeout=120)
     if "Success" not in output.splitlines():

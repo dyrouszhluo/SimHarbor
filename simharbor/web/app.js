@@ -29,15 +29,17 @@ const current = {
   mode: 'elements',
   log: 'events',
 }
-const tools = panels(current, perform)
+const tools = panels(current, perform, refresh)
 let frameURL,
   receivedAt = 0,
   pointer,
-  refreshId = 0
+  refreshId = 0,
+  workerOnline = false
 const titles = { xcode: 'Xcode', bazel: 'Bazel', device: 'Device only', app: 'Prebuilt' }
 const available = (op) => current.info?.capabilities[op] != null
 
 function setWorker(text, status = '') {
+  workerOnline = status === 'good'
   $('worker').replaceChildren(el('b', 'dot ' + status), text)
 }
 function stageState(online, text) {
@@ -46,10 +48,13 @@ function stageState(online, text) {
 }
 function configure(info) {
   current.info = info
+  tools.configureRig(info)
   const s = info.sandbox,
     app = s.installed,
     project = info.project
-  $('box').textContent = s.name
+  const ref = info.workspaceRef
+  $('box').textContent = ref ? ref.name + ' · ' + ref.revision.slice(0, 8) : s.name
+  $('box').title = ref ? s.name + ' · Source revision ' + ref.revision : s.name
   if (info.recording?.state === 'recording') captureStatus(info.recording)
   document.title = s.name + ' · SimHarbor'
   setWorker('Local Mac', 'good')
@@ -88,7 +93,9 @@ function configure(info) {
         ),
       )
     if (build.tests)
-      items.push(el('small', '', build.tests.passedTests + ' passed · ' + build.tests.failedTests + ' failed'))
+      items.push(
+        el('small', '', build.tests.passedTests + ' passed · ' + build.tests.failedTests + ' failed'),
+      )
     $('result').replaceChildren(...items)
     $('result')
       .querySelector('svg')
@@ -141,7 +148,7 @@ async function refresh() {
     configure(info)
     await tools.refresh()
   } catch (error) {
-    if (error.code === 'BUSY') return
+    if (id !== refreshId || error.code === 'BUSY') return
     setWorker('Disconnected', 'bad')
     clearFrame('Worker unavailable', error.message)
     $('nodes').replaceChildren(el('p', '', error.message))
@@ -170,7 +177,18 @@ async function perform(op, args = {}, title, success) {
     $('progress').hidden = true
     current.busy = false
     controls()
-    if (['run', 'app.launch', 'app.terminate', 'boot', 'test', 'agent.verify', 'debug', 'device.privacy'].includes(op))
+    if (
+      [
+        'run',
+        'app.launch',
+        'app.terminate',
+        'boot',
+        'test',
+        'agent.verify',
+        'debug',
+        'device.privacy',
+      ].includes(op)
+    )
       await refresh()
     else await tools.refresh()
   }
@@ -252,7 +270,56 @@ $('connect').onclick = () => {
   if (!current.info) return notify('Connect the local worker first.', true)
   const info = current.info,
     name = info.sandbox.name
-  const flag = info.scopes.includes('edit') ? ' --edit' : info.scopes.includes('build') ? '' : ' --device-only'
+  const flag = info.scopes.includes('edit')
+    ? ' --edit'
+    : info.scopes.includes('build')
+      ? ''
+      : ' --device-only'
+  if (current.lab || info.platforms?.includes('android')) {
+    const paired = info.platforms?.includes('android')
+    const command = current.lab ? './scripts/lab connect' : './harbor client-mcp'
+    const ref = current.lab && info.workspaceRef
+    const evidence = ref ? './scripts/lab workspace mcp ' + ref.name + ' --evidence' : ''
+    return modal(
+      paired ? 'Connect to both devices' : 'Connect to this lab',
+      el(
+        'p',
+        '',
+        current.lab
+          ? 'Run this in the checkout that started the lab. Add the returned mcpServers entry to your agent. It expires when the lab stops.'
+          : 'Run this stdio server with SIMHARBOR_URL set privately to the current console link. It uses the same two devices.',
+      ),
+      el('pre', '', command),
+      el(
+        'p',
+        '',
+        'Start with harbor_discover. Read app state with harbor_inspect_app or harbor_android_inspect_app. Keep the private link out of the chat.',
+      ),
+      el('h2', '', 'Access'),
+      el('p', 'code', info.scopes.join(' · ')),
+      ...(ref
+        ? [
+            el('h2', '', 'Workspace evidence'),
+            el(
+              'p',
+              '',
+              'This build uses ' +
+                ref.name +
+                ' at ' +
+                ref.revision.slice(0, 8) +
+                '. Run ./scripts/lab verify --inspect to archive the export. The read-only server can then read this workspace’s screenshots and SDK states, even after the lab stops.',
+            ),
+            el('pre', '', evidence),
+          ]
+        : []),
+      el(
+        'div',
+        'dialog-actions',
+        ...(ref ? [button('Copy evidence command', 'copy', () => copy(evidence), 'border')] : []),
+        button(ref ? 'Copy device command' : 'Copy command', 'copy', () => copy(command), 'primary'),
+      ),
+    )
+  }
   if (document.body.dataset.scene === 'android') {
     const command = './harbor android mcp --read-only'
     return modal(
@@ -622,7 +689,8 @@ $('biometric').onclick = () =>
     'Simulate biometrics',
     { Action: select(['enroll', 'unenroll', 'faceMatch', 'faceNoMatch', 'touchMatch', 'touchNoMatch']) },
     'Apply',
-    (action) => perform('device.biometric', { action }, 'Simulating biometrics', 'Simulator accepted the event'),
+    (action) =>
+      perform('device.biometric', { action }, 'Simulating biometrics', 'Simulator accepted the event'),
     'Enroll first. Send a match or non-match only during an active Face ID or Touch ID prompt.',
   )
 $('build-log').onclick = () => {
@@ -648,11 +716,30 @@ document.addEventListener('keydown', (event) => {
     else $('run').click()
   }
 })
-let observing = false
+let observing = false,
+  openingStudio = false
+async function connectStudio() {
+  // /local/features can fail independently of describe. Only initialize the
+  // panels and their preview timers once, even after a partial first load.
+  if (openingStudio || current.lab !== undefined) return
+  openingStudio = true
+  try {
+    await studio(current, perform, layout)
+  } catch (error) {
+    if (current.info && workerOnline) notify(error.message, true)
+  } finally {
+    openingStudio = false
+  }
+}
 async function follow() {
-  if (current.busy || current.checking || observing || document.hidden || !current.info) return
+  if (current.busy || current.checking || observing || document.hidden) return
   observing = true
   try {
+    connectStudio()
+    if (!workerOnline || !current.info) {
+      await refresh()
+      return
+    }
     const status = await call('status')
     if (recording && status.state === 'Booted') {
       const video = await call('video.status')
@@ -678,5 +765,5 @@ async function follow() {
 }
 refresh()
 frame()
-studio(current, perform, layout).catch((error) => notify(error.message, true))
+connectStudio()
 setInterval(follow, 4000)

@@ -395,6 +395,7 @@ function acceptance(features, current) {
 
 export async function studio(current, perform, layout) {
   const features = await request('/local/features')
+  current.lab = features.lab === true
   if (features.acceptance) acceptance(features, current)
   if (features.movie) {
     $('ios-movie').hidden = false

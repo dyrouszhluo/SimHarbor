@@ -13,6 +13,7 @@ struct __APP__App: App {
 }
 
 struct OfflinePage: UIViewRepresentable {
+    @MainActor
     final class Coordinator: NSObject, WKNavigationDelegate {
         let entry: URL
         #if DEBUG && targetEnvironment(simulator)
@@ -29,7 +30,8 @@ struct OfflinePage: UIViewRepresentable {
             #if DEBUG && targetEnvironment(simulator)
             // Restrict the testing bridge to numeric facts from the visible page.
             var values: [String: Int] = [:]
-            changes = view.observe(\.title, options: [.new, .initial]) { web, _ in
+            changes = view.observe(\.title, options: [.new, .initial]) { [weak runtime] web, _ in
+                defer { MainActor.assumeIsolated { runtime?.publish() } }
                 let fields = (web.title ?? "").split(separator: "|")
                 guard fields.count == 3, fields[0] == "Ledger",
                       let cents = Int(fields[1]), let count = Int(fields[2]) else {
@@ -41,6 +43,7 @@ struct OfflinePage: UIViewRepresentable {
             for key in ["cents", "entries"] {
                 runtime.observeStorage(key, as: .integer) { values[key].map { .integer($0) } }
             }
+            runtime.captureNetwork()
             do { try runtime.startIfEnabled() } catch { print(error.localizedDescription) }
             #endif
         }

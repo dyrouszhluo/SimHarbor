@@ -1,5 +1,6 @@
 import json
 import os
+import socket
 import tempfile
 import unittest
 from pathlib import Path
@@ -7,7 +8,7 @@ from unittest.mock import Mock, call, patch
 
 from simharbor import android
 from simharbor.android_console import AndroidConsole
-from simharbor.android_device import Device
+from simharbor.android_device import Device, free_ports
 from simharbor.cli import parser
 from simharbor.common import write_json
 from simharbor.errors import Failure
@@ -40,6 +41,43 @@ class AndroidTests(unittest.TestCase):
         self.device.base.mkdir()
         (self.device.base / ".owner").write_text(self.device.state["avd"])
         write_json(self.device.file, self.device.state)
+
+    def test_concurrent_boot_lease_covers_the_gap_before_tcp_listeners_exist(self):
+        with socket.socket(type=socket.SOCK_DGRAM) as first, socket.socket(type=socket.SOCK_DGRAM) as second:
+            port, _ = free_ports(first)
+            other, _ = free_ports(second)
+            self.assertNotEqual(port, other)
+            self.assertEqual(first.getsockname(), ("127.0.0.1", port))
+            self.assertEqual(second.getsockname(), ("127.0.0.1", other))
+        with socket.socket(type=socket.SOCK_DGRAM) as probe:
+            probe.bind(("127.0.0.1", port))
+
+    def test_failed_cold_boot_releases_the_lease_and_stops_only_the_new_child(self):
+        leases = []
+
+        def reserve(*, lease):
+            free_ports(lease)
+            leases.append(lease)
+
+        def fail(child):
+            self.assertNotEqual(leases[0].fileno(), -1)
+            raise Failure("BOOT_FAILED", "Unreachable console.", 3)
+
+        with (
+            patch.object(self.device, "running", return_value=False),
+            patch.object(self.device, "server_running", return_value=False),
+            patch.object(self.device, "start_server", side_effect=reserve),
+            patch.object(self.device, "spawn") as spawn,
+            patch.object(self.device, "wait_for_boot", side_effect=fail),
+            patch.object(self.device, "adb") as adb,
+        ):
+            spawn.return_value.poll.return_value = None
+            with self.assertRaises(Failure) as err:
+                self.device.boot()
+            self.assertEqual(err.exception.code, "BOOT_FAILED")
+            spawn.return_value.terminate.assert_called_once_with()
+            adb.assert_not_called()
+            self.assertEqual(leases[0].fileno(), -1)
 
     def test_no_matching_identity_no_change_or_removal(self):
         with (

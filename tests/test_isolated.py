@@ -15,6 +15,45 @@ from tests.base import Case
 
 
 class ContainerTests(Case):
+    def test_reuse_requires_exact_sources_and_existing_immutable_image(self):
+        root = self.root / "source"
+        root.mkdir()
+        (root / ".dockerignore").write_text("**\n!Dockerfile\n!web\n!web/**\n")
+        (root / "Dockerfile").write_text("FROM scratch\nCOPY web ./web\n")
+        (root / "web").mkdir()
+        js = root / "web/app.js"
+        js.write_text("v1")
+        builds = []
+        available = set()
+
+        def docker(argv, **_):
+            if argv[1] == "image":
+                return argv[-1] if argv[-1] in available else None
+            self.assertEqual(argv[:2], ["docker", "build"])
+            key = "sha256:" + str(len(builds) + 1) * 64
+            builds.append(key)
+            available.add(key)
+            argv[argv.index("--iidfile") + 1].write_text(key)
+
+        with (
+            patch.object(containers, "ROOT", root),
+            patch.object(containers.shutil, "which", return_value="docker"),
+            patch.object(containers, "run", side_effect=docker),
+        ):
+            original = containers.build()
+            (root / "unrelated.txt").write_text("outside whitelist")
+            self.assertEqual(containers.build(), original)
+            _, command = containers.command(port=7418)
+            self.assertEqual(command[-2], original)
+            self.assertNotIn(containers.TAG, command)
+            available.clear()
+            self.assertNotEqual(containers.build(), original)
+            js.write_text("v2")
+            self.assertNotEqual(containers.build(), builds[1])
+            self.assertEqual(len(builds), 3)
+            (root / ".dockerignore").write_text("**\n!app*")
+            self.assertIsNone(containers.source_key(root))
+
     def test_build_timeout_preserves_reason_and_log_location(self):
         with (
             patch.object(containers.shutil, "which", return_value="/tools/docker"),

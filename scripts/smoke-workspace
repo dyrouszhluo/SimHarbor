@@ -1,0 +1,151 @@
+#!/usr/bin/env python3
+"""Measure actual Docker runs and test stale-output handling in disposable workspace storage."""
+
+import argparse
+import hashlib
+import json
+import os
+import statistics
+import subprocess
+import tempfile
+import time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+SAMPLE = ROOT / "examples/Cutleaf"
+SOURCE = "ios/Resources/Coast.mp4"
+OUTPUT = "artifact.json"
+PROBE = """
+import hashlib,json,os
+from pathlib import Path
+data = Path("ios/Resources/Coast.mp4").read_bytes()
+Path("artifact.json").write_text(json.dumps({
+    "bytes": len(data), "sha256": hashlib.sha256(data).hexdigest(), "uid": os.getuid(),
+    "interfaces": sorted(os.listdir("/sys/class/net")),
+}))
+"""
+
+
+def require(ok, message):
+    if not ok:
+        raise SystemExit(message)
+
+
+def run(folder, rounds):
+    env = {**os.environ, "SIMHARBOR_HOME": str(folder)}
+    cmd = [ROOT / "harbor", "workspace"]
+
+    def call(*args, error=None):
+        result = subprocess.run([*cmd, *args], env=env, stdout=subprocess.PIPE, timeout=2100)
+        response = json.loads(result.stdout)
+        if error:
+            require(
+                result.returncode and response.get("error", {}).get("code") == error,
+                f"Expected {error} from {args[0]}",
+            )
+            return
+        require(
+            not result.returncode and response.get("ok"),
+            f"{args[0]} failed: {response.get('error', {}).get('code', 'unexpected result')}",
+        )
+        return response["data"]
+
+    base = call("init", "sample", "-p", SAMPLE)["revision"]
+    info = call("status", "sample")
+    source = (SAMPLE / SOURCE).read_bytes()
+    expected = {
+        "uid": 65532,
+        "bytes": len(source),
+        "sha256": hashlib.sha256(source).hexdigest(),
+        "interfaces": ["lo"],
+    }
+    samples = []
+
+    def command(size):
+        return ["exec", "sample", "--at", base, "--size", size, "--output", OUTPUT, "--", "python", "-c", PROBE]
+
+    def verify_result(result):
+        require(
+            result["phase"] == "completed" and result["revision"] == base and result["network"] is False,
+            "Invalid execution",
+        )
+        output = folder / result["runId"]
+        call("result", "sample", result["runId"], "--artifact", OUTPUT, "--out", output)
+        require(json.loads(output.read_bytes()) == expected, "Wrong input bytes, user or network")
+        samples.append(
+            {
+                k: result[k]
+                for k in (
+                    "size",
+                    "network",
+                    "imageMs",
+                    "attachMs",
+                    "readyMs",
+                    "executionMs",
+                    "handoffMs",
+                    "elapsedMs",
+                )
+            }
+        )
+
+    for _ in range(rounds):
+        result = call(*command("small"))
+        verify_result(result)
+        require(result["current"], "Unexpected source change")
+    # Move the branch while the next container is running. Only the foreground
+    # command sleeps, and that intentional delay is excluded from the median.
+    slow = command("medium")
+    slow[-1] += "\nimport time\ntime.sleep(1)\n"
+    with subprocess.Popen([*cmd, *slow], env=env, stdout=subprocess.PIPE) as child:
+        deadline = time.monotonic() + 30
+        while True:
+            jobs = call("runs", "sample")["runs"]
+            if jobs and jobs[0]["phase"] == "running":
+                break
+            require(child.poll() is None and time.monotonic() < deadline, "Missing active run")
+            time.sleep(0.04)
+        head = call("write", "sample", "plan.md", "--text", "Next edit", "--base", base)["revision"]
+        raw, _ = child.communicate(timeout=2100)
+        require(child.returncode == 0, "Docker execution interrupted")
+        late = json.loads(raw)["data"]
+    verify_result(late)
+    require(not late["current"], "Late result was incorrectly marked current")
+    call("apply", "sample", late["runId"], "--path", OUTPUT, "--base", base, error="STALE_WORKSPACE")
+    call("fork", "sample", "recovery", "--from-run", late["runId"])
+    require(json.loads(call("read", "recovery", OUTPUT)["text"]) == expected, "Lost recovered output")
+    require(call("read", "sample", "plan.md")["revision"] == head, "Main branch was changed")
+    call("read", "sample", OUTPUT, error="FILE_MISSING")
+    call("read", "recovery", "plan.md", error="FILE_MISSING")
+    call("apply", "sample", "bad", "--base", head, "--path", OUTPUT, error="RUN_MISSING")
+    return {
+        "passed": True,
+        "source": "examples/Cutleaf",
+        "payload": {key: info[key] for key in ("files", "bytes", "uniqueBytes")},
+        "runs": samples,
+        "mediumDelayMs": 1000,
+        "smallMedian": {
+            k: statistics.median(r[k] for r in samples[:-1])
+            for k in ("imageMs", "attachMs", "readyMs", "executionMs", "handoffMs", "elapsedMs")
+        },
+        "observations": {
+            "guestUid": expected["uid"],
+            "interfaces": expected["interfaces"],
+            "sourceMatches": True,
+            "lateWriteRejected": True,
+            "forkRecoveredOutput": True,
+            "mainUnchanged": True,
+        },
+    }
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--rounds", type=int, default=4, help="number of small containers, from 1 to 30")
+    args = parser.parse_args()
+    require(1 <= args.rounds <= 30, "Choose 1 to 30 rounds")
+    with tempfile.TemporaryDirectory(prefix="harbor-smoke-workspace-") as temp:
+        print(json.dumps(run(Path(temp).resolve(), args.rounds), indent=2))
+
+
+if __name__ == "__main__":
+    main()

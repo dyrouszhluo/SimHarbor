@@ -21,6 +21,10 @@ export interface TaskContext {
   }>
 }
 export interface Results {
+  'touchrig.stream': TouchRigStream
+  'android.touchrig.stream.snapshot': TouchRigStream
+  'android.touchrig.stream.wait': TouchRigStream
+  'android.touchrig.stream.changes': TouchRigStream
   'agent.context': TaskContext
   'agent.verify': TaskContext
   'agent.read': {
@@ -45,12 +49,25 @@ export interface Results {
   }
   describe: {
     platform: 'ios'
+    platforms?: ['ios', 'android']
+    workspaceRef?: { name: string; revision: string; runId?: string; subdir?: string }
     protocol: 'simharbor/v1'
     capabilities: Record<string, unknown>
     scopes: string[]
     plugins: Record<string, unknown>
   }
   'app.status': { state: 'running' | 'exited' | 'stopped'; pid?: number; diagnosis?: Record<string, unknown> }
+}
+export interface TouchRigStream {
+  state?: string
+  processInstance?: string | null
+  seq?: number
+  gap?: boolean
+  connected?: boolean
+  freshness?: string
+  matched?: boolean
+  snapshot?: Record<string, unknown>
+  [key: string]: unknown
 }
 export type Result<T extends keyof Operations> = T extends keyof Results
   ? Results[T]
@@ -77,5 +94,6 @@ export class HarborClient {
       : [args: Operations[T], requestId?: string]
   ): Promise<Result<T>>
   frame(): Promise<Uint8Array>
+  androidFrame(): Promise<Uint8Array>
   evidence(path: string): Promise<Uint8Array>
 }

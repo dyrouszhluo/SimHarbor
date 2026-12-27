@@ -16,7 +16,8 @@ from examples.Cutleaf.tools import interchange  # noqa:E402
 from examples.Cutleaf.tools.acceptance import BUNDLE, MOVIE, SAMPLE, Acceptance  # noqa:E402
 from simharbor import android, devices, gateway, host, media_check  # noqa:E402
 from simharbor.android_device import Device, doctor  # noqa:E402
-from simharbor.common import encode, home, locked  # noqa:E402
+from simharbor.build import retain_bazel_cache  # noqa:E402
+from simharbor.common import encode, home, locked, write_json  # noqa:E402
 from simharbor.errors import Failure, require  # noqa:E402
 from simharbor.local_console import LocalConsole  # noqa:E402
 from simharbor.session import manage, provision  # noqa:E402
@@ -34,22 +35,22 @@ class TemporaryDevices:
     avd: Optional[str] = None
 
 
-def stop_devices(name, profile, ios_only, *, temporary=None):
+def stop_devices(name, profile, ios_only, *, temporary=None, project=SAMPLE, snapshot_id=None):
     """Stop each registered sample independently, even if a fixture or build recipe has gone away."""
     failures = {}
     try:
         if devices.path_for(name).exists():
-            state = devices.load(name, temporary.ios if temporary else None)
+            state = devices.load(name, temporary.ios if temporary else snapshot_id)
             config = state.get("config")
             require(
                 isinstance(config, dict)
-                and config.get("source") == str(SAMPLE / "ios")
+                and config.get("source") == str(project / "ios")
                 and config.get("profile") == profile
                 and config.get("mode") == "mirror"
                 and config.get("bundleId") == BUNDLE,
                 "bound iOS example",
             )
-            manage(name, "rm" if temporary else "stop", identity=state["id"])
+            manage(name, "rm" if temporary or snapshot_id else "stop", identity=state["id"])
     except (Failure, OSError, ValueError) as exc:
         failures["ios"] = str(exc)
     if not ios_only:
@@ -58,11 +59,13 @@ def stop_devices(name, profile, ios_only, *, temporary=None):
                 device = Device()
                 if device.state:
                     require(
-                        device.state["package"] == BUNDLE and device.state["project"] == str(SAMPLE / "android"),
+                        device.state["package"] == BUNDLE and device.state["project"] == str(project / "android"),
                         "bound Android example",
                     )
                     if temporary:
                         require(temporary.avd and device.state["avd"] == temporary.avd, "original Cutleaf AVD")
+                        device.down(remove=True)
+                    elif snapshot_id:
                         device.down(remove=True)
                     else:
                         device.down()
@@ -78,8 +81,11 @@ def stop_devices(name, profile, ios_only, *, temporary=None):
     return 0
 
 
-def start_devices(args, name, *, temporary=None):
-    config = configure(SAMPLE / "ios", profile=args.profile, mode="mirror")
+def start_devices(args, name, *, temporary=None, project=SAMPLE):
+    config = configure(project / "ios", profile=args.profile, mode="mirror")
+    require(config.get("bundleId") == BUNDLE, "Cutleaf bundle ID")
+    if getattr(args, "workspace_ref", None):
+        config["workspaceRef"] = args.workspace_ref
     if not args.ios_only and not doctor()["ready"]:
         raise Failure(
             "ANDROID_TOOLS", "Run ./harbor android doctor and see docs/android.md, or use --ios-only.", 3
@@ -95,7 +101,10 @@ def start_devices(args, name, *, temporary=None):
             if temporary:
                 require(not device.state, "fresh Android registration")
             try:
-                device.create(SAMPLE / "android", BUNDLE)
+                device.create(project / "android", BUNDLE)
+                if getattr(args, "snapshot_id", None):
+                    device.state["cutleafSnapshot"] = True
+                    write_json(device.file, device.state)
             finally:
                 # Capture only this creation attempt, while the Android lock is held.
                 if temporary and device.state:
@@ -114,16 +123,28 @@ def start_devices(args, name, *, temporary=None):
             device = Device()
             require(device.state and device.state["avd"] == avd, "Android registration")
             device.boot()
+            if getattr(args, "touchrig", False):
+                from simharbor import android_touchrig
+
+                android_touchrig.set_enabled(device, True)
             android.launch(device, install=True)
     return ios, avd
 
 
 def main():
+    with retain_bazel_cache():
+        return run()
+
+
+def run():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--profile", choices=["xcode", "bazel"], default="xcode")
     parser.add_argument("--device", help="iPhone or iPad model when provisioning")
     parser.add_argument("--port", type=int, default=7411)
     parser.add_argument("--ios-only", action="store_true", help="run without the Android SDK")
+    parser.add_argument("--touchrig", action="store_true", help="enable Android Debug RuntimeKit alongside iOS")
+    parser.add_argument("--docker", action="store_true", help="serve the paired console in local Docker")
+    parser.add_argument("--snapshot-id", help=argparse.SUPPRESS)
     parser.add_argument(
         "--codex-cli", action="store_true", help="optional on-demand Astra CLI controls in the web console"
     )
@@ -142,11 +163,19 @@ def main():
         help="run both native suites, re-edit the outputs on the opposite platforms, then remove the fresh devices",
     )
     args = parser.parse_args()
+    if args.docker and (args.check or args.cross_check or args.stop or args.codex_cli):
+        parser.error("--docker runs the console without --check, --cross-check, --stop or --codex-cli")
     if args.cross_check and args.ios_only:
         parser.error("--cross-check requires both iOS and Android")
     name = "cutleaf-" + args.profile
+    project = SAMPLE
+    if args.snapshot_id:
+        from simharbor.lab_snapshot import bind
+
+        require(args.stop or args.docker, "lab snapshot lifecycle")
+        project, args.workspace_ref = bind(args.snapshot_id)
     if args.stop:
-        return stop_devices(name, args.profile, args.ios_only)
+        return stop_devices(name, args.profile, args.ios_only, project=project, snapshot_id=args.snapshot_id)
     if args.cross_check:
         temporary = TemporaryDevices()
         result = interchange.run(
@@ -156,8 +185,9 @@ def main():
         )
         print(encode(result))
         return {"verified": 0, "failed": 1, "blocked": 3}[result["phase"]]
-    ios, avd = start_devices(args, name)
-    suite = Acceptance(ios, avd)
+    temporary = TemporaryDevices(ios=args.snapshot_id) if args.snapshot_id else None
+    ios, avd = start_devices(args, name, temporary=temporary, project=project)
+    suite = Acceptance(ios, avd, project=project)
     if args.check:
         note("Testing and decoding the exports. Each device uses its own app sandbox.")
         result = suite.run(tests=True)
@@ -174,7 +204,7 @@ def main():
     note(
         "Open the private local link. Ctrl-C closes the console. Stop devices with ./scripts/cutleaf --stop using the same profile and platform flags."
     )
-    return gateway.serve(ios, args.port, local=local)
+    return gateway.serve(ios, args.port, docker=args.docker, local=local)
 
 
 if __name__ == "__main__":

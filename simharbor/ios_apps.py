@@ -82,7 +82,11 @@ def uninstall(state, confirmation):
     name = app["executable"]
     require(Path(name).name == name and name not in ("", ".", ".."), "bound executable")
     executable = runtime.container(state) / name
-    if not executable.is_file() or executable.is_symlink() or runtime.binary_digest(executable) != app.get("binary"):
+    if (
+        not executable.is_file()
+        or executable.is_symlink()
+        or runtime.binary_digest(executable) != app.get("binary")
+    ):
         raise Failure("TARGET_MISMATCH", "The installed executable changed. No app was removed.", 3)
     worker.rpc(state, "unbind")
     if app.get("pid"):

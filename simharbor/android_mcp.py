@@ -3,7 +3,7 @@
 import base64
 import sys
 
-from . import android, android_actions, mcp
+from . import android, android_actions, android_touchrig, mcp, rig
 from .android_console import AndroidConsole
 from .common import home
 from .contract import OPS, integer, schema, string, validate
@@ -58,21 +58,45 @@ INPUTS = {
 }
 
 
+def definitions(*, apk_only, touchrig_enabled, read_only):
+    """Build the public tooling catalog without connecting to an emulator."""
+    touchrig = {}
+    if touchrig_enabled:
+        touchrig = {
+            "android_touchrig_" + op.replace(".", "_"): op
+            for op in android_touchrig.INPUTS
+            if not read_only or op not in android_touchrig.WRITES
+        }
+    tools = {
+        "android_" + op: {
+            "name": "android_" + op,
+            "description": description,
+            "inputSchema": INPUTS.get(op, schema({})),
+            "annotations": {"readOnlyHint": op in READ_ONLY},
+        }
+        for op, description in DESCRIPTIONS.items()
+        if (not read_only or op in READ_ONLY) and not (apk_only and op in ("build", "test", "verify"))
+    }
+
+    for name, op in touchrig.items():
+        tools[name] = {
+            "name": name,
+            "description": android_touchrig.DESCRIPTIONS[op],
+            "inputSchema": android_touchrig.INPUTS[op],
+            "annotations": {"readOnlyHint": op not in android_touchrig.WRITES},
+        }
+    return tools, touchrig
+
+
 class Session:
     def __init__(self, console, read_only):
         self.console = console
         self.read_only = read_only
-        self.tools = {
-            "android_" + op: {
-                "name": "android_" + op,
-                "description": description,
-                "inputSchema": INPUTS.get(op, schema({})),
-                "annotations": {"readOnlyHint": op in READ_ONLY},
-            }
-            for op, description in DESCRIPTIONS.items()
-            if (not read_only or op in READ_ONLY)
-            and not (console.apk_only is True and op in ("build", "test", "verify"))
-        }
+        self.tools, self.touchrig = definitions(
+            apk_only=console.apk_only is True,
+            touchrig_enabled=getattr(console, "touchrig_enabled", False) is True,
+            read_only=read_only,
+        )
 
     def invoke(self, name, args):
         spec = self.tools.get(name)
@@ -81,6 +105,10 @@ class Session:
         validate(args, spec["inputSchema"])
         op = name.removeprefix("android_")
         console = self.console
+        if name in self.touchrig:
+            if self.touchrig[name] == "inspect":
+                rig.validate("android.touchrig.inspect", args)
+            return mcp.content(console.touchrig(self.touchrig[name], args, allow_writes=not self.read_only))
         if op == "discover":
             return mcp.content(
                 {"device": console.status(), "readOnly": self.read_only, "tools": list(self.tools)}
@@ -137,6 +165,8 @@ def invoke(session, name, args):
         }
         message = str(exc) if exc.code in safe else "Android operation failed. Inspect the local instance."
         error = {"code": exc.code, "message": message}
+        if exc.details.get("written") == "unknown":
+            error.update(written="unknown", message="Outcome unknown. Inspect state before another write.")
         report = exc.details.get("report")
         if report:
             error.update(phase=report["phase"], completed=len(report["steps"]), assertions=report["assertions"])

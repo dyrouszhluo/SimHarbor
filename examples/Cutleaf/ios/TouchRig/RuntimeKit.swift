@@ -1,5 +1,8 @@
 #if DEBUG
 import Foundation
+#if canImport(UIKit)
+import UIKit
+#endif
 
 public enum RuntimeValue {
     case boolean(Bool)
@@ -122,6 +125,10 @@ public final class RuntimeKit {
     private var mutationIDs = Set<String>()
     private let traceOwner = UUID()
     private var activeTraceID: String?
+    #if canImport(UIKit)
+    private var watch: AnimationWatchRecorder?
+    private var pastWatches: [String: [String: Any]] = [:]
+    #endif
 
     public init() {}
 
@@ -295,6 +302,9 @@ public final class RuntimeKit {
 
     /// Stop the active debug transport and cancel pending connection attempts.
     public func stop() {
+        #if canImport(UIKit)
+        watch?.finish("stopped")
+        #endif
         bridge?.stop()
         bridge = nil
         stream?.stop()
@@ -331,6 +341,19 @@ public final class RuntimeKit {
         guard let object = RuntimeWire.object(bytes), let id = RuntimeWire.lowerHex(object["id"], length: 32) else {
             return nil
         }
+        if Set(object.keys) == ["type", "id"], object["type"] as? String == "viewTree" {
+            // An on-demand debug read. It neither publishes state nor counts as a mutation.
+            guard let views = viewTree() else { return RuntimeWire.errorReply(id, code: "ACTION_FAILED") }
+            return RuntimeWire.frame(["type": "views", "id": id, "views": views], limit: RuntimeWire.viewLimit)
+                ?? RuntimeWire.errorReply(id, code: "ACTION_FAILED")
+        }
+        if Set(object.keys) == ["type", "id", "op", "params"], object["type"] as? String == "watch" {
+            // Debug recording. It neither publishes state nor counts as a mutation.
+            guard let request = WatchRequest(op: object["op"], params: object["params"]) else {
+                return RuntimeWire.errorReply(id, code: "INVALID_ARGUMENTS")
+            }
+            return watchReply(id, request)
+        }
         let result: [String: Any]
         if Set(object.keys) == ["type", "id", "action", "params"], object["type"] as? String == "request",
            let action = object["action"] as? String, let params = object["params"] as? [String: Any] {
@@ -355,6 +378,46 @@ public final class RuntimeKit {
             reply["error"] = ["code": (result["error"] as? [String: String])?["code"] ?? "ACTION_FAILED"]
         }
         return RuntimeWire.frame(reply) ?? RuntimeWire.errorReply(id, code: "SNAPSHOT_TOO_LARGE")
+    }
+
+    private func watchReply(_ id: String, _ request: WatchRequest) -> Data? {
+        #if canImport(UIKit)
+        let summary: [String: Any]
+        switch request.operation {
+        case .start:
+            guard watch?.isRecording != true else { return RuntimeWire.errorReply(id, code: "WATCH_ACTIVE") }
+            guard let recorder = AnimationWatchRecorder(request: request) else {
+                return RuntimeWire.errorReply(id, code: "WATCH_UNAVAILABLE")
+            }
+            if let watch {
+                watch.finish("stopped")
+                pastWatches[watch.recordingId] = watch.summary()
+            }
+            watch = recorder
+            recorder.begin()
+            summary = recorder.summary()
+        case .stop, .status:
+            if let watch, watch.recordingId == request.recordingId {
+                if request.operation == .stop { watch.finish("stopped") }
+                summary = watch.summary()
+            } else if let past = pastWatches[request.recordingId] {
+                summary = past
+            } else {
+                return RuntimeWire.errorReply(id, code: "WATCH_NOT_FOUND")
+            }
+        }
+        return RuntimeWire.frame(["type": "watch", "id": id, "result": summary])
+        #else
+        return RuntimeWire.errorReply(id, code: "WATCH_UNAVAILABLE")
+        #endif
+    }
+
+    private func viewTree() -> [String: Any]? {
+        #if canImport(UIKit)
+        return RuntimeViewTree.captureApp()
+        #else
+        return nil
+        #endif
     }
 
     fileprivate struct Failure: Error {
@@ -442,7 +505,6 @@ public final class RuntimeKit {
             },
             "logs": logs,
             "actions": actions.keys.sorted(),
-            // Expose only registered, finite argument choices for capability discovery.
             "actionSpecs": actions.mapValues { $0.arguments.mapValues { $0.sorted() } }
         ]
     }
@@ -460,4 +522,198 @@ public final class RuntimeKit {
         if case .symbol(let values) = field { checkRegistration(values) }
     }
 }
+
+/// One view as the collector sees it. Bounds are unclipped [left, top, right, bottom] screen points.
+struct RuntimeViewSource {
+    var className: String
+    var bounds: [Double]
+    var details: [String: Any] = [:]
+    var hidden = false
+    var clips = false
+    /// Editable or secure: report class and bounds only and never look inside.
+    var sensitive = false
+    var children: @MainActor () -> [RuntimeViewSource] = { [] }
+}
+
+/// Bounded preorder description of the screen. Over any limit it stops and reports `truncated`.
+@MainActor
+struct RuntimeViewTree {
+    static let maxNodes = 1500
+    static let maxDepth = 100
+    static let maxCost = 480_000
+    static let maxText = 120
+    private let width: Double
+    private let height: Double
+    private let deadline: DispatchTime
+    private var nodes: [[String: Any]] = []
+    private var cost = 0
+    private var truncated = false
+    private var full = false
+
+    static func collect(
+        _ roots: [RuntimeViewSource], width: Double, height: Double, budget: DispatchTimeInterval = .milliseconds(500)
+    ) -> [String: Any]? {
+        var tree = RuntimeViewTree(width: width, height: height, deadline: .now() + budget)
+        for root in roots { tree.visit(root, parent: nil, depth: 0) }
+        guard !tree.nodes.isEmpty else { return nil }
+        return ["unit": "pt", "width": width, "height": height, "truncated": tree.truncated, "nodes": tree.nodes]
+    }
+
+    private mutating func visit(_ view: RuntimeViewSource, parent: Int?, depth: Int) {
+        guard !full, !view.hidden else { return }
+        if depth > Self.maxDepth {
+            truncated = true
+            return
+        }
+        if nodes.count >= Self.maxNodes || DispatchTime.now() >= deadline {
+            truncated = true
+            full = true
+            return
+        }
+        var index = parent
+        var level = depth
+        let box = view.bounds.count == 4 && view.bounds.allSatisfy(\.isFinite) ? view.bounds : [0, 0, 0, 0]
+        let clipped = [max(box[0], 0), max(box[1], 0), min(box[2], width), min(box[3], height)]
+            .map { ($0 * 100).rounded() / 100 }
+        if clipped[0] < clipped[2] && clipped[1] < clipped[3] {
+            var node: [String: Any] = view.sensitive ? [:] : view.details.mapValues(Self.clean)
+            node["class"] = Self.text(view.className, limit: 200)
+            node["bounds"] = clipped
+            node["index"] = nodes.count
+            node["parent"] = parent as Any? ?? NSNull()
+            cost += 120 + node.values.reduce(0) { $0 + Self.weight($1) }
+            if cost > Self.maxCost {
+                truncated = true
+                full = true
+                return
+            }
+            index = nodes.count
+            level = depth + 1
+            nodes.append(node)
+        } else if view.clips {
+            return
+        }
+        guard !view.sensitive else { return }
+        for child in view.children() { visit(child, parent: index, depth: level) }
+    }
+
+    private static func clean(_ value: Any) -> Any {
+        if let string = value as? String { return text(string, limit: maxText * 2) }
+        return value
+    }
+
+    /// At most `limit` code points with control characters replaced.
+    static func text(_ value: String, limit: Int) -> String {
+        var result = String.UnicodeScalarView()
+        for scalar in value.unicodeScalars.prefix(limit) {
+            result.append(scalar.properties.generalCategory == .control ? " " : scalar)
+        }
+        return String(result)
+    }
+
+    /// Upper bound of the ASCII-escaped JSON size the host measures.
+    private static func weight(_ value: Any) -> Int {
+        if let string = value as? String {
+            return string.utf16.reduce(16) { $0 + ($1 >= 32 && $1 < 127 && $1 != 34 && $1 != 92 ? 1 : 6) }
+        }
+        if let object = value as? [String: Any] { return object.values.reduce(0) { $0 + 16 + weight($1) } }
+        if let list = value as? [Any] { return list.reduce(0) { $0 + weight($1) } }
+        return 16
+    }
+}
+
+#if canImport(UIKit)
+extension RuntimeViewTree {
+    /// The app's own foreground windows, using public UIKit only.
+    static func captureApp() -> [String: Any]? {
+        let windows = appWindows()
+        guard let screen = windows.first?.screen else { return nil }
+        return collect(windows.map { source($0, in: $0) },
+                       width: screen.bounds.width, height: screen.bounds.height)
+    }
+
+    /// Foreground windows in drawing order, without the keyboard's.
+    static func appWindows() -> [UIWindow] {
+        UIApplication.shared.connectedScenes
+            .compactMap { $0 as? UIWindowScene }
+            .filter { $0.activationState == .foregroundActive || $0.activationState == .foregroundInactive }
+            .flatMap(\.windows)
+            .filter { window in
+                let name = String(describing: type(of: window))
+                return !window.isHidden && !name.contains("Keyboard") && !name.contains("TextEffects")
+            }
+            .sorted { $0.windowLevel < $1.windowLevel }
+    }
+
+    /// Editable or secure views are never looked into.
+    static func isSensitive(_ view: UIView) -> Bool {
+        let secure = (view as? UITextInputTraits)?.isSecureTextEntry ?? false
+        return view is UITextField || view is UITextView || view is UIKeyInput || secure
+    }
+
+    private static func source(_ view: UIView, in window: UIWindow) -> RuntimeViewSource {
+        let frame = window.convert(view.convert(view.bounds, to: window), to: window.screen.coordinateSpace)
+        let sensitive = isSensitive(view)
+        var result = RuntimeViewSource(
+            className: className(type(of: view)),
+            bounds: [frame.minX, frame.minY, frame.maxX, frame.maxY],
+            hidden: view.isHidden || view.alpha < 0.01,
+            clips: view.clipsToBounds,
+            sensitive: sensitive
+        )
+        if !sensitive && !result.hidden { result.details = details(view) }
+        result.children = { view.subviews.map { source($0, in: window) } }
+        return result
+    }
+
+    private static func details(_ view: UIView) -> [String: Any] {
+        var result: [String: Any] = [:]
+        if let identifier = view.accessibilityIdentifier, !identifier.isEmpty {
+            result["identifier"] = text(identifier, limit: 240)
+        }
+        let label = (view as? UILabel)?.text ?? (view as? UIButton)?.currentTitle
+            ?? (view.isAccessibilityElement ? view.accessibilityLabel : nil)
+        if let label, !label.isEmpty { result["label"] = text(label, limit: maxText) }
+        var responder: UIResponder? = view
+        while let current = responder {
+            if let controller = current as? UIViewController {
+                result["owner"] = text(className(type(of: controller)), limit: 200)
+                break
+            }
+            responder = current.next
+        }
+        if view.alpha < 1 { result["alpha"] = Double(view.alpha) }
+        if view.layer.cornerRadius > 0 { result["cornerRadius"] = Double(view.layer.cornerRadius) }
+        if let color = hex(view.backgroundColor, view) { result["backgroundColor"] = color }
+        let style: (UIColor?, UIFont?)
+        if let label = view as? UILabel {
+            style = (label.textColor, label.font)
+        } else if let button = view as? UIButton, button.currentTitle != nil {
+            style = (button.titleLabel?.textColor, button.titleLabel?.font)
+        } else {
+            style = (nil, nil)
+        }
+        if let color = hex(style.0, view) { result["textColor"] = color }
+        if let font = style.1 {
+            result["font"] = ["name": text(font.fontName, limit: maxText), "size": Double(font.pointSize)]
+        }
+        return result
+    }
+
+    /// Module-qualified, without the compiler's markers for private and imported types.
+    static func className(_ type: AnyClass) -> String {
+        String(reflecting: type)
+            .replacingOccurrences(of: #"\(unknown context at \$[0-9a-fA-F]+\)\."#, with: "", options: .regularExpression)
+            .replacingOccurrences(of: "__C.", with: "")
+    }
+
+    private static func hex(_ color: UIColor?, _ view: UIView) -> String? {
+        var red: CGFloat = 0, green: CGFloat = 0, blue: CGFloat = 0, alpha: CGFloat = 0
+        guard let color, color.resolvedColor(with: view.traitCollection)
+            .getRed(&red, green: &green, blue: &blue, alpha: &alpha) else { return nil }
+        let bytes = [red, green, blue, alpha].map { UInt8((min(max($0, 0), 1) * 255).rounded()) }
+        return "#" + RuntimeWire.hex(bytes).uppercased()
+    }
+}
+#endif
 #endif

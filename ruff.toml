@@ -1,6 +1,6 @@
 target-version = "py39"
 line-length = 114
-extend-exclude = ["simharbor/touchrig", ".tools"]
+extend-exclude = ["simharbor/touchrig", "vendor/touchrig", ".tools"]
 
 [lint]
 select = ["E4", "E7", "E9", "F", "I", "B", "C4"]

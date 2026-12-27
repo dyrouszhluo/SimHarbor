@@ -378,6 +378,39 @@
       .scene-list {
         padding: 9px 10px 12px;
       }
+      .snapshots {
+        display: flex;
+        gap: 10px;
+        margin: 12px;
+      }
+      .snapshots a {
+        flex: 1;
+        display: grid;
+        justify-items: center;
+        gap: 6px;
+        padding: 10px;
+        border: 1px solid #34383f;
+        border-radius: 12px;
+        color: var(--muted);
+        text-decoration: none;
+        font-size: 12px;
+      }
+      .snapshots a:hover, .snapshots a:focus-visible {
+        border-color: var(--lime);
+        color: var(--lime);
+      }
+      .snapshots img {
+        height: 112px;
+        max-width: 100%;
+        border-radius: 6px;
+      }
+      .sdk-state {
+        display: block;
+        margin: 12px;
+        color: var(--lime);
+        text-decoration: none;
+        font-size: 13px;
+      }
       .eyebrow {
         font-size: 12px;
         letter-spacing: 0.04em;
@@ -630,10 +663,10 @@
       <div class="titleline">
         <div>
           <h1>同一段原片，两端剪辑</h1>
-          <p>对照 iOS 和 Android 的真实导出，再看另一端如何接着剪。</p>
+          <p id="subtitle">对照 iOS 和 Android 的真实导出，再看另一端如何接着剪。</p>
         </div>
         <div class="tags" aria-label="主流程验收结果">
-          <span><b id="tests"></b>原生测试</span><span><b id="asserts"></b>交互断言</span
+          <span><b id="tests"></b><span id="test-type">原生测试</span></span><span><b id="asserts"></b>交互断言</span
           ><span><b id="checks"></b>成片检查</span>
         </div>
       </div>
@@ -737,7 +770,21 @@
             '46 秒 · 同步录屏',
             '左边是 iOS，右边是 Android。两台模拟设备依次执行分割、修剪、裁画幅、加滤镜、调色和变速。演示录像静音。',
           ])
-        by('tests').textContent = config.tests
+        if (config.workspace) {
+          const [original, pair] = tracks
+          pair[2] = '同步播放 · 共同拖动'
+          tracks.splice(0, tracks.length, pair)
+          if (assets.source) tracks.push(original)
+          tracks.push(
+            ['ios', 'iOS 成片', 'AVFoundation', '单独检查 iOS 导出的画面和声音。'],
+            ['android', 'Android 成片', 'Media3', '单独检查 Android 导出的画面和声音。'],
+          )
+          by('test-type').textContent = '状态检查'
+          by('subtitle').textContent = '工作区 ' + config.workspace + '　/　源码版本 ' + config.revision.slice(0, 12)
+          by('subtitle').title = config.revision
+          document.title = config.workspace + ' · Cutleaf 双端验收'
+        }
+        by('tests').textContent = config.inspections ?? config.tests
         by('asserts').textContent = config.assertions
         by('checks').textContent = config.checks
         by('tools').textContent = config.profile + ' + Gradle　·　AVFoundation / Media3'
@@ -873,6 +920,31 @@
           group.append(b)
           buttons.push(b)
         })
+        if (config.workspace) {
+          const heading = document.createElement('h2')
+          heading.className = 'eyebrow'
+          heading.textContent = '导出时的应用界面'
+          const shots = document.createElement('div')
+          shots.className = 'snapshots'
+          for (const title of ['iOS', 'Android']) {
+            const link = document.createElement('a')
+            link.href = title.toLowerCase() + '.png'
+            link.target = '_blank'
+            link.rel = 'noopener'
+            const picture = document.createElement('img')
+            picture.src = link.href
+            picture.alt = title + ' 截图'
+            link.append(picture, title)
+            shots.append(link)
+          }
+          const sdk = document.createElement('a')
+          sdk.href = 'touchrig.json'
+          sdk.className = 'sdk-state'
+          sdk.textContent = '查看 TouchRig 剪辑状态 ↗'
+          sdk.target = '_blank'
+          sdk.rel = 'noopener'
+          by('scenes').append(heading, shots, sdk)
+        }
         film.onloadedmetadata = trace
         film.onended = stop
         film.onpause = () => {

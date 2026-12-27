@@ -125,6 +125,7 @@ final class Editor: ObservableObject {
             runtime.observeStorage(key, as: .integer) { [weak self] in self.map { .integer(read($0)) } }
         }
         runtime.registerReset { [weak self] in self?.reset() }
+        runtime.captureNetwork()
         do { try runtime.startIfEnabled() } catch { print(error.localizedDescription) }
         #endif
         reset()

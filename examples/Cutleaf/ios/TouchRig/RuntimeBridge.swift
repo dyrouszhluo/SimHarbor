@@ -100,6 +100,7 @@ final class RuntimeBridge {
 enum RuntimeWire {
     static let lineLimit = 262_144
     static let requestLimit = 16_384
+    static let viewLimit = 655_360
     private static let digits = Array("0123456789abcdef".utf8)
 
     static func lowerHex(_ value: Any?, length: Int) -> String? {
@@ -136,8 +137,8 @@ enum RuntimeWire {
         return (try? JSONSerialization.jsonObject(with: bytes)) as? [String: Any]
     }
 
-    static func frame(_ object: [String: Any]) -> Data? {
-        guard var bytes = try? JSONSerialization.data(withJSONObject: object), bytes.count <= lineLimit else {
+    static func frame(_ object: [String: Any], limit: Int = lineLimit) -> Data? {
+        guard var bytes = try? JSONSerialization.data(withJSONObject: object), bytes.count <= limit else {
             return nil
         }
         bytes.append(10)
@@ -274,6 +275,10 @@ final class RuntimeStream: @unchecked Sendable {
     private var heartbeat: Data?
     private var tick: UInt64
     private var pingPending = false
+    // Inspections have their own slot so a slow one never blocks a request or a heartbeat.
+    private var inspections: [Data] = []
+    private var awaitedInspections = Set<String>()
+    private var runningInspections = Set<UUID>()
 
     @MainActor
     init(configuration: Configuration, appID: String, processInstance: String, tick: UInt64, runtime: RuntimeKit) {
@@ -282,6 +287,7 @@ final class RuntimeStream: @unchecked Sendable {
         self.processInstance = processInstance
         self.tick = tick
         self.runtime = runtime
+        AppInspector.noteMainThread()
     }
 
     deinit {
@@ -354,6 +360,8 @@ final class RuntimeStream: @unchecked Sendable {
         incoming.removeAll()
         reply = nil
         heartbeat = nil
+        inspections.removeAll()
+        awaitedInspections.removeAll()
         sending = false
         requestOutstanding = false
         guard !stopped else { return }
@@ -480,7 +488,42 @@ final class RuntimeStream: @unchecked Sendable {
         }
     }
 
+    private func inspect(_ request: InspectRequest) {
+        let id = request.id
+        guard runningInspections.count < 4, !awaitedInspections.contains(id) else {
+            if inspections.count < 8, let busy = RuntimeWire.errorReply(id, code: "INSPECT_FAILED") {
+                inspections.append(busy)
+            }
+            pump()
+            return
+        }
+        // One stuck read must not keep its slot: later reads explain why the app is stuck.
+        let slot = UUID()
+        runningInspections.insert(slot)
+        awaitedInspections.insert(id)
+        let generation = self.generation
+        AppInspector.run(request) { [weak self] frame in
+            self?.queue.async { [weak self] in
+                self?.runningInspections.remove(slot)
+                self?.answerInspection(id, frame, generation: generation)
+            }
+        }
+        // Answer before the host stops waiting, for example when the main thread is stuck.
+        queue.asyncAfter(deadline: .now() + 4) { [weak self] in
+            self?.runningInspections.remove(slot)
+            self?.answerInspection(id, RuntimeWire.errorReply(id, code: "INSPECT_FAILED"), generation: generation)
+        }
+    }
+
+    private func answerInspection(_ id: String, _ frame: Data?, generation: UUID) {
+        guard connection != nil, generation == self.generation, awaitedInspections.remove(id) != nil,
+              let frame else { return }
+        inspections.append(frame)
+        pump()
+    }
+
     private func handleRequest(_ line: Data) {
+        if let request = InspectRequest(line) { return inspect(request) }
         guard !requestOutstanding, !mainRequestPending else { disconnect(); return }
         requestOutstanding = true
         mainRequestPending = true
@@ -536,6 +579,8 @@ final class RuntimeStream: @unchecked Sendable {
         } else if let heartbeat {
             self.heartbeat = nil
             frame = heartbeat
+        } else if !inspections.isEmpty {
+            frame = inspections.removeFirst()
         } else {
             frame = outbox.pop()
         }

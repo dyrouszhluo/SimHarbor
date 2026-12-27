@@ -33,7 +33,8 @@ def new(destination, name=None, bundle=None, *, template="counter", title=None, 
     require(
         all(
             p.is_file()
-            and p.suffix.lower() in {".mp4", ".mov", ".png", ".jpg", ".jpeg", ".wav", ".aac", ".m4a", ".json", ".html"}
+            and p.suffix.lower()
+            in {".mp4", ".mov", ".png", ".jpg", ".jpeg", ".wav", ".aac", ".m4a", ".json", ".html"}
             for p in assets
         ),
         "resource",
@@ -109,7 +110,15 @@ def _populate(root, app, bundle, title, template, assets, tasks):
     (root / "MODULE.bazel").write_text(module.replace('"beacon"', '"workspace_' + app.lower() + '"'))
     for file in (".bazelversion", "MODULE.bazel.lock"):
         shutil.copyfile(EXAMPLE / file, root / file)
-    for file in ("RuntimeKit.swift", "RuntimeBridge.swift", "AppLoopGATT.swift", "LICENSE"):
+    for file in (
+        "RuntimeKit.swift",
+        "RuntimeBridge.swift",
+        "AppInspector.swift",
+        "AnimationWatch.swift",
+        "NetworkCapture.swift",
+        "AppLoopGATT.swift",
+        "LICENSE",
+    ):
         shutil.copyfile(EXAMPLE / "TouchRig" / file, mkdir(root / "TouchRig") / file)
     (mkdir(root / "Sources") / "App.swift").write_text(
         (template / "App.swift").read_text().replace("__APP__", app)

@@ -4,6 +4,7 @@ import base64
 import sys
 
 from . import __version__
+from .client import GatewaySession
 from .common import encode, parse_json
 from .contract import BOOL, OBJECT, OPS, details, schema, string, validate
 from .errors import Failure, require
@@ -24,11 +25,23 @@ DIRECT = {
     "harbor_create": "agent.create",
     "harbor_diff": "agent.diff",
     "harbor_debug": "debug",
+    "harbor_inspect_app": "touchrig.inspect",
+    "harbor_android_inspect_app": "android.touchrig.inspect",
+    "harbor_stream": "touchrig.stream",
+    "harbor_timeline": "touchrig.timeline",
+    "harbor_watch": "touchrig.watch",
+    "harbor_motion_check": "touchrig.motion",
 }
 
 
+def operations(session):
+    catalog = getattr(session, "operations", None)
+    return catalog if isinstance(catalog, dict) else OPS
+
+
 def tools(session):
-    names = [op for op, spec in OPS.items() if spec.scope in session.scopes]
+    catalog = operations(session)
+    names = [op for op, spec in catalog.items() if spec.scope in session.scopes]
     key = string(limit=96)
     result = {
         "harbor_discover": (
@@ -52,10 +65,12 @@ def tools(session):
             schema({"op": string(*names), "args": OBJECT, "requestId": key}, ["op"]),
         ),
     }
+    if "android.status" in names:
+        result["harbor_android_screen"] = ("Read a PNG from this paired Android emulator.", schema({}))
     for alias, name in DIRECT.items():
         if name not in names:
             continue
-        spec = OPS[name]
+        spec = catalog[name]
         inputs = spec.inputs
         if spec.writes:
             inputs = {**inputs, "properties": {**inputs["properties"], "requestId": key}}
@@ -73,6 +88,14 @@ def content(value, *, error=False, jpg=None):
     return {"content": blocks, "structuredContent": value, "isError": error}
 
 
+def resource(session, path):
+    if isinstance(session, GatewaySession):
+        return session.evidence(path)
+    from .api import image
+
+    return image(session, path)
+
+
 def invoke(session, name, args):
     spec = tools(session).get(name)
     if not spec:
@@ -82,7 +105,7 @@ def invoke(session, name, args):
         op = args.get("op")
         if not op:
             return content(session.call("describe"))
-        definition = OPS[op]
+        definition = operations(session)[op]
         return content(
             {
                 "op": op,
@@ -93,10 +116,21 @@ def invoke(session, name, args):
                 **details(op),
             }
         )
+    if name == "harbor_android_screen":
+        if isinstance(session, GatewaySession):
+            png = session.android_frame()
+            result = content({"format": "png", "bytes": len(png)})
+            result["content"].append(
+                {"type": "image", "mimeType": "image/png", "data": base64.b64encode(png).decode()}
+            )
+            return result
+        session.state()
+        from .android_mcp import invoke as android_invoke
+
+        return android_invoke(session.android, "android_screenshot", {})
     if name == "harbor_observe":
         if "proof" in args:
             from .api import PROOF
-            from .api import image as resource
 
             require(len(args) == 1 and PROOF.fullmatch(args["proof"]), "proof path")
             png = resource(session, args["proof"])
@@ -106,8 +140,6 @@ def invoke(session, name, args):
             )
             return result
         if "review" in args:
-            from .api import image as resource
-
             record = session.call("review.show", {"id": args["review"]})
             png = resource(session, record["image"])
             result = content({k: v for k, v in record.items() if k != "ui"})
@@ -128,7 +160,10 @@ def invoke(session, name, args):
     else:
         op, params = DIRECT[name], {k: v for k, v in args.items() if k != "requestId"}
     data = session.call(op, params, args.get("requestId"))
-    return content(data, error=op == "agent.verify" and data["phase"] != "verified")
+    failed = (op in ("agent.verify", "android.verify") and data["phase"] != "verified") or (
+        op == "touchrig.motion" and data["outcome"] != "passed"
+    )
+    return content(data, error=failed)
 
 
 def error(identifier, code, message):

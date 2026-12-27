@@ -4,7 +4,13 @@ import os
 
 @MainActor
 final class HarborStore: ObservableObject {
-    @Published var route = "coast"
+    @Published var route = "coast" {
+        didSet {
+            #if DEBUG && targetEnvironment(simulator)
+            if route != oldValue { runtime.publish() }
+            #endif
+        }
+    }
     @Published var saved = UserDefaults.standard.bool(forKey: "saved")
     @Published var forecast = "clear"
     @Published var alias: String?
@@ -41,6 +47,7 @@ final class HarborStore: ObservableObject {
             self?.note = ""
             self?.setSaved(false)
         }
+        runtime.captureNetwork()
         do { try runtime.startIfEnabled() } catch { log.error("Could not start the test bridge") }
         AppLoopGATT.start()
         #endif

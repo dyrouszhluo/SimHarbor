@@ -19,6 +19,13 @@ The verification flow cold-launches the sample, splits at four seconds, trims th
 
 To build without an emulator, run `gradle -p examples/Cutleaf/android :app:testDebugUnitTest :app:assembleDebug`. Gradle reads the shared sample from `../Media/Coast.mp4` relative to this project. Keep that directory beside `android` if moving the project.
 
+## Observe edits with TouchRig
+
+For a Debug build with the optional Kotlin RuntimeKit, add `--touchrig` to the `android up` command above.
+Run `./harbor android touchrig stream.snapshot` to see the current clip count, duration, filter and mute state.
+[Android TouchRig](../../../docs/android-touchrig.md) describes registered actions, the local preset mock, stream cursors and cleanup.
+The ordinary Java build and Release APK exclude the SDK.
+
 ## Exercise import, save and cancellation
 
 Use only a trusted, disposable AVD with the Cutleaf debug app installed. Keep the same explicit `SIMHARBOR_HOME` as above. The script holds the Android lock for the run. The decoder uses `ffmpeg` and `ffprobe` on PATH or absolute paths in `FFMPEG` and `FFPROBE`. On Apple Silicon, `./scripts/setup-media` can install a local pair in the repository.

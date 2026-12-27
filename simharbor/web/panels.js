@@ -21,8 +21,10 @@ import {
 } from './ui.js'
 import { notes } from './review.js'
 import { debugPanel } from './debug.js'
+import { touchRig } from './touchrig.js'
 
-export function panels(current, perform) {
+export function panels(current, perform, reconnect) {
+  const rig = touchRig(current, reconnect)
   const debuggerUI = debugPanel(current, perform)
   let tree = null,
     sequence = 0,
@@ -38,6 +40,7 @@ export function panels(current, perform) {
   async function refresh() {
     if (!current.info) return
     const request = ++sequence
+    if (current.tab === 'inspect' && current.mode === 'touchrig') return rig.open()
     const panel =
       current.tab === 'inspect'
         ? current.mode === 'elements'
@@ -481,6 +484,7 @@ export function panels(current, perform) {
           active('inspect-mode', 'mode', current.mode)
           $('elements').hidden = current.mode !== 'elements'
           $('runtime').hidden = current.mode !== 'runtime'
+          $('touchrig').hidden = current.mode !== 'touchrig'
           highlight(null)
           refresh()
         }),
@@ -494,7 +498,8 @@ export function panels(current, perform) {
           refresh()
         }),
     )
-  $('refresh').onclick = $('reload').onclick = refresh
+  $('refresh').onclick = () => (current.mode === 'touchrig' ? rig.refresh() : refresh())
+  $('reload').onclick = refresh
   $('query').oninput = $('named').onchange = renderTree
-  return { refresh, open, followDebug: debuggerUI.follow }
+  return { refresh, open, configureRig: rig.configure, followDebug: debuggerUI.follow }
 }

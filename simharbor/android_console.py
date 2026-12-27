@@ -6,7 +6,7 @@ import re
 import time
 from pathlib import Path
 
-from . import android
+from . import android, android_touchrig
 from .android_device import Device
 from .common import mkdir
 from .errors import Failure, require
@@ -21,6 +21,7 @@ class AndroidConsole:
         device = Device(self.home)
         self.identity = self._identity(device)
         self.apk_only = "apkDigest" in device.state
+        self.touchrig_enabled = device.state.get("touchrig") is True
 
     @staticmethod
     def _identity(device):
@@ -85,6 +86,13 @@ class AndroidConsole:
                 # An adb failure may occur after the push, during indexing.
                 raise Failure("MEDIA_UNCONFIRMED", "Check the Android media library.", 3) from None
 
+    def touchrig(self, op: str, params: dict, *, allow_writes=False):
+        """Host opt-in is captured at console creation and checked again for every request."""
+        if not self.touchrig_enabled:
+            raise Failure("SDK_DISABLED", "Enable TouchRig locally and reopen this Android console.", 3)
+        with self._device() as device:
+            return android_touchrig.execute(device, op, params, allow_writes=allow_writes)
+
     def action(self, op: str, params: dict):
         require(type(op) is str and type(params) is dict, "console action")
         if op == "tap":
@@ -126,10 +134,7 @@ class AndroidConsole:
             if op == "tap":
                 x, y = params["x"], params["y"]
                 width, height = android.dimensions(device)
-                require(0 <= x < width and 0 <= y < height, "tap within display")
-                android.foreground(device)
-                device.command("shell", "input", "tap", x, y)
-            else:
-                android.foreground(device)
-                device.command("shell", "input", "keyevent", "KEYCODE_BACK")
+                return android.tap_point(device, x, y, width, height)
+            android.foreground(device)
+            device.command("shell", "input", "keyevent", "KEYCODE_BACK")
             return {"sent": True}

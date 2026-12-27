@@ -1,6 +1,7 @@
 """Native console extensions, explicitly enabled by the owner at launch. No remote file paths."""
 
 import contextlib
+import os
 import re
 import tempfile
 import threading
@@ -36,6 +37,7 @@ class LocalConsole:
         self.session.state()
         media_tools = media_check.available()
         return {
+            **({"lab": True} if os.environ.get("SIMHARBOR_CUTLEAF_LAB") == "1" else {}),
             "android": self.android is not None,
             "acceptance": self.acceptance is not None,
             "movie": self.movie,
@@ -48,6 +50,16 @@ class LocalConsole:
         self.session.state()
         require(self.android is not None, "paired Android")
         return self.android.screen()
+
+    @contextlib.contextmanager
+    def movie_stream(self, platform):
+        from .api import CHUNK
+
+        with contextlib.ExitStack() as handles:
+            with self.exported(platform) as (file, digest):
+                stream = handles.enter_context(file.open("rb"))
+                size = file.stat().st_size
+            yield size, digest, iter(lambda: stream.read(CHUNK), b"")
 
     @contextlib.contextmanager
     def exported(self, platform):

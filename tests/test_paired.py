@@ -152,7 +152,14 @@ class CrossCheckCleanupTests(Case):
 
     def setUp(self):
         super().setUp()
-        with patch.object(sys, "path", sys.path.copy()):
+        # Fail closed if a wrapper ever bypasses the launcher's mocked globals.
+        forbidden = AssertionError("Unit tests cannot provision or stop real devices")
+        with (
+            patch.object(sys, "path", sys.path.copy()),
+            patch("simharbor.android_device.Device", side_effect=forbidden),
+            patch("simharbor.session.provision", side_effect=forbidden),
+            patch("simharbor.session.manage", side_effect=forbidden),
+        ):
             self.main = runpy.run_path(str(host.ROOT / "scripts/cutleaf"))["main"]
         self.device = Mock(state={})
         self.device.create.side_effect = self.create

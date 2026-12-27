@@ -1,4 +1,4 @@
-"""App ownership, simulator lifecycle and TouchRig's opt-in Debug mailbox protocol."""
+"""App ownership, Simulator lifecycle and TouchRig's opt-in Debug transports."""
 
 import contextlib
 import hashlib
@@ -153,16 +153,38 @@ def install(state, product):
 
 
 def launch(state, *, arguments=None, env=None, wait=False):
+    installed(state)
+    options = {"arguments": arguments, "env": env, "wait": wait}
+    if "runtime" in state["config"].get("touchrig", []):
+        from . import ios_touchrig, worker
+
+        # The worker launches the app itself. No stream credential crosses its RPC boundary.
+        data = worker.rpc(state, "touchrig_launch", generation=ios_touchrig.generation(state), options=options)
+        state["installed"] = data["installed"]
+        return data["result"]
+    return _launch(state, **options)
+
+
+def _launch(state, *, arguments=None, env=None, wait=False, stream=None):
     meta = installed(state)
     options = {"SIMCTL_CHILD_" + k: v for k, v in (env or {}).items()}
     for provider in state["config"].get("touchrig", []):
         options["SIMCTL_CHILD_APPLOOP_" + provider.upper()] = "1"
+    if stream:
+        options["SIMCTL_CHILD_APPLOOP_STREAM_PORT"] = str(stream.port)
+        options["SIMCTL_CHILD_APPLOOP_STREAM_KEY"] = stream.key
     args = ["launch", "--terminate-running-process"]
     if wait:
         args.append("--wait-for-debugger")
     executable = container(state) / meta["executable"]
     start = time.time()
-    text = sim(*args, state["udid"], meta["bundleId"], *(arguments or []), env=options, timeout=90)
+    try:
+        text = sim(*args, state["udid"], meta["bundleId"], *(arguments or []), env=options, timeout=90)
+    except Failure as exc:
+        if stream:
+            # simctl diagnostics can echo its launch environment.
+            exc.details.pop("detail", None)
+        raise
     match = re.search(r":\s*(\d+)\s*$", text)
     if not match:
         raise Failure("LAUNCH_FAILED", "The simulator did not confirm the PID.", 4)
@@ -184,6 +206,10 @@ def terminate(state):
     if meta.get("pid") and alive(meta["pid"]):
         target(state)
         sim("terminate", state["udid"], meta["bundleId"])
+    if "runtime" in state["config"].get("touchrig", []):
+        from .worker import rpc
+
+        rpc(state, "unbind")
     meta.pop("pid", None)
     save(state)
     return {"state": "stopped"}
@@ -207,6 +233,9 @@ def logs(state, seconds=90, lines=80):
         f"processIdentifier == {int(meta['pid'])}",
         timeout=45,
     )
+    # An app that logs its environment must not expose a loopback stream key.
+    if "runtime" in state["config"].get("touchrig", []):
+        text = re.sub(r"(?i)\b[a-f0-9]{64}\b", "[REDACTED]", text)
     return {"pid": meta["pid"], "lines": redact(text[-32000:].splitlines()[-lines:])}
 
 
@@ -307,6 +336,19 @@ def sdk(state, channel, action="inspect", params=None, *, timeout=5, paused=None
     if channel not in state["config"].get("touchrig", []):
         raise Failure("SDK_DISABLED", f"Opt in to {channel} in simharbor.json first.", 3)
     target(state)
+    if channel == "runtime":
+        from . import ios_touchrig, worker
+
+        result = worker.rpc(
+            state,
+            "touchrig_runtime",
+            generation=ios_touchrig.generation(state),
+            action=action,
+            params=params or {},
+            timeout=timeout,
+        )
+        if result is not None:
+            return public_snapshot(channel, result)
     docs = container(state, "data") / "Documents"
     deadline = time.monotonic() + timeout
     while True:

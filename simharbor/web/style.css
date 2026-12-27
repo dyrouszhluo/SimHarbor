@@ -1273,3 +1273,147 @@ body.focus #details {
   color: white;
   background: #da3d30;
 }
+#details {
+  container-type: inline-size;
+}
+@container (max-width: 387px) {
+  #inspect-mode svg {
+    display: none;
+  }
+}
+#touchrig {
+  padding-top: 0;
+}
+dialog .rig {
+  padding: 0;
+}
+.rig {
+  overflow-wrap: anywhere;
+}
+.rig fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.rig fieldset > select {
+  font-weight: 600;
+}
+.rig > select {
+  margin-bottom: 9px;
+}
+.rig .row label {
+  flex: 1;
+  margin: 0;
+}
+.rig label:has(input[type='checkbox']) {
+  flex-direction: row-reverse;
+  gap: 8px;
+  align-items: center;
+  justify-content: start;
+  cursor: pointer;
+}
+.rig .full,
+.rig .row button {
+  white-space: normal;
+  padding-inline: 7px;
+}
+.rig form p {
+  margin: 11px 0 0;
+  font-size: 12px;
+}
+.rig-loading,
+.rig-raw,
+.rig-link {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.rig-loading {
+  color: #616b76;
+  margin: 18px 0;
+  font-size: 13px;
+  justify-content: center;
+}
+.rig-output:not(:empty) {
+  margin-top: 18px;
+  padding-top: 15px;
+  border-top: 1px solid var(--line);
+}
+.rig-metrics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.rig-metrics > div {
+  background: var(--pale);
+  border-radius: 8px;
+  padding: 9px 12px;
+}
+.rig-metrics strong {
+  font-size: 16px;
+  letter-spacing: -0.3px;
+  font-variant-numeric: tabular-nums;
+}
+.rig-id {
+  padding: 6px 0;
+}
+.rig-id code {
+  user-select: all;
+}
+.rig .pair code {
+  max-width: 64%;
+}
+.rig-list {
+  margin-top: 17px;
+}
+.rig-list h2 {
+  margin: 0 0 5px;
+}
+.rig summary,
+.rig-link {
+  font-size: 13px;
+  text-align: left;
+  white-space: normal;
+  padding: 9px 0;
+  cursor: pointer;
+}
+.rig-link {
+  width: 100%;
+}
+.rig-link span {
+  min-width: 0;
+}
+.rig-link svg,
+.rig summary::marker {
+  color: var(--muted);
+}
+.rig summary:hover {
+  color: var(--accent);
+}
+.rig-raw {
+  margin-top: 15px;
+  border-top: 1px solid var(--line);
+  padding-top: 8px;
+  align-items: flex-start;
+  position: relative;
+}
+.rig-raw details {
+  width: 100%;
+}
+.rig-raw button {
+  position: absolute;
+  right: 0;
+  font-size: 12px;
+}
+
+.rig textarea {
+  font: 12px/1.5 var(--mono);
+  padding: 9px;
+  width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  resize: vertical;
+}

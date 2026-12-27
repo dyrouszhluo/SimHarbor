@@ -99,7 +99,12 @@ class AndroidBreakpoint {
             try {
                 result = run(vm, args[1], args[2], Integer.parseInt(args[3]));
             } finally {
-                vm.dispose();
+                try {
+                    vm.dispose();
+                } catch (com.sun.jdi.VMDisconnectedException ignored) {
+                    // A short-lived target can exit after events.resume(). Keep
+                    // the observation already collected from the suspended frame.
+                }
             }
         } catch (AbsentInformationException e) {
             result = "NO_LINE";

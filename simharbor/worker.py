@@ -1,4 +1,4 @@
-"""A short-lived, per-instance broker for stateful XCTest and LLDB sessions across CLI calls."""
+"""Per-instance broker for stateful XCTest, LLDB and TouchRig sessions across CLI calls."""
 
 import contextlib
 import os
@@ -10,6 +10,7 @@ import tempfile
 import time
 from pathlib import Path
 
+from . import ios_touchrig
 from .common import encode, parse_json, write_json
 from .devices import load, path_for
 from .errors import Failure, require
@@ -63,6 +64,9 @@ def rpc(state, kind, **message):
     locator = root / "worker.json"
     conn = _connect(locator)
     if not conn:
+        if kind in ("touchrig", "touchrig_status", "touchrig_runtime"):
+            # Only launch can create a stream. Existing mailboxes and retained files are read locally.
+            return None
         if kind == "video" and message["action"] == "status":
             return {"state": "idle"}
         if kind == "video" and message["action"] == "stop":
@@ -127,11 +131,36 @@ class Broker:
         self.recording = None
         self.ui = None
         self.debugger = None
+        self.touchrig = None
+
+    def unbind_touchrig(self, *, replaced=False):
+        launch, self.touchrig = self.touchrig, None
+        if launch:
+            launch.close(replaced=replaced)
+
+    def check_touchrig(self, state):
+        launch = self.touchrig
+        if launch:
+            if launch.bound != ios_touchrig.generation(state):
+                self.unbind_touchrig(replaced=True)
+            elif launch.cancelled():
+                launch.timeline.freeze("APP_EXITED")
+                self.unbind_touchrig()
+
+    def debugger_event(self, status):
+        launch = self.touchrig
+        if launch:
+            launch.stream.set_paused(status["state"] == "stopped")
+            launch.timeline.event("debugger." + status["state"], status)
 
     def status(self):
         return self.debugger.status() if self.debugger else DETACHED.copy()
 
     def close(self):
+        self.unbind_touchrig()
+        self.release_tools()
+
+    def release_tools(self):
         if self.recording:
             with contextlib.suppress(Failure):
                 self.recording.stop()
@@ -151,10 +180,14 @@ class Broker:
             self.close()
             return {"closed": True}
         if kind == "unbind":
+            self.unbind_touchrig()
             if self.ui:
                 self.ui.close()
                 self.ui = None
             return {"unbound": True}
+        self.check_touchrig(state)
+        if kind in ("touchrig_launch", "touchrig_status", "touchrig", "touchrig_runtime"):
+            return ios_touchrig.handle(self, state, request)
         if kind == "video":
             action = request["action"]
             if action == "start":
@@ -190,7 +223,7 @@ class Broker:
                     params["relative_sources"] = True
                     if meta.get("dsym"):
                         params["load_symbols"] = symbol_command(meta["dsym"])
-                self.debugger = Debugger(workspace(state), pid, executable, lambda _: None, **params)
+                self.debugger = Debugger(workspace(state), pid, executable, self.debugger_event, **params)
             try:
                 result = self.debugger.invoke(op, request["params"])
             finally:
@@ -214,7 +247,9 @@ class Broker:
         if not self.ui:
             self.ui = XCTest(state)
         try:
-            return self.ui.execute(request["command"], lambda: require_running(self.status()))
+            command = request["command"]
+            with ios_touchrig.trace(self.touchrig, command["action"], command):
+                return self.ui.execute(command, lambda: require_running(self.status()))
         except (OSError, Failure) as exc:
             if isinstance(exc, Failure) and exc.code == "DEBUGGER_STOPPED":
                 raise
@@ -233,12 +268,27 @@ class Broker:
                 server.bind(str(path))
                 server.listen(8)
                 write_json(locator, {"socket": str(path), "pid": os.getpid()})
+                last_request = time.monotonic()
                 while True:
-                    server.settimeout(900 if self.debugger else 180)
+                    idle = 900 if self.debugger else 180
+                    server.settimeout(2 if self.touchrig else idle)
                     try:
                         connection, _ = server.accept()
                     except socket.timeout:
-                        return
+                        if not self.touchrig:
+                            return
+                        try:
+                            self.check_touchrig(load(self.name, self.identity))
+                        except (Failure, OSError):
+                            return
+                        # Keep the authenticated app connected across CLI invocations, but let
+                        # an absent or pre-stream SDK expire like an ordinary idle worker.
+                        if time.monotonic() - last_request >= idle:
+                            if not self.touchrig or not self.touchrig.stream.connected:
+                                return
+                            self.release_tools()
+                            last_request = time.monotonic()
+                        continue
                     with connection:
                         connection.settimeout(5)
                         request = {}
@@ -256,6 +306,7 @@ class Broker:
                                 },
                                 "exitCode": 4,
                             }
+                        last_request = time.monotonic()
                         stopping = request.get("kind") == "close" and "data" in result
                         if stopping:
                             locator.unlink(missing_ok=True)

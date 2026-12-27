@@ -1,9 +1,10 @@
 # Third-party notices
 
-[TouchRig 3.3.4](https://github.com/dyrouszhluo/TouchRig/tree/0370ab0f626336cd7aa410e8bef16111a7765b3f) is used under its [MIT license](examples/Beacon/TouchRig/LICENSE). The full license is reproduced below.
+[TouchRig](https://github.com/dyrouszhluo/TouchRig) is used under its [MIT license](vendor/touchrig/LICENSE). The full license is reproduced below.
 
-- `examples/Cutleaf/ios/TouchRig` contains the same MIT-licensed Swift integration. Cutleaf exposes editor state through the Debug simulator bridge. Numeric inspection in the debugger unwraps supported Swift floating-point fields.
-- `examples/Beacon/TouchRig` contains RuntimeKit, RuntimeBridge and virtual GATT Swift sources from `providers/runtime-kit` and `providers/gatt`. RuntimeKit and its Python projection include a local extension for enumerating registered action arguments.
+- [The embedded snapshot](vendor/TOUCHRIG.json) comes from local commit `32f909baa0d5f7a29accf77b2e7781156853d315`, after 3.5.0. It includes the unmodified CLI, providers, mobile SDKs, Studio, integration templates and selected supporting files. The commit may not be available in the upstream public repository. `./scripts/check-touchrig` verifies the content and executable bits offline. See [update instructions](docs/touchrig.md#维护内置版本).
+- The iOS examples use the new RuntimeKit, RuntimeBridge, AppInspector, NetworkCapture and AnimationWatch. The local AppInspector arms a deadline before querying notification services. The Android example compiles the upstream Kotlin runtime only in an opted-in Debug source set. SimHarbor owns enrollment, device lifecycle, authorization, and receipt handling.
+- Earlier [TouchRig 3.3.4](https://github.com/dyrouszhluo/TouchRig/tree/0370ab0f626336cd7aa410e8bef16111a7765b3f) adaptations remain in the local debugger, GATT and UI test providers.
 - `simharbor/touchrig` includes the RuntimeKit contract, LLDB DAP client, process and crash probes, and redaction routines from `apploop`. A small session protocol adapter maps errors. The debugger normalizes Xcode source aliases in DWARF, maps relative Bazel sources and matching dSYMs, uses a managed process for launch and attach, and exposes local inspection separately from its scoped DAP operations.
 - The standalone UI test project, loopback channel and scheme in `simharbor/Bridge` are adapted from `providers/xcui`. The runner uses its own command loop and UI representation.
 

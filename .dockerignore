@@ -4,6 +4,8 @@
 !simharbor/__init__.py
 !simharbor/api.py
 !simharbor/gateway.py
+!simharbor/console_relay.py
+!simharbor/workspace_guest.py
 !simharbor/common.py
 !simharbor/errors.py
 !simharbor/web

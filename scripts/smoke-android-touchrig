@@ -1,0 +1,101 @@
+#!/usr/bin/env python3
+"""Exercise the public Android CLI with Cutleaf on a newly allocated AVD only."""
+
+import json
+import os
+import subprocess
+import tempfile
+import uuid
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+PACKAGE = "dev.simharbor.cutleaf"
+
+
+def require(condition, message):
+    if not condition:
+        raise SystemExit(message)
+
+
+def main():
+    home = Path(tempfile.mkdtemp(prefix="simharbor-android-touchrig-")).resolve()
+    env = {**os.environ, "SIMHARBOR_HOME": str(home)}
+    print(f"Private evidence directory {home}", flush=True)
+
+    def cli(*args):
+        result = subprocess.run(
+            [ROOT / "harbor", "android", *args],
+            cwd=ROOT,
+            env=env,
+            stdout=subprocess.PIPE,
+            check=False,
+        )
+        response = json.loads(result.stdout)
+        require(result.returncode == 0 and response.get("ok"), str(response.get("error", "CLI error")))
+        return response["data"]
+
+    def call(op, **kwargs):
+        reply = cli("touchrig", op, json.dumps(kwargs))
+        with (home / "android-touchrig.jsonl").open("a") as report:
+            report.write(json.dumps({"operation": op, "result": reply}) + "\n")
+        return reply
+
+    cli("doctor")
+    try:
+        cli("up", "-p", "examples/Cutleaf/android", "--package", PACKAGE, "--touchrig", "--run")
+        checkpoint = call("diagnostics.checkpoint")
+        cli("wait", "--id", "tool_split")
+        initial = call("stream.snapshot")
+        require(initial["freshness"] == "fresh" and initial["snapshot"]["storage"]["clips"] == 1, "Bad baseline")
+        samples = call("inspect", kind="process", samples=2, intervalMs=100)
+        require(len(samples["samples"]) == 2 and samples["summary"]["footprintBytes"], "No process metrics")
+        screen = call("inspect", kind="screen", views=True)
+        require(screen["top"].endswith("EditorActivity") and screen["views"]["nodes"], "Missing editor tree")
+        for kind, field in (
+            ("storage", "files"),
+            ("database", "databases"),
+            ("network", "requests"),
+            ("push", "received"),
+        ):
+            require(isinstance(call("inspect", kind=kind)[field], list), f"No {kind} inspection")
+        cursor = {"after": initial["seq"], "processInstance": initial["processInstance"]}
+        tap = cli("tap", "--id", "tool_split")
+        match = call("stream.wait", **cursor, where={"storage.clips": 2})
+        require(match["matched"] and not match["gap"], "No fresh publication after splitting")
+        changes = call("stream.changes", **cursor)
+        require(changes["events"] and not changes["gap"], "Missing stream changes")
+        require(call("timeline.explain", actionId=tap["actionId"])["action"]["result"]["ok"], "No tap trace")
+        require(call("runtime.inspect")["snapshot"]["storage"]["clips"] == 2, "SDK count did not change")
+        call("runtime.mock", endpoint="preset", outcome="success")
+        request = {"requestId": uuid.uuid4().hex, "name": "applyPreset"}
+        result = call("runtime.perform", **request)
+        require(call("runtime.perform", **request) == result, "Replay changed the action receipt")
+        trace = call("timeline.explain", actionId=result["actionId"])
+        require(any(e["association"] == "explicit" for e in trace["evidence"]), "No explicit action evidence")
+        applied = call("runtime.inspect")["snapshot"]
+        require(
+            applied["network"]["preset"]["hits"] == 1 and applied["storage"]["filter"] == "Mono",
+            "Preset outcome or replay mismatch",
+        )
+        call("runtime.reset")
+        reset = call("runtime.inspect")["snapshot"]
+        require(reset["network"]["preset"]["outcome"] is None, "Registered mock was not cleared")
+        diagnostic = call("diagnostics", checkpointId=checkpoint["checkpointId"])
+        require(diagnostic["evidenceStatus"] != "found", "Crash or ANR during smoke test")
+        call("stream.disconnect")
+        require(not call("stream.status")["connected"], "Stream remained connected")
+        require(call("timeline.list")["events"], "No retained timeline")
+        require(call("stream.connect")["connected"], "SDK did not reconnect")
+        cli("launch")
+        current = call("stream.snapshot")
+        require(current["processInstance"] != initial["processInstance"], "Relaunch reused process")
+        require(call("stream.changes", **cursor)["gap"], "Old process cursor was accepted")
+        cli("touchrig", "disable")
+        require(not cli("status").get("touchrig"), "RuntimeKit opt-in was not revoked")
+    finally:
+        cli("down")
+    print(json.dumps({"passed": True, "report": str(home / "android-touchrig.jsonl")}))
+
+
+if __name__ == "__main__":
+    main()

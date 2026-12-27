@@ -5,7 +5,7 @@ import json
 import sys
 from pathlib import Path
 
-from . import __version__, devices, host, learning
+from . import __version__, devices, host, learning, rig
 from .common import encode, home, parse_json
 from .contract import OPS
 from .errors import Failure, require
@@ -42,13 +42,14 @@ def parser():
     root.add_argument("--version", action="version", version=__version__)
     root.add_argument("--pretty", action="store_true", help="indent JSON results")
     commands = root.add_subparsers(dest="cmd", required=True)
-    from . import android, harmony, ios_files, scan, trio
+    from . import android, harmony, ios_files, scan, trio, workspace_cli
 
     android.register(commands)
     harmony.register(commands)
     ios_files.register(commands)
     scan.register(commands)
     trio.register(commands)
+    workspace_cli.register(commands)
 
     def cmd(name, help_text, *, box=True):
         p = commands.add_parser(name, help=help_text, description=help_text)
@@ -56,6 +57,7 @@ def parser():
             p.add_argument("name", help="sandbox name")
         return p
 
+    rig.register(cmd, OPS)
     cmd("doctor", "Check the Mac toolchain", box=False)
     p = cmd("check-video", "Independently decode a short H.264 MP4 using local ffmpeg and ffprobe", box=False)
     p.add_argument("file")
@@ -278,12 +280,11 @@ def parser():
         scopes = p.add_mutually_exclusive_group()
         scopes.add_argument("--edit", action="store_true", help="allow editing assigned files in a copy")
         scopes.add_argument("--device-only", action="store_true", help="omit build, debug and task scopes")
+        pairing = p.add_mutually_exclusive_group()
+        pairing.add_argument("--android", action="store_true", help="pair this host's managed Android device")
+        pairing.add_argument("--android-home", help="pair an Android device using a separate SimHarbor home")
         if action == "serve":
             p.add_argument("--port", type=int, default=7411)
-            p.add_argument(
-                "--android", action="store_true", help="show this host's managed Android device alongside iOS"
-            )
-            p.add_argument("--android-home", help="pair an Android device using a separate SimHarbor home")
             p.add_argument(
                 "--codex-cli",
                 action="store_true",
@@ -294,10 +295,14 @@ def parser():
         else:
             p.add_argument("--identity", help="reject a replacement sandbox even on reconnection")
             p.add_argument("--task-id", help="reject a different task on reconnection")
+            p.add_argument("--android-binding", help="reject a different Android registration on reconnection")
     p = cmd("client", "Call a running gateway using SIMHARBOR_URL and SIMHARBOR_TOKEN", box=False)
+    p.add_argument("--url-file", help="private file containing the local console link")
     p.add_argument("op")
     p.add_argument("args", nargs="?", default="{}")
     key(p)
+    p = cmd("client-mcp", "Expose the existing native or Docker gateway as a stdio MCP server", box=False)
+    p.add_argument("--url-file", help="private file containing the local console link")
     return root
 
 
@@ -322,6 +327,9 @@ def read_config(args, mode):
 
 
 def operation(args):
+    if args.cmd in rig.CLI:
+        op = rig.CLI[args.cmd]
+        return op, rig.arguments(args, OPS[op].inputs, json_input)
     if args.cmd == "call":
         return args.op, json_input(args.args)
     op = OPERATIONS[args.cmd]
@@ -332,6 +340,10 @@ def operation(args):
 
 def handle(args, remainder):
     command = args.cmd
+    if command == "workspace":
+        from .workspace_cli import handle as workspace_handle
+
+        return workspace_handle(args, remainder)
     if command == "trio":
         from . import trio
 
@@ -377,10 +389,15 @@ def handle(args, remainder):
         from .contract import catalog
 
         return catalog()
-    if command == "client":
-        from .client import Client
+    if command in ("client", "client-mcp"):
+        from .client import Client, GatewaySession, private_url
 
-        return Client().call(args.op, json_input(args.args), args.request_id)
+        url = private_url(args.url_file)
+        if command == "client-mcp":
+            from .mcp import serve
+
+            return serve(GatewaySession(url))
+        return Client(url).call(args.op, json_input(args.args), args.request_id)
     if command == "matrix":
         from .matrix import matrix
 
@@ -438,7 +455,8 @@ def handle(args, remainder):
             if args.android or args.android_home or args.codex_cli or args.movie is not None:
                 from .local_console import LocalConsole
 
-                require(not args.docker and not args.device_only, "local tools require native build access")
+                require(not args.device_only, "paired tools require build access")
+                require(not (args.docker and args.codex_cli), "model CLI requires a native console")
                 local = LocalConsole(
                     session,
                     android_home=args.android_home or (home() if args.android else None),
@@ -450,11 +468,24 @@ def handle(args, remainder):
             raise Failure("INSTANCE_CHANGED", "The sandbox was replaced. Regenerate the MCP configuration.", 3)
         if args.task_id and args.task_id != (session.task_id or "none"):
             raise Failure("TASK_CHANGED", "The assignment changed. Regenerate the MCP configuration.", 3)
+        options = ["--edit"] if args.edit else (["--device-only"] if args.device_only else [])
+        if args.android or args.android_home:
+            from .android_console import AndroidConsole
+            from .pairing import PairedSession
+
+            require(not args.device_only, "pairing requires build and debug access")
+            console = AndroidConsole(args.android_home or home())
+            paired = PairedSession(session, console)
+            if args.android_binding and args.android_binding != paired.binding:
+                raise Failure("INSTANCE_CHANGED", "The Android binding changed. Reconnect to the pair.", 3)
+            options += ["--android-home", str(console.home), "--android-binding", paired.binding]
+        else:
+            require(not args.android_binding, "pair an Android device first")
+            paired = session
         if command == "mcp":
             from .mcp import serve
 
-            return serve(session)
-        options = ["--edit"] if args.edit else (["--device-only"] if args.device_only else [])
+            return serve(paired)
         return {
             "mcpServers": {
                 "simharbor-" + name: {
@@ -548,6 +579,8 @@ def handle(args, remainder):
 
 def main(argv=None):
     argv = sys.argv[1:] if argv is None else argv
+    if argv[:1] == ["touchrig"]:
+        return rig.native(argv[1:])
     remainder = []
     if "--" in argv:
         index = argv.index("--")
@@ -555,13 +588,24 @@ def main(argv=None):
     args = parser().parse_args(argv)
     exit_code = 0
     try:
-        require(not remainder or args.cmd in ("loop", "matrix", "lldb"), "unexpected arguments after --")
+        require(
+            not remainder or args.cmd in ("loop", "matrix", "lldb", "workspace"), "unexpected arguments after --"
+        )
         data = handle(args, remainder)
-        if args.cmd in ("mcp", "serve", "lldb") or getattr(args, "android_action", None) == "mcp" or getattr(args, "harmony_action", None) == "mcp":
+        if (
+            args.cmd in ("mcp", "client-mcp", "serve", "lldb")
+            or getattr(args, "android_action", None) == "mcp"
+            or getattr(args, "harmony_action", None) == "mcp"
+            or getattr(args, "workspace_action", None) == "mcp"
+        ):
             return data or 0
-        if (args.cmd == "doctor" or getattr(args, "android_action", None) == "doctor" or getattr(args, "harmony_action", None) == "doctor") and not data["ready"]:
+        if (
+            args.cmd == "doctor"
+            or getattr(args, "android_action", None) == "doctor"
+            or getattr(args, "harmony_action", None) == "doctor"
+        ) and not data["ready"]:
             exit_code = 3
-        if args.cmd in ("trio", "harmony") and data.get("phase") in ("failed", "blocked"):
+        if args.cmd in ("trio", "harmony", "workspace") and data.get("phase") in ("failed", "blocked"):
             exit_code = 1 if data["phase"] == "failed" else 3
         if args.cmd in ("loop", "verify") or getattr(args, "op", None) == "agent.verify":
             if data["phase"] != "verified":
@@ -570,6 +614,10 @@ def main(argv=None):
             exit_code = 3 if data["result"].get("last", {}).get("status") == "blocked" else 1
         if args.cmd in ("matrix", "check-video") and not data["passed"]:
             exit_code = 1
+        if args.cmd == "motion-check" or getattr(args, "op", None) == "touchrig.motion":
+            exit_code = {"passed": 0, "failed": 1}.get(data["outcome"], 3)
+        if getattr(args, "op", None) == "android.verify" and data["phase"] != "verified":
+            exit_code = 1 if data["phase"] == "failed" else 3
         response = data if args.cmd == "connect" else {"ok": True, "data": data}
     except Failure as exc:
         response, exit_code = {"ok": False, "error": exc.public()}, exc.exit_code
@@ -577,5 +625,10 @@ def main(argv=None):
         response, exit_code = {"ok": False, "error": {"code": "IO_ERROR", "message": str(exc)}}, 4
     except KeyboardInterrupt:
         return 130
-    print(json.dumps(response, ensure_ascii=False, indent=2) if args.pretty else encode(response))
+    print(
+        json.dumps(response, ensure_ascii=False, indent=2) if args.pretty else encode(response),
+        file=sys.stderr
+        if args.cmd == "client-mcp" or getattr(args, "workspace_action", None) == "mcp"
+        else sys.stdout,
+    )
     return exit_code

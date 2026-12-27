@@ -1,6 +1,7 @@
 """The Docker container initiates requests over stdin/stdout. No inbound Mac listener is needed."""
 
 import concurrent.futures
+import contextvars
 import queue
 import secrets
 import socket
@@ -12,6 +13,7 @@ import uuid
 
 from .api import MAX_REQUEST, MAX_RESPONSE, Server, execute
 from .common import encode, parse_json, stop_process
+from .console_relay import HostConsole, RemoteConsole
 from .errors import Failure, require
 
 LOOPBACK = "127.0.0.1"
@@ -68,7 +70,8 @@ class Pipe:
 def gateway():
     config = parse_json(sys.stdin.buffer.readline(4096))
     peer = Pipe()
-    with Server(("0.0.0.0", 8080), config["token"], peer, config["port"]) as server:
+    local = RemoteConsole(peer) if config.get("console") else None
+    with Server(("0.0.0.0", 8080), config["token"], peer, config["port"], local=local) as server:
         send(sys.stdout.buffer, {"ready": True})
         threading.Thread(target=peer.receive, args=(server,), daemon=True).start()
         server.serve_forever()
@@ -78,16 +81,20 @@ def announce(port, token):
     print(f"http://{LOOPBACK}:{port}/#{token}", flush=True)
 
 
-def relay(session, port, token):
+def relay(session, port, token, local=None):
     from . import containers
 
+    console = HostConsole(local) if local else None
     name, args = containers.command(port=port)
     lock = threading.Lock()
     slots = threading.BoundedSemaphore(12)
 
     def reply(key, request):
         try:
-            data = execute(session, request)
+            if console and type(request) is dict and "console" in request:
+                data = console(request)
+            else:
+                data = execute(session, request)
             if len(encode(data).encode()) > MAX_RESPONSE - 128:
                 data = lost()
             with lock:
@@ -100,7 +107,7 @@ def relay(session, port, token):
             args, stdin=subprocess.PIPE, stdout=subprocess.PIPE, start_new_session=True
         ) as proc:
             try:
-                send(proc.stdin, {"port": port, "token": token})
+                send(proc.stdin, {"port": port, "token": token, "console": bool(console)})
                 first = proc.stdout.readline(1024)
                 if not first or parse_json(first) != {"ready": True}:
                     raise Failure("GATEWAY_START", "Docker gateway could not bind its loopback port.", 3)
@@ -130,22 +137,30 @@ def relay(session, port, token):
                             "gateway frame",
                         )
                         slots.acquire()
-                        pool.submit(reply, message["id"], message["request"])
+                        # Keep the launcher's trusted cache scope across worker threads.
+                        pool.submit(contextvars.copy_context().run, reply, message["id"], message["request"])
             finally:
                 stop_process(proc)
     finally:
+        if console:
+            console.close()
         containers.cleanup(name)
 
 
 def serve(session, port, docker=False, *, local=None):
-    require(not (docker and local), "local device tools require the native console")
+    if local and docker:
+        require(not local.codex and (local.android or local.movie), "explicit device pair or fixed movie only")
+    if local and local.android is not None:
+        from .pairing import PairedSession
+
+        session = PairedSession(session, local.android)
     require(type(port) is int and (1024 <= port <= 65535 or port == 0 and not docker), "port")
     token = secrets.token_urlsafe(32)
     try:
         if docker:
             with socket.socket() as check:
                 check.bind((LOOPBACK, port))
-            return relay(session, port, token)
+            return relay(session, port, token, local=local)
         with Server((LOOPBACK, port), token, lambda message: execute(session, message), local=local) as server:
             announce(server.server_port, token)
             server.serve_forever()
@@ -156,6 +171,10 @@ def serve(session, port, docker=False, *, local=None):
 if __name__ == "__main__":
     if sys.argv[1:] == ["gateway"]:
         gateway()
+    elif sys.argv[1:] == ["workspace"]:
+        from .workspace_guest import run
+
+        run()
     elif sys.argv[1:] == ["example"]:
         import runpy
 

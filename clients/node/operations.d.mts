@@ -104,6 +104,16 @@ export interface Operations {
   'runtime.perform': { name: string; args?: Record<string,unknown> }
   /** Reset only app-registered test fixtures and mocks. */
   'runtime.reset': Record<string,never>
+  /** Read the running app's state through its Debug RuntimeKit (iOS Simulator). kind: process (memory, CPU), screen, storage, database, network, push. Narrow storage, database and network with their fields. Sensitive names are redacted by the app. */
+  'touchrig.inspect': { kind: 'process' | 'screen' | 'storage' | 'database' | 'network' | 'push'; views?: boolean; key?: string; path?: string; offset?: number; limit?: number; sql?: string; after?: number; seq?: number; samples?: number; intervalMs?: number }
+  /** Read live Debug SDK state. For changes supply processInstance and after=last seq. For wait also supply where (one equality) and check matched, gap and freshness. */
+  'touchrig.stream': { operation: 'status' | 'snapshot' | 'changes' | 'wait'; after?: number; processInstance?: string; limit?: number; timeoutMs?: number; where?: Record<string,unknown> }
+  /** Record a layer subtree frame by frame during an animation (iOS Simulator only), with model and presentation values. start, trigger the animation, then stop. report summarizes motion; frames needs node; tree needs atMs; compare needs two nodes. Reads also work after the session ends. */
+  'touchrig.watch': { operation: 'start' | 'stop' | 'status' | 'list' | 'report' | 'frames' | 'tree' | 'compare'; targets?: Array<string>; durationMs?: number; recordingId?: string; otherRecordingId?: string; node?: string; nodes?: Array<string>; atMs?: number; after?: number; limit?: number; tolerance?: number }
+  /** Read recent actions, SDK changes or a retained incident. Use explain with an actionId, distinguish inferred links from explicit evidence, and check missing/gap before drawing conclusions. */
+  'touchrig.timeline': { operation: 'list' | 'explain' | 'incident'; actionId?: string; after?: number; limit?: number }
+  /** Check motion expectations against an existing TouchRig recording. Only outcome=passed is a pass. */
+  'touchrig.motion': { recordingId: string; checks: Array<Record<string,unknown>> }
   /** Use TouchRig's in-process virtual BLE peripheral. No physical radio. */
   'gatt': { action: 'inspect' | 'advertise' | 'scan' | 'connect' | 'disconnect' | 'subscribe' | 'read' | 'write' | 'notify' | 'reset'; params?: Record<string,unknown> }
   /** Control LLDB. Query status before stack/scopes/variables/steps and pass the current stopId. */
@@ -138,4 +148,82 @@ export interface Operations {
   'agent.patch': { path: string; revision: string; before: string; after?: string; delete?: boolean }
   /** Show the source patch since assignment. Pass next as arguments to continue. */
   'agent.diff': { offset?: number; revision?: string }
+  /** Inspect the bound emulator, package, display and foreground state. */
+  'android.status': Record<string,never>
+  /** Inspect visible controls, short resource IDs and physical pixel bounds. */
+  'android.tree': Record<string,never>
+  /** Read recent app-process logcat lines, default 100. */
+  'android.logs': { lines?: number }
+  /** Tap one visible control by exact target ID or exact label. Supply exactly one. */
+  'android.tap': { target?: string; label?: string }
+  /** Tap an x,y point in screenshot pixels. */
+  'android.point': { x: number; y: number }
+  /** Drag in screenshot pixels. Duration is in milliseconds and defaults to 500. */
+  'android.swipe': { x1: number; y1: number; x2: number; y2: number; duration?: number }
+  /** Send Android Back while the app or its video picker is in front. */
+  'android.back': Record<string,never>
+  /** Cold launch the installed app, keeping its data. */
+  'android.launch': Record<string,never>
+  /** Build the bound trusted Gradle project without installing. */
+  'android.build': Record<string,never>
+  /** Install and cold launch the pinned APK or a fresh debug build of the bound Gradle app. */
+  'android.run': Record<string,never>
+  /** Sample main app CPU, memory and frame statistics. */
+  'android.perf': Record<string,never>
+  /** Inspect the bound package, processes, memory and runtime permissions. */
+  'android.app_status': Record<string,never>
+  /** Force-stop only the bound package. Its files are retained. */
+  'android.terminate': Record<string,never>
+  /** Dispatch a link to the bound package only. Verify the outcome with android_wait. */
+  'android.open_url': { url: string }
+  /** Send a navigation key while the app or its video picker is in front. */
+  'android.key': { key: 'back' | 'enter' | 'tab' | 'escape' | 'del' | 'dpad_up' | 'dpad_down' | 'dpad_left' | 'dpad_right' | 'dpad_center' }
+  /** Send a single GPS fix, in degrees, to the dedicated emulator. */
+  'android.location': { latitude: number; longitude: number }
+  /** Set the emulator to light or dark mode. */
+  'android.appearance': { style: 'light' | 'dark' }
+  /** Inspect or change the emulator speed and latency preset. Use full to restore. */
+  'android.network': { profile: 'status' | 'full' | 'edge' | 'umts' | 'lte' }
+  /** Assert the exact ID, label or both, optionally with a value. Use gone for absence. */
+  'android.wait': { target?: string; label?: string; value?: string; gone?: boolean; timeoutMs?: number }
+  /** Long press a control by its unique target ID or label. */
+  'android.press': { target?: string; label?: string }
+  /** Type plain ASCII into a unique editable control by target or label. Do not send secrets. */
+  'android.type': { target?: string; label?: string; text: string }
+  /** Run the project's debug unit tests. */
+  'android.test': Record<string,never>
+  /** Execute the host project's fixed flow.json on the current app and report the verdict. */
+  'android.verify': Record<string,never>
+  /** Read process, screen, storage, database, network or push from the connected Android Debug SDK. File paths are app-relative. */
+  'android.touchrig.inspect': { kind: 'process' | 'screen' | 'storage' | 'database' | 'network' | 'push'; views?: boolean; key?: string; path?: string; offset?: number; limit?: number; sql?: string; after?: number; seq?: number; samples?: number; intervalMs?: number }
+  /** Ask the running Android Debug SDK for registered state, actions and endpoints. */
+  'android.touchrig.runtime.inspect': Record<string,never>
+  /** Run a registered Debug action with exact arguments from actionSpecs. */
+  'android.touchrig.runtime.perform': { name: string; args?: Record<string,unknown> }
+  /** Configure a registered endpoint in the Android app's test transport. */
+  'android.touchrig.runtime.mock': { endpoint: string; outcome: 'success' | 'http-500' | 'timeout' | 'clear' }
+  /** Reset only registered test fixtures, logs and mock state. */
+  'android.touchrig.runtime.reset': Record<string,never>
+  /** Inspect Android RuntimeKit connectivity, freshness and process instance. */
+  'android.touchrig.stream.status': Record<string,never>
+  /** Read the latest projected Android SDK snapshot. Check freshness and seq. */
+  'android.touchrig.stream.snapshot': Record<string,never>
+  /** Read changes after a seq in the same processInstance. Resync on gap. */
+  'android.touchrig.stream.changes': { after?: number; processInstance?: string; timeoutMs?: number; limit?: number }
+  /** Wait for a new publication matching one equality, e.g. {"storage.muted":true}. Check matched and gap. */
+  'android.touchrig.stream.wait': { after: number; processInstance: string; timeoutMs?: number; where: Record<string,unknown> }
+  /** Connect the bound opted-in Debug process to a private authenticated stream. */
+  'android.touchrig.stream.connect': Record<string,never>
+  /** Close this AVD's stream and its own reverse mapping. */
+  'android.touchrig.stream.disconnect': Record<string,never>
+  /** Page through projected Android actions, SDK events and lifecycle changes. */
+  'android.touchrig.timeline.list': { after?: number; limit?: number }
+  /** Look up an actionId and distinguish explicit traces from inferred links. */
+  'android.touchrig.timeline.explain': { actionId: string }
+  /** Read retained evidence around the latest Android stream incident, if present. */
+  'android.touchrig.timeline.incident': { after?: number; limit?: number }
+  /** Read bounded app-attributed Android crash and ANR evidence. Check missing buffers. */
+  'android.touchrig.diagnostics': { checkpointId?: string; pid?: number; limit?: number }
+  /** Mark this Android package and boot before reproducing a failure. */
+  'android.touchrig.diagnostics.checkpoint': Record<string,never>
 }

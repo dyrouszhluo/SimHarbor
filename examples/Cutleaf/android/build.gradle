@@ -1,3 +1,19 @@
+// Keep the original Java-only build usable without the optional Kotlin toolchain.
+buildscript {
+    if (project.findProperty('simharbor.touchrig') == 'true') {
+        repositories {
+            def mirror = System.getProperty('simharbor.mavenDir')
+            if (mirror) {
+                maven { url = new File(mirror).toURI() }
+            } else {
+                google()
+                mavenCentral()
+            }
+        }
+        dependencies { classpath 'org.jetbrains.kotlin:kotlin-gradle-plugin:2.0.21' }
+    }
+}
+
 plugins {
     id 'com.android.application' version '8.7.3' apply false
 }

@@ -64,6 +64,10 @@ export class HarborClient {
     return this.#request('/v1/frame.jpg')
   }
 
+  androidFrame() {
+    return this.#request('/local/android.png')
+  }
+
   evidence(path) {
     if (
       !/^\/v1\/(?:proof\/[1-9][0-9]?\/[12]-[A-Za-z0-9][A-Za-z0-9_-]{0,39}|review\/[0-9a-f]{32}|capture\/[0-9a-f]{32}\.png|video\/[0-9a-f]{32}\.mp4)$/.test(

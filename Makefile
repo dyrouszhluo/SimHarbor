@@ -1,7 +1,7 @@
 PYTHON ?= python3
 RUFF ?= uvx ruff@0.17.8
-SCRIPTS := harbor scripts/compare-agents scripts/compare-cache scripts/contracts scripts/smoke-ios \
-           scripts/cutleaf scripts/android-offline examples/Cutleaf/tools/seed-ios \
+SCRIPTS := harbor scripts/compare-agents scripts/compare-cache scripts/contracts scripts/check-touchrig scripts/smoke-ios \
+           scripts/cutleaf scripts/lab scripts/smoke-android-touchrig scripts/smoke-workspace scripts/android-offline examples/Cutleaf/tools/seed-ios \
            examples/Cutleaf/tools/replay-task examples/Cutleaf/tools/debug-ios \
            examples/Cutleaf/tools/extra-android examples/Cutleaf/tools/record-edit \
            examples/Cutleaf/tools/roundtrip-ios scripts/mobile-test scripts/smoke-notifications scripts/storekit-test
@@ -9,6 +9,7 @@ SCRIPTS := harbor scripts/compare-agents scripts/compare-cache scripts/contracts
 .PHONY: test contracts lint format smoke
 
 test:
+	$(PYTHON) scripts/check-touchrig
 	$(PYTHON) -m unittest discover -q
 	$(PYTHON) scripts/contracts --check
 	@set -e; for file in scripts/setup-bazelisk scripts/isolated scripts/android-setup scripts/android-smoke scripts/setup-media; do sh -n "$$file"; done

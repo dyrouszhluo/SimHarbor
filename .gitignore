@@ -4,6 +4,7 @@ __pycache__/
 *.egg-info/
 .venv/
 .tools/
+.touchrig/
 **/bazel-*
 .coverage
 .ruff_cache/

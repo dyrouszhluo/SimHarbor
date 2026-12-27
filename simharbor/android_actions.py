@@ -168,6 +168,10 @@ def execute(device, op, args):
     if op == "terminate":
         if not app_status(device)["installed"]:
             raise Failure("APP_NOT_INSTALLED", "Install the bound app first.", 3)
+        if device.state.get("touchrig") is True:
+            from .android_touchrig import disconnect
+
+            disconnect(device)
         device.command("shell", "am", "force-stop", "--user", "0", package)
         if app_status(device)["running"]:
             raise Failure("STOP_FAILED", "The bound application is still running.", 3)

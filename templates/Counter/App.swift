@@ -14,6 +14,7 @@ final class Counter: ObservableObject {
         runtime.observeStorage("count", as: .integer) { [weak self] in self.map { .integer($0.value) } }
         runtime.registerAction("increment") { [weak self] _ in self?.increment() }
         runtime.registerReset { [weak self] in self?.set(0) }
+        runtime.captureNetwork()
         do { try runtime.startIfEnabled() } catch { print("Runtime unavailable") }
         #endif
     }
