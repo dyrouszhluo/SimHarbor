@@ -58,7 +58,7 @@ examples/Cutleaf/tools/extra-android --ios-export /path/to/Cutleaf-iOS.mp4
 
 The test selects the fresh filename in Documents, checks the 3.75-second timeline, applies a square crop and half speed, then verifies the 7.50-second timeline. It requires a new file and compares decoded frames and audio with the expected edit. A 113-frame output at 15 fps lasts about 7.533 seconds. The AAC track lasts about 7.5 seconds.
 
-Some MP4 files contain extra encoded audio outside the edited presentation window. The importer reads Media3's timeline on its worker thread. It falls back to system metadata when the window is unavailable or the request exceeds three seconds. This path and the existing editing rules have 12 JVM tests in total.
+Some MP4 files contain extra encoded audio outside the edited presentation window. The importer reads Media3's timeline on its worker thread. It falls back to system metadata when the window is unavailable or the request exceeds three seconds. The 13 JVM tests cover this path and the editing rules, including playback time at 0.75× and 1.25×.
 
 ## Edit a video
 

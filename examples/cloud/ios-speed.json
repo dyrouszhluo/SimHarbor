@@ -1,0 +1,15 @@
+{
+  "kind": "ios",
+  "subdir": "ios",
+  "profile": "xcode",
+  "test": true,
+  "touchrig": true,
+  "steps": [
+    {"op":"ui.wait","args":{"target":"time.duration","label":"00:08.00","timeoutMs":15000}},
+    {"op":"ui.tap","args":{"target":"tool.speed"}},
+    {"op":"ui.tap","args":{"target":"speed.0.75x"}},
+    {"op":"ui.wait","args":{"target":"time.duration","label":"00:10.67","timeoutMs":15000}},
+    {"op":"ui.tap","args":{"target":"speed.1.25x"}},
+    {"op":"ui.wait","args":{"target":"time.duration","label":"00:06.40","timeoutMs":15000}}
+  ]
+}

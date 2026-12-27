@@ -30,6 +30,8 @@
     <item type="id" name="speed_2x" />
     <item type="id" name="speed_1x" />
     <item type="id" name="speed_half" />
+    <item type="id" name="speed_075x" />
+    <item type="id" name="speed_125x" />
     <item type="id" name="speed_15x" />
     <item type="id" name="tool_adjust" />
     <item type="id" name="adjust_brightness_plus" />

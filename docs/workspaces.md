@@ -1,5 +1,7 @@
 # 把进度留在工作区，按需启动计算
 
+本页介绍进程内的本地工作区。要把同一版代码分给多个 Agent，在 Docker 服务里保存版本和调度 Worker，请看[远程工作区实测与接入](cloud.md)。`cloud push --workspace` 和 `cloud pull --workspace` 可在两套独立存储之间复制指定快照。
+
 设想昨天 Agent 把移动编辑器的导出做完，今天你只想看当时的截图、改动和测试结果。用 `workspace result` 就能完成，全程可以关着 Docker、Xcode 和模拟器。要试一个新改法时，从昨天的版本开分支。只在需要编译、执行命令或调试的时候启动对应环境。
 
 设计借鉴 Max Xu 的[《我视野里的下一代存算分离 Agent Sandbox Infra》原帖](https://x.com/maxxu33/status/2136766146883752244)和[全文转载](https://digest.hustwj.com/articles/%E6%88%91%E8%A7%86%E9%87%8E%E9%87%8C%E7%9A%84%E4%B8%8B%E4%B8%80%E4%BB%A3%E5%AD%98%E7%AE%97%E5%88%86%E7%A6%BB%20Agent%20Sandbox%20Infra)。在移动开发里，最容易混淆的是编辑器里的代码、编译进进程的代码、验收证据对应的代码。这三者可以来自不同版本。SimHarbor 给每次执行固定一个输入版本，结果始终指向它。
@@ -160,5 +162,5 @@ base="$(revision studio)"
 - [状态库](../simharbor/workspace_store.py)位于 `$SIMHARBOR_HOME/workspaces/state.sqlite`。原始文件按 SHA-256 去重，每版记录完整路径清单。分支仅创建新引用。文件校验、分支头更新和版本说明在 SQLite 事务中完成。原生或 Docker 计算期间不持有写锁。保留所有版本和运行结果，暂未实现自动清理、远端复制或加密存储。
 - 导入上限为 10,000 个常规文件、单文件 32 MiB、项目 128 MiB，文本编辑上限 1 MiB。排除常见缓存、用户配置、隐藏目录、签名密钥和本地凭证。项目中的链接需手动排除或展开。未保留空目录和扩展属性。敏感文件可能使用普通文件名，导入前应主动检查。
 - [容器执行](../simharbor/workspace_compute.py)经标准输入发送固定版本，最多回收 32 MiB 的指定文件。原生工作流另报 `materializeMs`，原生 `handoffMs` 包含设备清理。
-- [移动端执行](../simharbor/workspace_native.py)固定本机 Xcode、Bazel 或 Gradle 路线，用新进程加载目标版本。现阶段支持冷启动和保留一台交互式 iOS 设备，未实现进程内存快照、microVM 热恢复、在线合并或鸿蒙的按需调度。鸿蒙仍使用[原有工具链](harmony.md)。本地版本采用文件传输，不维护 FUSE 或自定义块设备。
-- 后续迁云可以让远程调度器携带工作区版本、目标平台、资源规格和输出声明。对象按摘要传输，原生编译交给对应受信任的 worker。云端需补身份验证、租户隔离、配额、过期执行的租约回收和对象回收。当前仅支持本机回环服务，不要把令牌地址映射到公网。
+- [移动端执行](../simharbor/workspace_native.py)固定本机 Xcode、Bazel 或 Gradle 路线，用新进程加载目标版本。现阶段支持冷启动和保留一台交互式 iOS 设备，未实现进程内存快照、microVM 热恢复或鸿蒙的按需调度。鸿蒙仍使用[原有工具链](harmony.md)。本地版本采用文件传输，不维护 FUSE 或自定义块设备。
+- [Docker 协调服务](cloud.md)支持对象传输、分支合并、能力匹配、租约回收与结果保留。云端还需补外部身份管理、租户隔离、配额和对象回收。默认仅发布到本机回环地址。

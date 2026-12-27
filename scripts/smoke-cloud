@@ -1,0 +1,176 @@
+#!/usr/bin/env python3
+"""Exercise two agents on a running test cloud with at least one inspection worker.
+
+Creates four uniquely named workspaces and retains their job evidence. Both temporary
+agent credentials are revoked on exit. Does not start or stop cloud infrastructure.
+"""
+
+import argparse
+import hashlib
+import json
+import secrets
+import sys
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import ExitStack
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from simharbor.cloud_client import Client, load_profile  # noqa: E402
+from simharbor.common import parse_json  # noqa: E402
+from simharbor.errors import Failure  # noqa: E402
+
+APP = "Sources/App.swift"
+ORIGINAL = """struct App {
+    let title = "Harbor"
+    let version = 1
+    let color = "blue"
+}
+"""
+EDITS = [("title", '"Harbor"', '"Dock"'), ("color", '"blue"', '"green"')]
+
+
+def check(ok, reason):
+    if not ok:
+        raise Failure("SMOKE_FAILED", reason, 3)
+
+
+def rejected(client, expected, operation, **args):
+    try:
+        client.call(operation, **args)
+    except Failure as exc:
+        if exc.code != expected:
+            raise
+        return
+    raise Failure("SMOKE_FAILED", f"{operation} accepted a request that should fail with {expected}.", 3)
+
+
+def edit(client, main, base, change):
+    label, before, after = change
+    name = main + "-" + label
+    rejected(client, "ACCESS_DENIED", "workspace.read", name=main, path=APP)
+    rejected(client, "ACCESS_DENIED", "workspace.read", name=name, path="Private.txt")
+    original = client.call("workspace.read", name=name, path=APP)
+    check(original["revision"] == base and original["text"] == ORIGINAL, "Incorrect fork contents.")
+    args = {"name": name, "base": base, "path": APP, "before": before, "after": after}
+    rev = client.call("workspace.edit", **args)["revision"]
+    rejected(client, "STALE_WORKSPACE", "workspace.edit", **args)
+    expected = ORIGINAL.replace(before, after)
+    changed = client.call("workspace.read", name=name, path=APP)
+    check(changed["revision"] == rev and changed["text"] == expected, "Unexpected branch edit.")
+    return {"name": name, "revision": rev, "sha256": hashlib.sha256(expected.encode()).hexdigest()}
+
+
+def inspect(client, branch):
+    name, rev = branch["name"], branch["revision"]
+    spec = {"kind": "inspect", "checks": [{"path": APP, "sha256": branch["sha256"]}]}
+    job = client.call("job.submit", name=name, at=rev, spec=spec, requestId=name)
+    check(job["revision"] == rev and job["name"] == name, "Job submitted for the wrong input.")
+    return {**branch, "jobId": job["jobId"]}
+
+
+def receipt(client, branch):
+    key = branch["jobId"]
+    final = client.wait(key, timeout=60)
+    result = client.call("job.result", jobId=key)
+    for job in (final, result["job"]):
+        check(
+            all(job[k] == branch[k] for k in ("jobId", "revision", "name"))
+            and job["phase"] == "completed"
+            and job["kind"] == "inspect"
+            and job["current"],
+            "Inspection failed or returned a receipt for another revision.",
+        )
+    # Client.artifact verifies both the byte count and digest before returning.
+    raw = client.artifact(key, "report.json")
+    digest = hashlib.sha256(raw).hexdigest()
+    report = parse_json(raw)
+    check(
+        digest == result["artifacts"]["report.json"]["sha256"]
+        and report["phase"] == "completed"
+        and report["checks"] == report["matched"] == result["report"]["matched"] == 1
+        and report["results"] == [{"index": 0, "path": APP, "check": "sha256", "passed": True}],
+        "Inspection artifact does not confirm the requested source check.",
+    )
+    return {**branch, "worker": final["worker"], "attempt": final["attempt"], "reportSha256": digest}
+
+
+def run(owner, main):
+    files = [(APP, ORIGINAL.encode(), False), ("Private.txt", b"owner only", False)]
+    base = owner.publish(main, files)["revision"]
+    with ExitStack() as cleanup:
+        clients = []
+        for label, _, _ in EDITS:
+            name = main + "-" + label
+            owner.call("workspace.fork", name=main, destination=name, at=base)
+            grant = owner.call("grant.agent", name=name, agent=label, read=[], edit=[APP], check=True, ttl=3600)
+            cleanup.callback(owner.call, "grant.revoke", grantId=grant["grantId"])
+            clients.append(Client({**grant, "url": owner.profile["url"]}))
+        # Submit both jobs before waiting. A single worker may process them sequentially.
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            edits = list(pool.map(lambda client, change: edit(client, main, base, change), clients, EDITS))
+            jobs = list(pool.map(inspect, clients, edits))
+            check(jobs[0]["jobId"] != jobs[1]["jobId"], "Expected two distinct jobs.")
+            receipts = list(pool.map(receipt, clients, jobs))
+            for client, other in zip(clients, reversed(jobs)):
+                rejected(client, "ACCESS_DENIED", "job.result", jobId=other["jobId"])
+    for client in clients:
+        rejected(client, "AUTH_FAILED", "auth.me")
+
+    head = base
+    expected = ORIGINAL
+    for branch, (_, before, after) in zip(receipts, EDITS):
+        merge = owner.call("workspace.merge", name=main, source=branch["name"], base=head, at=branch["revision"])
+        check(merge["merged"] and not merge["conflicts"] and merge["paths"] == [APP], "Unexpected merge result.")
+        head = merge["revision"]
+        expected = expected.replace(before, after)
+        current = owner.call("workspace.read", name=main, path=APP)
+        check(current["revision"] == head and current["text"] == expected, "Merge dropped a source edit.")
+
+    # A sibling from the original base changes the same line to a different value.
+    source = main + "-conflict"
+    owner.call("workspace.fork", name=main, destination=source, at=base)
+    other = owner.call(
+        "workspace.commit", name=source, base=base, changes={APP: ORIGINAL.replace('"Harbor"', '"Pier"')}
+    )
+    args = {"name": main, "source": source, "base": head, "at": other["revision"]}
+    preview = owner.call("workspace.merge", **args, preview=True)
+    check(not preview["merged"] and preview["conflicts"] == [APP], "Expected a one-line conflict.")
+    rejected(owner, "MERGE_CONFLICT", "workspace.merge", **args)
+    check(owner.call("workspace.status", name=main)["revision"] == head, "Rejected merge moved HEAD.")
+    return {
+        "passed": True,
+        "workspace": main,
+        "base": base,
+        "revision": head,
+        "jobs": receipts,
+        "grantsRevoked": True,
+        "wrongBranchDenied": True,
+        "privatePathDenied": True,
+        "otherJobDenied": True,
+        "staleEditRejected": True,
+        "conflictRejected": source,
+    }
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--profile", required=True, metavar="FILE", help="private owner profile for an isolated test cloud"
+    )
+    args = parser.parse_args()
+    workspace = "smoke-" + secrets.token_hex(6)
+    try:
+        owner = Client(load_profile(args.profile))
+        check(owner.call("auth.me")["role"] == "owner", "Expected an owner profile.")
+        result = run(owner, workspace)
+    except Failure as exc:
+        result = {"passed": False, "workspace": workspace, "error": exc.code}
+        if exc.code == "SMOKE_FAILED":
+            result["message"] = str(exc)
+    print(json.dumps(result, indent=2))
+    return 0 if result["passed"] else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -50,6 +50,7 @@ def parser():
     scan.register(commands)
     trio.register(commands)
     workspace_cli.register(commands)
+    commands.add_parser("cloud", help="Remote Workspaces, job scheduling and local Docker workers")
 
     def cmd(name, help_text, *, box=True):
         p = commands.add_parser(name, help=help_text, description=help_text)
@@ -579,6 +580,10 @@ def handle(args, remainder):
 
 def main(argv=None):
     argv = sys.argv[1:] if argv is None else argv
+    if argv[:1] == ["cloud"]:
+        from .cloud_cli import main as cloud_main
+
+        return cloud_main(argv[1:])
     if argv[:1] == ["touchrig"]:
         return rig.native(argv[1:])
     remainder = []

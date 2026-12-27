@@ -18,6 +18,7 @@ bazel-*/
 dist/
 build/
 .simharbor/
+*.simharbor-backup.gz
 .env
 .env.*
 *.mobileprovision

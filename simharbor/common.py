@@ -126,8 +126,8 @@ def tail(path, limit=8000):
 
 
 @contextlib.contextmanager
-def locked(name, timeout=12):
-    root = mkdir(home())
+def locked(name, timeout=12, *, root=None):
+    root = mkdir(home() if root is None else root)
     path = mkdir(root / "locks") / checked_name(name)
     deadline = time.monotonic() + timeout
     with path.open("a") as lock:

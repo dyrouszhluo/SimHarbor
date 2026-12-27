@@ -4,6 +4,7 @@ import android.app.Activity;
 import android.app.Dialog;
 import android.content.Intent;
 import android.content.res.ColorStateList;
+import android.content.res.Configuration;
 import android.graphics.Bitmap;
 import android.graphics.SurfaceTexture;
 import android.graphics.ColorMatrixColorFilter;
@@ -592,7 +593,7 @@ public final class EditorActivity extends Activity {
             trimControls(controls, false);
         } else if (tool == R.id.tool_crop) {
             heading("Canvas", "Center crop");
-            LinearLayout buttons = buttons();
+            LinearLayout buttons = buttons(62);
             int[] ids = {R.id.crop_wide, R.id.crop_square, R.id.crop_portrait, R.id.crop_classic};
             for (Ratio r : Ratio.values()) choice(buttons, ids[r.ordinal()], r.label,
                     project.ratio() == r, () -> edit(project.crop(r)));
@@ -627,13 +628,17 @@ public final class EditorActivity extends Activity {
             }
         } else if (tool == R.id.tool_speed) {
             heading("Speed", project.time(project.duration()));
-            LinearLayout buttons = buttons();
-            int[] ids = {R.id.speed_half, R.id.speed_1x, R.id.speed_15x, R.id.speed_2x};
-            String[] titles = {"0.5×", "1×", "1.5×", "2×"};
-            for (int i = 0; i < ids.length; i++) {
-                float speed = (i + 1) * .5f;
-                choice(buttons, ids[i], titles[i], project.speed() == speed, () -> edit(project.speed(speed)));
-            }
+            Configuration config = getResources().getConfiguration();
+            // Six 48dp targets, five 5dp gaps and 60dp of page and panel padding.
+            boolean twoRows = config.screenWidthDp < 373 || config.fontScale > 1.25f;
+            LinearLayout speeds = buttons(twoRows ? 54 : 62);
+            speedChoice(speeds, R.id.speed_half, "0.5×", 0.5f);
+            speedChoice(speeds, R.id.speed_075x, "0.75×", 0.75f);
+            speedChoice(speeds, R.id.speed_1x, "1×", 1f);
+            if (twoRows) speeds = buttons(54);
+            speedChoice(speeds, R.id.speed_125x, "1.25×", 1.25f);
+            speedChoice(speeds, R.id.speed_15x, "1.5×", 1.5f);
+            speedChoice(speeds, R.id.speed_2x, "2×", 2f);
         } else {
             adjust(0, "Brightness", project.look().brightness(), R.id.adjust_brightness_minus, R.id.adjust_brightness_plus);
             adjust(1, "Contrast", project.look().contrast(), R.id.adjust_contrast_minus, R.id.adjust_contrast_plus);
@@ -649,10 +654,14 @@ public final class EditorActivity extends Activity {
         bar.addView(label(detail, 13, MUTED));
     }
 
-    private LinearLayout buttons() {
+    private LinearLayout buttons(int height) {
         LinearLayout buttons = row(false);
-        add(panel, buttons, MATCH_PARENT, 62, 0);
+        add(panel, buttons, MATCH_PARENT, height, 0);
         return buttons;
+    }
+
+    private void speedChoice(LinearLayout row, int id, String title, float speed) {
+        choice(row, id, title, project.speed() == speed, () -> edit(project.speed(speed)));
     }
 
     private void choice(LinearLayout row, int id, String title, boolean active, Runnable click) {
@@ -660,7 +669,7 @@ public final class EditorActivity extends Activity {
         TextView v = button(id, title, active ? LIME : FILL, click);
         v.setTextSize(13);
         v.setSelected(active);
-        add(row, v, 0, 42, 1);
+        add(row, v, 0, tool == R.id.tool_speed ? 48 : 42, 1);
     }
 
     private void trimControls(LinearLayout controls, boolean head) {

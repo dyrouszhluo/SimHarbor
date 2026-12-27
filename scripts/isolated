@@ -6,7 +6,7 @@ root="$(cd "$(dirname "$0")/.." && pwd -P)"
 tools="$root/.tools/engine"
 home="$(python3 -c 'import os,pathlib; print(pathlib.Path(os.environ.get("SIMHARBOR_HOME","~/.simharbor")).expanduser().resolve())')"
 name=harbor
-export LIMA_HOME="$home/lima"
+export LIMA_HOME="${SIMHARBOR_ENGINE_HOME:-$home}/lima"
 export DOCKER_HOST="unix://$LIMA_HOME/$name/sock/docker.sock"
 export DOCKER_CONFIG="$tools/docker-config"
 unset DOCKER_CONTEXT DOCKER_CERT_PATH DOCKER_TLS_VERIFY

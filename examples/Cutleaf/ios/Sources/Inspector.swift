@@ -37,7 +37,7 @@ struct Tools: View {
 
 struct Inspector: View {
     @ObservedObject var editor: Editor
-    private let speeds: [Double] = [0.5, 0.75, 1, 1.5, 2]
+    private let speeds: [Double] = [0.5, 0.75, 1, 1.25, 1.5, 2]
 
     var body: some View {
         GeometryReader { proxy in
@@ -87,17 +87,19 @@ struct Inspector: View {
                             Text(timecode(editor.project.duration)).monospacedDigit().foregroundStyle(Color.mist)
                         }
                         .font(.subheadline)
-                        HStack(spacing: 6) {
+                        HStack(spacing: 4) {
                             ForEach(speeds, id: \.self) { speed in
                                 let value = String(format: "%g", speed)
                                 let selected = editor.project.speed == speed
                                 Button { editor.change { $0.speed = speed } } label: {
                                     Text(value + "×").font(.system(size: 14, weight: .semibold))
-                                        .frame(maxWidth: .infinity).frame(height: 40)
+                                        .lineLimit(1).minimumScaleFactor(0.8)
+                                        .frame(maxWidth: .infinity).frame(height: 44)
                                         .foregroundStyle(selected ? Color.ink : .white)
                                         .background(selected ? Color.lime : Color.raised, in: RoundedRectangle(cornerRadius: 10))
                                 }
                                 .accessibilityIdentifier("speed." + value + "x")
+                                .accessibilityAddTraits(selected ? .isSelected : [])
                             }
                         }
                     }

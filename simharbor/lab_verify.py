@@ -63,7 +63,7 @@ def check_inspection(client, platform):
     return checks
 
 
-def verify(client, *, android, transfer=False, inspect=False, observations=None):
+def verify(client, *, android, transfer=False, inspect=False, observations=None, before_ios_import=None):
     require(android or not transfer, "both platforms for --transfer")
     targets = ("ios", "android") if android else ("ios",)
     report = local(client, "acceptance.run")
@@ -88,6 +88,8 @@ def verify(client, *, android, transfer=False, inspect=False, observations=None)
                 item = report["platforms"][platform]
                 args = {"platform": platform, "sha256": item["sha256"]}
                 expected = "android" if platform == "ios" else "ios"
+                if expected == "ios" and before_ios_import:
+                    before_ios_import()
                 first = local(client, "movie.transfer", **args)
                 second = local(client, "movie.transfer", **args)
                 if first.get("destination") != expected or second != {**first, "replayed": True}:

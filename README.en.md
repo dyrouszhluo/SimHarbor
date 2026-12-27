@@ -8,6 +8,14 @@ SimHarbor gives developers and agents a shared iOS Simulator, an app build, a de
 
 ![Cutleaf on the iOS Simulator and Android Emulator in the same local console](docs/images/cutleaf.png)
 
+## Develop one app with several agents
+
+Run `./scripts/cloud up --workers 2` to simulate a remote Workspace service on loopback. Run `./scripts/smoke-cloud --profile ~/.simharbor-cloud/owner.json` for a two-client concurrency test. The test covers independent edits to one Swift file, checks, three-way merges, stale writes, and conflicting changes. Use `./scripts/cloud down` to stop this deployment and retain the named volume.
+
+Each agent gets a separate branch and a file-scoped CLI or MCP profile. The scheduler pins each job to one revision, renews worker leases, and rejects late results. The Docker inspectors read files without running project code. An operator authorizes native builds on a trusted Mac. See the [Cutleaf walkthrough and measured results](docs/cloud.md) and the [iOS](examples/cloud/ios-speed.json) and [Android](examples/cloud/android-speed.json) job definitions.
+
+In the [three-agent run](docs/measurements/cloud-cutleaf.json), both apps showed 6.40 seconds after switching an eight-second clip to 1.25×. The operator then moved the history and artifacts between two local Docker volumes with [`cloud backup` and `cloud restore`](docs/cloud.md#7-换一套-docker-部署后继续开发). Recovery generates new credentials. No external cloud account is needed.
+
 ## A local Docker lab and durable workspaces
 
 With Xcode, the [Android toolchain](docs/android.md) and FFmpeg available, run `./scripts/lab up`, then `./scripts/lab open`. Use `--ios-only` to skip Android. The lab owns a separate data directory at `~/.simharbor-touchrig` unless you set `SIMHARBOR_HOME`. Docker runs the loopback gateway in a private Lima guest. The Mac builds both apps and owns the devices. No model account or desktop coding app is required.

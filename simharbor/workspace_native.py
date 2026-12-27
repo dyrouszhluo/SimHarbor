@@ -20,6 +20,17 @@ def validate(args):
             checked_name(args.keep)
     else:
         require(not args.profile and not args.keep and args.package, "Android application ID without iOS options")
+    if getattr(args, "steps", None):
+        from .flows import validate_steps
+
+        validate_steps(args.steps, acceptance=True)
+
+
+def _scenario(args, report, execute):
+    if not getattr(args, "steps", None):
+        return
+    result = execute(args.steps)
+    report["flow"] = {"steps": len(result["steps"]), "assertions": result["assertions"]}
 
 
 def observe(report, artifacts, read, *, timeout=15):
@@ -76,6 +87,7 @@ def ios(project, ref, args, report, artifacts):
         session = provision(name, cfg, snapshot=project, identity=ref["runId"])
         result = session.call("run")
         report.update(launched=True, buildId=result["build"]["id"])
+        _scenario(args, report, lambda steps: session.call("flow", {"steps": steps}))
         if args.touchrig:
             observe(report, artifacts, lambda: session.call("touchrig.stream", {"operation": "snapshot"}))
         shot = session.call("screenshot")
@@ -111,6 +123,7 @@ def android_run(project, ref, args, report, artifacts):
         android_apk.install(device, build["apk"])
         android.launch(device)
         report["launched"] = True
+        _scenario(args, report, lambda steps: android.run_steps(device, steps))
         if args.touchrig:
             observe(report, artifacts, lambda: android_touchrig.execute(device, "stream.snapshot", {}))
         artifacts["screen.png"] = android.screen(device)

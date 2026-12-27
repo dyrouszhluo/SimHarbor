@@ -1,0 +1,891 @@
+{
+  "date": "2026-12-27",
+  "scenario": "Three Astra agents, one Cutleaf project, two device platforms",
+  "environment": {
+    "host": "Apple Silicon Mac",
+    "remoteCloud": false,
+    "coordinator": "Docker in a local Lima VM",
+    "storage": "SQLite WAL on a named volume",
+    "inspectionWorkers": 2,
+    "nativeWorkers": "macOS host processes with disposable devices",
+    "deviceTypes": [
+      "iOS Simulator",
+      "Android Emulator"
+    ]
+  },
+  "source": {
+    "gitBase": "509d84a3a2df2764b34ce5e7d21bc3a4ea3c3f2d",
+    "import": {
+      "revision": "13e7fd8cff4c436db190a6429ed9c4ac",
+      "files": 81,
+      "bytes": 8188379,
+      "uniqueObjects": 78,
+      "uniqueBytes": 4346802
+    },
+    "duplicateUploadedBytes": 0,
+    "final": {
+      "revision": "9e4db1a453b14df6b63c403c50e64715",
+      "files": 81,
+      "bytes": 8190065,
+      "uniqueObjects": 78,
+      "uniqueBytes": 4348488
+    },
+    "changed": [
+      "README.md",
+      "android/README.md",
+      "android/app/src/main/java/dev/simharbor/cutleaf/EditorActivity.java",
+      "android/app/src/main/res/values/ids.xml",
+      "android/app/src/test/java/dev/simharbor/cutleaf/ProjectTest.java",
+      "ios/Sources/Inspector.swift"
+    ]
+  },
+  "agents": {
+    "ios": {
+      "jobId": "d76443e1245040cbab4d0a2614a2f3ba",
+      "name": "cutleaf-ios",
+      "kind": "inspect",
+      "revision": "de9ca41ac1374fc69cb2d1b0aea581a3",
+      "worker": "inspect-1",
+      "attempt": 1,
+      "phase": "completed",
+      "claimed": "2026-12-27T06:08:45.685331Z",
+      "finished": "2026-12-27T06:08:46.048985Z",
+      "grantRevoked": true,
+      "checks": 7,
+      "matched": 7,
+      "artifactSha256": "c8a57f3ff3a9231091667336fd864e65aec003ec6c77552178330beba984740c"
+    },
+    "android": {
+      "jobId": "696e2bf167a44e70a1bedbcaa37e59ba",
+      "name": "cutleaf-android",
+      "kind": "inspect",
+      "revision": "20fca172c1cc471287ed4782172ffb72",
+      "worker": "inspect-2",
+      "attempt": 1,
+      "phase": "completed",
+      "claimed": "2026-12-27T06:08:46.372292Z",
+      "finished": "2026-12-27T06:08:46.993207Z",
+      "grantRevoked": true,
+      "checks": 16,
+      "matched": 16,
+      "artifactSha256": "425119e3691134ee73ddabf56f8badcc48aee445a6c502a7d149fa7fa4a1b8fd"
+    },
+    "qa": {
+      "jobId": "60fb100ed6a04c6c81c636ad02c6fb5f",
+      "name": "cutleaf-qa",
+      "kind": "inspect",
+      "revision": "f78064fbafd34364a8e1e75dd760386e",
+      "worker": "inspect-1",
+      "attempt": 1,
+      "phase": "completed",
+      "claimed": "2026-12-27T06:08:46.165302Z",
+      "finished": "2026-12-27T06:08:46.833713Z",
+      "grantRevoked": true,
+      "checks": 9,
+      "matched": 9,
+      "artifactSha256": "6ddf474e0eeec23d655cc97208942d938aba3e5f9e64aabbdde7d277d008bbaf"
+    }
+  },
+  "inspectionOverlapMs": 461.421,
+  "nativeOverlapMs": 258305.313,
+  "native": {
+    "ios-feature": {
+      "jobId": "a87a0ebe79c1444690b79ce3b58ec323",
+      "name": "cutleaf-ios",
+      "kind": "ios",
+      "revision": "de9ca41ac1374fc69cb2d1b0aea581a3",
+      "worker": "mac-ios",
+      "attempt": 1,
+      "phase": "blocked",
+      "claimed": "2026-12-27T06:08:31.411421Z",
+      "finished": "2026-12-27T06:14:01.645432Z",
+      "error": "TEST_FAILED",
+      "artifacts": {},
+      "observed": "testSquareExport did not see export.done within the 50-second assertion window."
+    },
+    "android-feature": {
+      "jobId": "752cf39add6741419677bf0b52d4f49a",
+      "name": "cutleaf-android",
+      "kind": "android",
+      "revision": "20fca172c1cc471287ed4782172ffb72",
+      "worker": "mac-android",
+      "attempt": 1,
+      "phase": "completed",
+      "claimed": "2026-12-27T06:08:31.886217Z",
+      "finished": "2026-12-27T06:12:50.191530Z",
+      "builder": "gradle",
+      "tests": {
+        "errors": 0,
+        "failures": 0,
+        "skipped": 0,
+        "tests": 12
+      },
+      "launched": true,
+      "released": true,
+      "elapsedMs": 258318,
+      "artifacts": {
+        "touchrig.json": {
+          "sha256": "3bfb93e237190a6daf6039dbc04de6cd9753940c9cf060ff27aa738aee7877bc",
+          "bytes": 92
+        },
+        "screen.png": {
+          "sha256": "e0fc9ea635e6006abbaa64d8895abaa3e37c2ff64e8c06c3fe7067f12c8360e7",
+          "bytes": 95374
+        }
+      }
+    },
+    "ios-recheck": {
+      "jobId": "07a64a54fb044f56a96cb4c49bf67270",
+      "name": "cutleaf-ios",
+      "kind": "ios",
+      "revision": "de9ca41ac1374fc69cb2d1b0aea581a3",
+      "worker": "mac-ios",
+      "attempt": 1,
+      "phase": "completed",
+      "claimed": "2026-12-27T06:15:08.363065Z",
+      "finished": "2026-12-27T06:17:51.137159Z",
+      "builder": "xcode",
+      "tests": {
+        "failedTests": 0,
+        "passedTests": 2,
+        "skippedTests": 0,
+        "totalTestCount": 2
+      },
+      "launched": true,
+      "released": true,
+      "elapsedMs": 162635,
+      "artifacts": {
+        "touchrig.json": {
+          "sha256": "7bbfa8795bdd7dfca66d548d423b49bb9d87275e453988508b9e486ab7353267",
+          "bytes": 124
+        },
+        "screen.png": {
+          "sha256": "ec35c135f7176a423059fc87468bbe191f4be603f84a00768ef6dfcbe0d52bcb",
+          "bytes": 1041555
+        }
+      }
+    },
+    "android-speed": {
+      "jobId": "f1552c944b4a41c58f42d1d3b77d5cb6",
+      "name": "cutleaf",
+      "kind": "android",
+      "revision": "9e4db1a453b14df6b63c403c50e64715",
+      "worker": "mac-android",
+      "attempt": 1,
+      "phase": "completed",
+      "claimed": "2026-12-27T06:19:11.635835Z",
+      "finished": "2026-12-27T06:20:42.999668Z",
+      "builder": "gradle",
+      "tests": {
+        "errors": 0,
+        "failures": 0,
+        "skipped": 0,
+        "tests": 13
+      },
+      "launched": true,
+      "released": true,
+      "flow": {
+        "assertions": 3,
+        "steps": 6
+      },
+      "elapsedMs": 91556,
+      "artifacts": {
+        "touchrig.json": {
+          "sha256": "f8648f681437c4a3861e829113f8aff30dea974c56286bd50eec020effd1fa45",
+          "bytes": 92
+        },
+        "screen.png": {
+          "sha256": "7dc717fe9be2a464b7a7bbe1ed899098fcaee330d5c8d88ff0e7b2c01110942a",
+          "bytes": 664487
+        }
+      },
+      "state": {
+        "fresh": true,
+        "seq": 3,
+        "durationMs": 6400
+      }
+    },
+    "ios-speed": {
+      "jobId": "32a77faef2db4cbd89cc847c80bc1ffc",
+      "name": "cutleaf",
+      "kind": "ios",
+      "revision": "9e4db1a453b14df6b63c403c50e64715",
+      "worker": "mac-ios",
+      "attempt": 1,
+      "phase": "completed",
+      "claimed": "2026-12-27T06:20:54.820659Z",
+      "finished": "2026-12-27T06:23:23.471305Z",
+      "builder": "xcode",
+      "tests": {
+        "failedTests": 0,
+        "passedTests": 2,
+        "skippedTests": 0,
+        "totalTestCount": 2
+      },
+      "launched": true,
+      "released": true,
+      "flow": {
+        "assertions": 3,
+        "steps": 6
+      },
+      "elapsedMs": 148630,
+      "artifacts": {
+        "touchrig.json": {
+          "sha256": "ca17f46b9afbb1905139e0f767c090401e0a1792e87843354b5c894af8134a20",
+          "bytes": 124
+        },
+        "screen.png": {
+          "sha256": "cd3fbcd85c4e02bd112ee51725eb98e4062b2be2ccd0bdfc87d2ca72a267497d",
+          "bytes": 1058174
+        }
+      },
+      "state": {
+        "fresh": true,
+        "seq": 4,
+        "durationMs": 6400,
+        "speedPercent": 125
+      }
+    }
+  },
+  "mergeGuardRejected": "CHECK_REQUIRED",
+  "merges": [
+    {
+      "name": "cutleaf",
+      "revision": "3c350add9b5b4706aaa2f809e6015a9d",
+      "source": "cutleaf-ios",
+      "at": "de9ca41ac1374fc69cb2d1b0aea581a3",
+      "base": "13e7fd8cff4c436db190a6429ed9c4ac",
+      "ancestor": "13e7fd8cff4c436db190a6429ed9c4ac",
+      "paths": [
+        "ios/Sources/Inspector.swift"
+      ],
+      "conflicts": [],
+      "merged": true,
+      "required": [
+        "d76443e1245040cbab4d0a2614a2f3ba",
+        "07a64a54fb044f56a96cb4c49bf67270"
+      ]
+    },
+    {
+      "name": "cutleaf",
+      "revision": "b93557d6774743bb972ecc85c6128c35",
+      "source": "cutleaf-android",
+      "at": "20fca172c1cc471287ed4782172ffb72",
+      "base": "3c350add9b5b4706aaa2f809e6015a9d",
+      "ancestor": "13e7fd8cff4c436db190a6429ed9c4ac",
+      "paths": [
+        "android/app/src/main/java/dev/simharbor/cutleaf/EditorActivity.java",
+        "android/app/src/main/res/values/ids.xml"
+      ],
+      "conflicts": [],
+      "merged": true,
+      "required": [
+        "696e2bf167a44e70a1bedbcaa37e59ba",
+        "752cf39add6741419677bf0b52d4f49a"
+      ]
+    },
+    {
+      "name": "cutleaf",
+      "revision": "3521c79c75754b008a197af5644e27e4",
+      "source": "cutleaf-qa",
+      "at": "f78064fbafd34364a8e1e75dd760386e",
+      "base": "b93557d6774743bb972ecc85c6128c35",
+      "ancestor": "13e7fd8cff4c436db190a6429ed9c4ac",
+      "paths": [
+        "README.md",
+        "android/app/src/test/java/dev/simharbor/cutleaf/ProjectTest.java"
+      ],
+      "conflicts": [],
+      "merged": true,
+      "required": [
+        "60fb100ed6a04c6c81c636ad02c6fb5f"
+      ]
+    }
+  ],
+  "followupReadmeCommits": [
+    {
+      "revision": "9e4db1a453b14df6b63c403c50e64715",
+      "parent": "605d7a4447824d43b85edc50f984c3dd",
+      "created": "2026-12-27T06:18:59.084+00:00",
+      "note": "Document the new playback speed test on Android"
+    },
+    {
+      "revision": "605d7a4447824d43b85edc50f984c3dd",
+      "parent": "3521c79c75754b008a197af5644e27e4",
+      "created": "2026-12-27T06:18:53.508+00:00",
+      "note": "Include the fractional speed regression in test totals"
+    }
+  ],
+  "sameFileSmoke": {
+    "passed": true,
+    "grantsRevoked": true,
+    "wrongBranchDenied": true,
+    "privatePathDenied": true,
+    "otherJobDenied": true,
+    "staleEditRejected": true,
+    "conflictRejected": true
+  },
+  "leaseRecovery": {
+    "jobId": "cfb6ad30918f46e8adb5dab5100ee169",
+    "lateResultRejected": true,
+    "artifacts": {
+      "proof.json": {
+        "sha256": "9bafd705b64d3578438dd84ac799e03771870f152bf47a107278714c696b576b",
+        "bytes": 184
+      }
+    },
+    "report": {
+      "network": false,
+      "exitCode": 0,
+      "phase": "completed",
+      "size": "small"
+    },
+    "events": [
+      {
+        "event": "submitted",
+        "phase": "queued",
+        "attempt": 0,
+        "worker": null,
+        "at": "2026-12-27T06:23:45.413587Z"
+      },
+      {
+        "event": "claimed",
+        "phase": "running",
+        "attempt": 1,
+        "worker": "interrupted",
+        "at": "2026-12-27T06:24:02.489681Z"
+      },
+      {
+        "event": "expired",
+        "phase": "queued",
+        "attempt": 1,
+        "worker": "interrupted",
+        "at": "2026-12-27T06:24:12.560156Z"
+      },
+      {
+        "event": "claimed",
+        "phase": "running",
+        "attempt": 2,
+        "worker": "linux-guest",
+        "at": "2026-12-27T06:24:13.082214Z"
+      },
+      {
+        "event": "finished",
+        "phase": "completed",
+        "attempt": 2,
+        "worker": "linux-guest",
+        "at": "2026-12-27T06:24:14.744168Z"
+      }
+    ]
+  },
+  "volumeRecovery": {
+    "counts": {
+      "objects": 114,
+      "revisions": 19,
+      "merge_parents": 5,
+      "branches": 14,
+      "runs": 16,
+      "cloud_workers": 8,
+      "cloud_jobs": 16,
+      "cloud_events": 49
+    },
+    "bytes": 12494074,
+    "sha256": "7acf9b0a23683692790f095bd01ed42f3c18b5d1ab23e323db11b972dce55b49",
+    "requeued": 1,
+    "blocked": 0,
+    "restoredJob": "c8bc9b3f00024b84a2becae8145b9bde",
+    "event": {
+      "seq": 50,
+      "event": "restored",
+      "at": "2026-12-27T06:46:49.344454Z",
+      "phase": "queued",
+      "attempt": 1,
+      "worker": "mac-pair"
+    },
+    "priorOwnerRejected": true,
+    "grantsRestored": 0,
+    "headAndHistoryMatched": true,
+    "identicalReviewFiles": [
+      "Coast.mp4",
+      "acceptance.json",
+      "android.mp4",
+      "android.png",
+      "index.html",
+      "ios.mp4",
+      "ios.png",
+      "touchrig.json"
+    ]
+  },
+  "scopedQueue": {
+    "deployment": "restored copy",
+    "scope": "cutleaf",
+    "submittedPriorities": [
+      -5,
+      40,
+      40
+    ],
+    "completedInOrder": [
+      40,
+      40,
+      -5
+    ],
+    "equalPriorityFifo": true,
+    "skippedOtherBranchPriority": 100,
+    "skippedCutleafNative": true,
+    "processedByOtherWorker": "inspect-2"
+  },
+  "batchScheduling": {
+    "deployment": "restored copy",
+    "submissions": 96,
+    "distinctJobs": 48,
+    "preClaimCancellations": 2,
+    "completed": 46,
+    "resultHashesVerified": 46,
+    "assertions": 138,
+    "workers": {
+      "inspect-4": 11,
+      "inspect-3": 12,
+      "inspect-2": 12,
+      "inspect-1": 11
+    },
+    "peakInFlight": 4,
+    "maxAttemptsUsed": 1,
+    "priorityAndFifo": true
+  },
+  "pairedAcceptance": [
+    {
+      "jobId": "0f63182441cb4f2dba4ce7fceb8e2280",
+      "name": "cutleaf",
+      "kind": "cutleaf",
+      "revision": "9e4db1a453b14df6b63c403c50e64715",
+      "worker": "mac-pair",
+      "attempt": 1,
+      "phase": "blocked",
+      "claimed": "2026-12-27T06:24:19.886912Z",
+      "finished": "2026-12-27T06:34:30.470700Z",
+      "error": "MEDIA_UNCONFIRMED",
+      "platform": "android",
+      "elapsedMs": 610568,
+      "durationMs": 76548,
+      "transferRequested": true,
+      "platforms": {
+        "android": {
+          "assertions": 7,
+          "sha256": "9e317addc73b05a87faa1d265df6499758aae6367c7a2157ddf8253bee0673f1",
+          "mediaChecks": 11,
+          "inspections": 6,
+          "bytes": 1980386,
+          "width": 720,
+          "height": 720,
+          "containerDuration": 3.75,
+          "frameRate": "60/1",
+          "video": "h264",
+          "audio": "aac"
+        },
+        "ios": {
+          "assertions": 15,
+          "sha256": "0eec67e9aa7cc4cff12f827384756db539a8d3572db6684f02666f5f08f14f53",
+          "transfer": {
+            "destination": "android",
+            "replayVerified": true
+          },
+          "mediaChecks": 11,
+          "inspections": 6,
+          "bytes": 2516161,
+          "width": 720,
+          "height": 720,
+          "containerDuration": 3.75,
+          "frameRate": "30/1",
+          "video": "h264",
+          "audio": "aac"
+        }
+      },
+      "artifactsSaved": []
+    },
+    {
+      "jobId": "f946c0917ae14dddafadf6bed6c8a09f",
+      "name": "cutleaf",
+      "kind": "cutleaf",
+      "revision": "9e4db1a453b14df6b63c403c50e64715",
+      "worker": "mac-pair",
+      "attempt": 1,
+      "phase": "verified",
+      "claimed": "2026-12-27T06:34:51.892364Z",
+      "finished": "2026-12-27T06:40:20.551375Z",
+      "elapsedMs": 328567,
+      "durationMs": 126163,
+      "transferRequested": false,
+      "platforms": {
+        "android": {
+          "assertions": 7,
+          "sha256": "8bd874c524ad856072c995816992a2f09fb9fe64a3e830acaf4564b9c2cd7a61",
+          "mediaChecks": 11,
+          "inspections": 6,
+          "bytes": 1980386,
+          "width": 720,
+          "height": 720,
+          "containerDuration": 3.75,
+          "frameRate": "60/1",
+          "video": "h264",
+          "audio": "aac"
+        },
+        "ios": {
+          "assertions": 15,
+          "sha256": "aa44801966d0693110bcb880e1562a36894fc2a81e517e7906da86446a8bf563",
+          "mediaChecks": 11,
+          "inspections": 6,
+          "bytes": 2513023,
+          "width": 720,
+          "height": 720,
+          "containerDuration": 3.75,
+          "frameRate": "30/1",
+          "video": "h264",
+          "audio": "aac"
+        }
+      },
+      "artifactsSaved": [
+        "acceptance.json",
+        "android.mp4",
+        "android.png",
+        "ios.mp4",
+        "ios.png",
+        "touchrig.json"
+      ]
+    },
+    {
+      "jobId": "c8bc9b3f00024b84a2becae8145b9bde",
+      "name": "cutleaf",
+      "kind": "cutleaf",
+      "revision": "9e4db1a453b14df6b63c403c50e64715",
+      "worker": "mac-pair",
+      "attempt": 1,
+      "phase": "blocked",
+      "claimed": "2026-12-27T06:40:57.621056Z",
+      "finished": "2026-12-27T06:52:52.300284Z",
+      "error": "MEDIA_UNCONFIRMED",
+      "platform": "android",
+      "elapsedMs": 714288,
+      "durationMs": 136268,
+      "transferRequested": true,
+      "platforms": {
+        "android": {
+          "assertions": 7,
+          "sha256": "a2c33cfd94adc5270ed939b1159613247fa1d39f717b9dd8eb192f99722f0d77",
+          "mediaChecks": 11,
+          "inspections": 6,
+          "bytes": 1980386,
+          "width": 720,
+          "height": 720,
+          "containerDuration": 3.75,
+          "frameRate": "60/1",
+          "video": "h264",
+          "audio": "aac"
+        },
+        "ios": {
+          "assertions": 15,
+          "sha256": "d0a4fae6af615d5052025a94ed40a5b282f3f55d7d49cf57d524dcfd033455f1",
+          "transfer": {
+            "destination": "android",
+            "replayVerified": true
+          },
+          "mediaChecks": 11,
+          "inspections": 6,
+          "bytes": 2513871,
+          "width": 720,
+          "height": 720,
+          "containerDuration": 3.75,
+          "frameRate": "30/1",
+          "video": "h264",
+          "audio": "aac"
+        }
+      },
+      "artifactsSaved": [
+        "acceptance.json",
+        "android.mp4",
+        "android.png",
+        "ios.mp4",
+        "ios.png",
+        "touchrig.json"
+      ]
+    },
+    {
+      "jobId": "18b8c8e325b54eaeaae4b45dacc9b0ed",
+      "name": "cutleaf",
+      "kind": "cutleaf",
+      "revision": "9e4db1a453b14df6b63c403c50e64715",
+      "worker": "mac-pair",
+      "attempt": 1,
+      "phase": "blocked",
+      "claimed": "2026-12-27T06:54:54.421154Z",
+      "finished": "2026-12-27T07:05:47.019149Z",
+      "error": "MEDIA_UNCONFIRMED",
+      "platform": "android",
+      "elapsedMs": 652387,
+      "durationMs": 78901,
+      "transferRequested": true,
+      "platforms": {
+        "android": {
+          "assertions": 7,
+          "sha256": "ce75161c1c09c7c0138bf617d2da0c8a921df6acd654c9363bee4e6529c2a04b",
+          "mediaChecks": 11,
+          "inspections": 6,
+          "bytes": 1980386,
+          "width": 720,
+          "height": 720,
+          "containerDuration": 3.75,
+          "frameRate": "60/1",
+          "video": "h264",
+          "audio": "aac"
+        },
+        "ios": {
+          "assertions": 15,
+          "sha256": "1f25da82ae65c01d1b020dd8edd6f29497aeab31a69ec94b2b665d876e30fbf9",
+          "transfer": {
+            "destination": "android",
+            "replayVerified": true
+          },
+          "mediaChecks": 11,
+          "inspections": 6,
+          "bytes": 2513721,
+          "width": 720,
+          "height": 720,
+          "containerDuration": 3.75,
+          "frameRate": "30/1",
+          "video": "h264",
+          "audio": "aac"
+        }
+      },
+      "artifactsSaved": [
+        "acceptance.json",
+        "android.mp4",
+        "android.png",
+        "ios.mp4",
+        "ios.png",
+        "touchrig.json"
+      ]
+    },
+    {
+      "jobId": "ceff3a41776e4d5b9cb748c5529da5fc",
+      "name": "cutleaf",
+      "kind": "cutleaf",
+      "revision": "9e4db1a453b14df6b63c403c50e64715",
+      "worker": "mac-pair",
+      "attempt": 1,
+      "phase": "blocked",
+      "claimed": "2026-12-27T07:06:03.959760Z",
+      "finished": "2026-12-27T07:12:01.263293Z",
+      "error": "UI_NO_RECEIPT",
+      "elapsedMs": 357183,
+      "durationMs": 179595,
+      "transferRequested": true,
+      "platforms": {
+        "android": {
+          "phase": "verified",
+          "stage": "Media checked",
+          "assertions": 7,
+          "passed": true,
+          "mediaChecks": 11
+        },
+        "ios": {
+          "phase": "blocked",
+          "error": "UI_NO_RECEIPT",
+          "stage": "Grade",
+          "assertions": 8
+        }
+      },
+      "artifactsSaved": []
+    },
+    {
+      "jobId": "1c09e1db3fdd403fbc587dabc3e976ea",
+      "name": "cutleaf",
+      "kind": "cutleaf",
+      "revision": "9e4db1a453b14df6b63c403c50e64715",
+      "worker": "mac-pair",
+      "attempt": 1,
+      "phase": "verified",
+      "claimed": "2026-12-27T07:12:37.973181Z",
+      "finished": "2026-12-27T07:18:15.803747Z",
+      "elapsedMs": 337740,
+      "durationMs": 96091,
+      "transferRequested": true,
+      "platforms": {
+        "android": {
+          "assertions": 7,
+          "sha256": "3f391758e156d0fbe5b626efa8d8b3d893bec044e6dcb1c18c2fe763c976f897",
+          "transfer": {
+            "destination": "ios",
+            "replayVerified": true
+          },
+          "mediaChecks": 11,
+          "inspections": 6,
+          "bytes": 1980386,
+          "width": 720,
+          "height": 720,
+          "containerDuration": 3.75,
+          "frameRate": "60/1",
+          "video": "h264",
+          "audio": "aac"
+        },
+        "ios": {
+          "assertions": 15,
+          "sha256": "df4e6855f550736aeeb94bdadb57281a995aac02b07a4fec67c10dc6806ff4fc",
+          "transfer": {
+            "destination": "android",
+            "replayVerified": true
+          },
+          "mediaChecks": 11,
+          "inspections": 6,
+          "bytes": 2515606,
+          "width": 720,
+          "height": 720,
+          "containerDuration": 3.75,
+          "frameRate": "30/1",
+          "video": "h264",
+          "audio": "aac"
+        }
+      },
+      "artifactsSaved": [
+        "acceptance.json",
+        "android.mp4",
+        "android.png",
+        "ios.mp4",
+        "ios.png",
+        "touchrig.json"
+      ]
+    }
+  ],
+  "cleanDeployment": {
+    "deployment": "clean git archive",
+    "authenticatedSmoke": true,
+    "files": 81,
+    "uploadedObjects": 78,
+    "uploadedBytes": 4348488,
+    "secondUploadBytes": 0,
+    "offlineCommandMatched": true,
+    "dockerImage": "sha256:f4e5d71bdcd1392724e37b4d54019c955ea54d70fd7a6f4bd4a48950bef36c64"
+  },
+  "dockerContainers": [
+    {
+      "role": "worker",
+      "uid": "65532:65532",
+      "readOnlyRoot": true,
+      "droppedAllCapabilities": true,
+      "hostMounts": 0,
+      "publishedTo": null,
+      "volume": "/profile",
+      "volumeWritable": false,
+      "internalNetworks": 1
+    },
+    {
+      "role": "worker",
+      "uid": "65532:65532",
+      "readOnlyRoot": true,
+      "droppedAllCapabilities": true,
+      "hostMounts": 0,
+      "publishedTo": null,
+      "volume": "/profile",
+      "volumeWritable": false,
+      "internalNetworks": 1
+    },
+    {
+      "role": "serve",
+      "uid": "65532:65532",
+      "readOnlyRoot": true,
+      "droppedAllCapabilities": true,
+      "hostMounts": 0,
+      "publishedTo": "loopback",
+      "volume": "/data",
+      "volumeWritable": true,
+      "internalNetworks": 1
+    }
+  ],
+  "sharedFeedback": {
+    "approvedJobs": 3,
+    "tools": [
+      "workspace_status",
+      "workspace_read",
+      "workspace_diff",
+      "workspace_evidence"
+    ],
+    "matchingScreens": 2,
+    "durationMs": 6400,
+    "denied": [
+      "unapproved job",
+      "another branch",
+      "raw job spec",
+      "cancellation",
+      "unapproved path",
+      "MP4",
+      "acceptance.json"
+    ],
+    "revoked": true
+  },
+  "photosProbes": [
+    {
+      "created": [
+        "27.3",
+        "iPhone 18 Pro"
+      ],
+      "boot": 41.92,
+      "launch": 45.57,
+      "importStarted": 45.58,
+      "confirmed": true,
+      "importDuration": 7.09,
+      "matched": true,
+      "released": true
+    },
+    {
+      "created": [
+        "27.3",
+        "iPhone 18 Pro"
+      ],
+      "boot": 55.17,
+      "pathLength": 128,
+      "launch": 57.42,
+      "importStarted": 57.42,
+      "confirmed": true,
+      "importDuration": 8.11,
+      "matched": true,
+      "released": true
+    }
+  ],
+  "largeFile": {
+    "bytes": 33554432,
+    "paths": 2,
+    "uniqueUploads": 1,
+    "downloadAndInspect": true,
+    "secondPushBytes": 0,
+    "oversizeRejected": true,
+    "sha256": "e09320c5b00b34bb704802136c599a95b3996332ba84d7c7f21112b6231b6bd0",
+    "restored": true
+  },
+  "deploymentRestart": {
+    "stats": {
+      "workspaces": 18,
+      "revisions": 25,
+      "objects": 124,
+      "bytes": 23093379
+    },
+    "jobs": 20,
+    "queued": 1,
+    "repeatedStartMatched": true,
+    "allHeadsMatched": true,
+    "jobsUnchanged": true,
+    "reviewBytesMatched": true
+  },
+  "offlineReview": {
+    "checkedJob": "f946c0917ae14dddafadf6bed6c8a09f",
+    "checkedTransferJob": "1c09e1db3fdd403fbc587dabc3e976ea",
+    "widths": [
+      1410,
+      390
+    ],
+    "playback": [
+      "side by side",
+      "original",
+      "iOS",
+      "Android"
+    ],
+    "recheckedByDecoding": true
+  }
+}

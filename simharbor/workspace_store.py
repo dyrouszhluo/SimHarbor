@@ -26,6 +26,7 @@ SKIP = (
     "*.cer",
     "*.jks",
     "*.keystore",
+    "*.simharbor-backup.gz",
     "*.pfx",
     "local.properties",
     "gradle.properties.local",

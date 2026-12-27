@@ -105,9 +105,13 @@ def launch(args):
         # Fail before provisioning devices. The gateway checks again at publish time.
         check_port(args.port)
         state = {**options, "root": str(ROOT), "run": uuid.uuid4().hex}
+        launcher = (
+            [ROOT / "scripts/cutleaf", "--docker"]
+            if getattr(args, "system_docker", False)
+            else [ROOT / "scripts/isolated", "cutleaf"]
+        )
         command = [
-            ROOT / "scripts/isolated",
-            "cutleaf",
+            *launcher,
             "--touchrig",
             "--port",
             str(args.port),
@@ -221,6 +225,8 @@ def run(args):
         with locked("cutleaf-verification", timeout=0):
             require(config() == state, "same lab launch")
             if state.get("workspace"):
+                if getattr(args, "before_ios_import", None):
+                    options["before_ios_import"] = args.before_ios_import
                 return lab_snapshot.verify(state, client, **options)
             return verify(client, **options)
     if action == "connect":

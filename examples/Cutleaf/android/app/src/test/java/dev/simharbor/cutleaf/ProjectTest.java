@@ -20,6 +20,20 @@ public class ProjectTest {
         assertEquals(8000, sample.duration());
     }
 
+    @Test public void fractionalSpeedsRetimeSampleWithoutMovingSourceCursor() {
+        Project fast = sample.speed(1.25f);
+        assertEquals(8000, fast.duration());
+        assertEquals(4000, fast.cursor());
+        assertEquals("00:06.40", fast.time(fast.duration()));
+        assertEquals("00:03.20", fast.time(fast.cursor()));
+
+        Project slow = fast.speed(0.75f);
+        assertEquals(8000, slow.duration());
+        assertEquals(4000, slow.cursor());
+        assertEquals("00:10.67", slow.time(slow.duration()));
+        assertEquals("00:05.33", slow.time(slow.cursor()));
+    }
+
     @Test public void trimmingCannotCreateEmptyOrInvalidClips() {
         Project end = sample.seek(8000);
         assertSame(end, end.split());

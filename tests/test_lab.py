@@ -155,7 +155,11 @@ class DockerLab(Case):
         self.assertEqual(lab_verify.verify(client, android=True, transfer=True)["phase"], "blocked")
         self.assertFalse(receipt)
         stale = False
-        report = lab_verify.verify(client, android=True, transfer=True)
+        prepare = Mock(side_effect=lambda: self.assertEqual(receipt, {"ios"}))
+        lab_verify.verify(client, android=True, transfer=False, before_ios_import=prepare)
+        prepare.assert_not_called()
+        report = lab_verify.verify(client, android=True, transfer=True, before_ios_import=prepare)
+        prepare.assert_called_once_with()
         self.assertEqual(report["phase"], "verified")
         self.assertEqual(receipt, {"ios", "android"})
         self.assertTrue(report["platforms"]["ios"]["transfer"]["replayVerified"])

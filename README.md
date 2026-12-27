@@ -14,12 +14,28 @@
 
 | 我想做什么 | 从哪里开始 |
 | --- | --- |
+| 多个 Agent 一起开发同一个 App，各自改代码、跑检查、再合并 | `./scripts/cloud up --workers 2` 启动本地 Docker 协调服务。按[并行开发示例](docs/cloud.md)分配分支和 MCP 权限，最后对合并版本做原生验收 |
 | 跑通剪辑 App、调试和双端验收 | 准备 Xcode、[Android 工具链](docs/android.md)和 FFmpeg 后执行 `./scripts/lab up`、`./scripts/lab open`。[本地 Docker 指南](docs/touchrig.md) |
 | 把自己的编码 Agent 接到这对设备 | `./scripts/lab connect` 生成 MCP 配置。也可直接用 `./scripts/lab call describe` 查看当下可用的操作。无需打开 Codex GUI |
 | 关着模拟器读代码、改文件、查看昨日证据 | `./harbor workspace init studio -p examples/Cutleaf`。再按版本[分支、按需运行和保存修复](docs/workspaces.md) |
 | 给两端固定同一版代码，验收时继续修改下一版 | [把工作区接入实验室](docs/workspaces.md#在同一版剪辑应用上做双端验收)。关机后仍可取回两份成片、截图和应用状态 |
 | 从零写应用，或给已有应用增加 Debug 观测 | 从[工程模板](#从零创建应用或接入现有工程)开始，已有项目先用 [TouchRig 集成预览](docs/touchrig.md#接入现有工程)检查差异 |
 | 一份页面交给 iOS、Android、HarmonyOS | 见[三端工程的独立流程](docs/harmony.md)。当前双端实验室和 TouchRig 设备操作覆盖 iOS 与 Android |
+
+### 多个 Agent 并行开发
+
+在这台 Mac 上用 Docker 模拟远程存储和任务队列。一个 Agent 改 iOS，一个改 Android，另一个补测试。它们从同一个版本出发，可以在设备关机时独立读写。服务按文件摘要去重，用版本号防止覆盖，Worker 领取任务后只下载指定版本。合并前能预览冲突，还能要求指定任务通过。
+
+```sh
+./scripts/cloud up --workers 2
+./scripts/smoke-cloud --profile ~/.simharbor-cloud/owner.json
+./scripts/cloud push studio -p examples/Cutleaf
+./scripts/cloud status studio
+```
+
+冒烟测试用两个受限客户端修改同一个 Swift 文件，验证并发提交、独立检查、合并和冲突拒绝。`push` 的 `studio` 是新工作区名，第二次更新要带上 `--base`。参见[接入自己的 Agent、原生工具链和三分支实测](docs/cloud.md)。`./scripts/cloud down` 关闭这些容器，保留工作区卷和运行记录。
+
+在[Cutleaf 实测](docs/validation.md#多个-agent-协作开发-cutleaf)中，三个 Agent 分别修改 iOS、Android 和测试。合并后，两端都能把 8 秒素材切到 0.75× 和 1.25×，界面时长分别为 10.67 和 6.40 秒。想把开发进度带到另一台机器，可用 [`cloud backup` 和 `cloud restore`](docs/cloud.md#7-换一套-docker-部署后继续开发)迁移源码、任务历史和工件，再给协作者签发新凭据。
 
 ### 本机 Docker 实验室
 
@@ -171,7 +187,7 @@
 ./scripts/isolated stop
 ```
 
-网关及可选 JSONL 驱动运行在容器里，不挂载项目、用户主目录或 Docker socket。iOS 模拟器、编译、测试和调试仍在受信任的 Mac 上执行。**请仅构建可信工程**。分离工作区和模拟器不能防御恶意构建脚本。远程多租户调度、认证和 macOS 整机隔离属于后续工作。详见[部署图](docs/architecture.md)和[安全边界](SECURITY.md)。
+网关及可选 JSONL 驱动运行在容器里，不挂载项目、用户主目录或 Docker socket。iOS 模拟器、编译、测试和调试仍在受信任的 Mac 上执行。**请仅构建可信工程**。分离工作区和模拟器不能防御恶意构建脚本。工作区协调服务面向同一信任域，有分支授权和任务租约。公网部署还需要多租户隔离、外部身份管理和独立的 macOS 执行环境。详见[部署图](docs/architecture.md)和[安全边界](SECURITY.md)。
 
 ## 贡献与许可
 
