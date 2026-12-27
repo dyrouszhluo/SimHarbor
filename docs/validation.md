@@ -14,8 +14,9 @@
 | 工作区 · Bazel | 59.170 秒 | 15 / 7 | 11 / 11 | 与该分支当前版本相同 |
 | 普通 · Xcode | 57.216 秒 | 15 / 7 | 11 / 11 | 常规会话 |
 | 重启网关 · Xcode | 59.168 秒 | 15 / 7 | 11 / 11 | 常规会话 |
+| 保留设备，立即复用端口 · Xcode | 59.210 秒 | 15 / 7 | 11 / 11 | 新会话 |
 
-四次均为 `verified`。表中时间不含启动、构建和追加的检查与传输。每轮还核对了真实编辑状态、每端六个检查接口的数据结构、完整下载的 SHA-256、向对端导入以及重复请求的回执。两端输出都是 720 × 720、3.750 秒的 H.264 + AAC。iOS 为 30 fps，Android 为 60 fps。验证覆盖构图、运动时序、黑白效果、音频与同步，不能据此推断像素或文件完全相同。
+五次均为 `verified`。表中时间不含启动、构建和追加的检查与传输。每轮还核对了真实编辑状态、每端六个检查接口的数据结构、完整下载的 SHA-256、向对端导入以及重复请求的回执。两端输出都是 720 × 720、3.750 秒的 H.264 + AAC。iOS 为 30 fps，Android 为 60 fps。验证覆盖构图、运动时序、黑白效果、音频与同步，不能据此推断像素或文件完全相同。
 
 ### 在另一端继续剪辑
 
@@ -36,7 +37,22 @@
 
 首次加载时让 `describe` 和 `/local/features` 各失败一次，页面自动重试后出现两台设备。随后刷新、断网、恢复连接，状态回到在线。通过 `client-mcp` 连到同一网关，七种工具共调用 19 次均成功。Node 客户端也取回了两端画面、Android 进程内存和实时状态。
 
-维护者可在仓库根目录运行 `SIMHARBOR_TEST_JDI=1 make test` 和 `make lint`。本机套件有 506 个 Python 用例和 2 个 Node 用例。类型检查使用 `tsc --module nodenext --target es2022 --strict --noEmit tests/node-types.mts`。媒体工具和 JDK 均已就位，未省略这两项可选测试。
+维护者可在仓库根目录运行 `SIMHARBOR_TEST_JDI=1 make test` 和 `make lint`。从提交 `5653b29` 导出的干净源码通过了 508 个 Python 用例和 2 个 Node 用例。类型检查使用 `tsc --module nodenext --target es2022 --strict --noEmit tests/node-types.mts`。通过环境变量指定宿主的媒体工具和 JDK，未省略这两项可选测试。
+
+### 私有目录和连续部署
+
+在 `umask 077` 下解包源码曾导致非 root 的容器无法导入 Python 包。镜像构建现只调整镜像内程序的读权限。实测容器中全部 19 个文件均由 root 持有、不可写，文件摘要与提交一致。严格权限副本的五次 `smoke-workspace` 执行通过。该轮 small 容器的 `readyMs` 中位数为 782 毫秒，反映本机单轮测量的波动。可在已连接本地 Docker 引擎的终端复查。
+
+```sh
+(
+  umask 077
+  tmp="$(mktemp -d)"
+  git archive HEAD | tar -xf - -C "$tmp"
+  cd "$tmp" && ./scripts/smoke-workspace
+)
+```
+
+执行 `./scripts/lab stop --keep-devices` 后立即 `./scripts/lab up`，约 13 秒后同一端口恢复服务。旧连接文件已删除，新连接文件权限为 `0600`。真实监听中的端口会在分配设备前被拒绝。该选项仅用于普通会话，固定工作区版本的临时设备随实验室关闭而回收。
 
 ### 计算关闭后还剩什么
 

@@ -12,6 +12,98 @@
     "touchRig": "32f909baa0d5f7a29accf77b2e7781156853d315",
     "bundledToolCount": 94
   },
+  "redeploy": {
+    "reusedPort": true,
+    "previousLinkRevoked": true,
+    "newLinkPrivate": true,
+    "elapsedSeconds": 13,
+    "imageFilesCompared": 19,
+    "differentFromGit": 0,
+    "privateCheckoutModes": [
+      "0600",
+      "0700"
+    ],
+    "strictCheckoutSmoke": {
+      "passed": true,
+      "source": "examples/Cutleaf",
+      "payload": {
+        "files": 81,
+        "bytes": 8188379,
+        "uniqueBytes": 4346802
+      },
+      "runs": [
+        {
+          "size": "small",
+          "network": false,
+          "imageMs": 1225,
+          "attachMs": 657,
+          "readyMs": 1882,
+          "executionMs": 116,
+          "handoffMs": 122,
+          "elapsedMs": 2109
+        },
+        {
+          "size": "small",
+          "network": false,
+          "imageMs": 64,
+          "attachMs": 552,
+          "readyMs": 616,
+          "executionMs": 121,
+          "handoffMs": 127,
+          "elapsedMs": 857
+        },
+        {
+          "size": "small",
+          "network": false,
+          "imageMs": 46,
+          "attachMs": 791,
+          "readyMs": 837,
+          "executionMs": 228,
+          "handoffMs": 202,
+          "elapsedMs": 1261
+        },
+        {
+          "size": "small",
+          "network": false,
+          "imageMs": 77,
+          "attachMs": 650,
+          "readyMs": 727,
+          "executionMs": 180,
+          "handoffMs": 165,
+          "elapsedMs": 1065
+        },
+        {
+          "size": "medium",
+          "network": false,
+          "imageMs": 52,
+          "attachMs": 633,
+          "readyMs": 685,
+          "executionMs": 1093,
+          "handoffMs": 127,
+          "elapsedMs": 1897
+        }
+      ],
+      "mediumDelayMs": 1000,
+      "smallMedian": {
+        "imageMs": 70.5,
+        "attachMs": 653.5,
+        "readyMs": 782.0,
+        "executionMs": 150.5,
+        "handoffMs": 146.0,
+        "elapsedMs": 1163.0
+      },
+      "observations": {
+        "guestUid": 65532,
+        "interfaces": [
+          "lo"
+        ],
+        "sourceMatches": true,
+        "lateWriteRejected": true,
+        "forkRecoveredOutput": true,
+        "mainUnchanged": true
+      }
+    }
+  },
   "cutleaf": {
     "sameRevisionForBothWorkspaceRuns": true,
     "runs": [
@@ -395,6 +487,112 @@
           "assertions": 7,
           "passed": true,
           "sha256": "7618d3f68c16916dd9cb7e88b8c2d8112860e298b3e6ee0ebd680f79eb88eda5",
+          "checks": {
+            "h264": true,
+            "visible": true,
+            "duration": true,
+            "ratio": true,
+            "monochrome": true,
+            "motion": true,
+            "aac": true,
+            "audible": true,
+            "sync": true,
+            "composition": true,
+            "motionTiming": true
+          },
+          "media": {
+            "duration": 3.75,
+            "width": 720,
+            "height": 720,
+            "frameRate": "60/1",
+            "video": "h264",
+            "audio": "aac",
+            "spatialCorrelation": 0.9941,
+            "temporalCorrelation": 0.9902
+          },
+          "touchrig": {
+            "fresh": true,
+            "matchesEdit": true,
+            "seq": 10,
+            "inspection": {
+              "process": true,
+              "screen": true,
+              "storage": true,
+              "database": true,
+              "network": true,
+              "push": true
+            }
+          },
+          "download": {
+            "verified": true,
+            "bytes": 1980386
+          },
+          "transfer": {
+            "destination": "ios",
+            "replayVerified": true
+          }
+        }
+      },
+      {
+        "mode": "normal",
+        "iosBuilder": "xcode",
+        "phase": "verified",
+        "uiAndMediaMs": 59210,
+        "ios": {
+          "phase": "verified",
+          "assertions": 15,
+          "passed": true,
+          "sha256": "e8a9f3aad85a98aa2ae24f1286d509cc12d6bf20ebfbcd893a4391550470e8aa",
+          "checks": {
+            "h264": true,
+            "visible": true,
+            "duration": true,
+            "ratio": true,
+            "monochrome": true,
+            "motion": true,
+            "aac": true,
+            "audible": true,
+            "sync": true,
+            "composition": true,
+            "motionTiming": true
+          },
+          "media": {
+            "duration": 3.75,
+            "width": 720,
+            "height": 720,
+            "frameRate": "30/1",
+            "video": "h264",
+            "audio": "aac",
+            "spatialCorrelation": 0.9831,
+            "temporalCorrelation": 0.9549
+          },
+          "touchrig": {
+            "fresh": true,
+            "matchesEdit": true,
+            "seq": 11,
+            "inspection": {
+              "process": true,
+              "screen": true,
+              "storage": true,
+              "database": true,
+              "network": true,
+              "push": true
+            }
+          },
+          "download": {
+            "verified": true,
+            "bytes": 2517273
+          },
+          "transfer": {
+            "destination": "android",
+            "replayVerified": true
+          }
+        },
+        "android": {
+          "phase": "verified",
+          "assertions": 7,
+          "passed": true,
+          "sha256": "338b2f23dd322f007dddd4bf22abe5c3436f75c89103d85761f9f9f5d45b1493",
           "checks": {
             "h264": true,
             "visible": true,
