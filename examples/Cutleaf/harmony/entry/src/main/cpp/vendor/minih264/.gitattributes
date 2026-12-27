@@ -1,0 +1,3 @@
+# Preserve the two pinned upstream files byte-for-byte.
+minih264e.h -text whitespace=-blank-at-eol
+LICENSE -text whitespace=-blank-at-eof

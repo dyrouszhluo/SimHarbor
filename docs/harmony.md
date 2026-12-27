@@ -1,5 +1,7 @@
 # 用命令行构建和测试 HarmonyOS NEXT 应用
 
+**参加统一调度。** `./scripts/sandbox run` 支持单独运行 [HarmonyOS 任务](../examples/cloud/harmony-starter.json)，也能与 iOS 和 Android 共享同一版工程。操作步骤见[已有工程接入](standalone.md#接入已有项目)。Worker 在 Mac 上构建 HAP、启动自己的 HDC 服务和临时手机，执行 Ark 调试与 UI 断言。`./scripts/sandbox cutleaf` 还会从 HAP 对应的 source map 定位 `Project.ets` 中的分割方法，停在业务代码、恢复执行、导出并回放视频。[查看实测](mobile-workers.md)。
+
 `./harbor harmony` 在本机构建受信任的 Stage 工程，也能直接安装已有 HAP。构建不需要连接设备。连接已有目标前请自行核对设备身份、解锁并授权调试。准备好本地镜像后，也可以创建独立的测试模拟器。**请用专门的测试目标**，关闭通知和无关窗口，避免输入真实账号、口令或其他敏感信息。
 
 ## 工具链与构建
@@ -50,7 +52,7 @@ export DEVECO_SDK_HOME="$SIMHARBOR_HARMONY_TOOLS/sdk"
 - 先检查 `doctor` 返回的 `headless`、`create`、`start`。如果没有官方 Emulator 工具，则创建、启动和管理操作返回 `EMULATOR_BLOCKED`。只有 devecocli 时仍可查询已下载的镜像。镜像查询可能由厂商工具访问镜像目录服务。请把示例产品、系统版本替换为 `images` 里已下载的 Release 镜像。许可证由使用者在官方工具里确认。只有显式执行 `download` 才下载镜像，没有自动接受许可、覆盖镜像或更改全局配置的操作。
 - 参照[华为模拟器命令行说明](https://developer.huawei.com/consumer/cn/doc/harmonyos-guides/ide-emulator-command-line/)，创建实例需要支持 `-create` 的 Emulator。每个数据根只创建一个随机命名的实例，使用专属 `-instancePath`，核对创建前后的名称、UUID 和实例文件。不会覆盖旧实例或修改 DevEco 的全局模拟器路径。工具无法从 `-list -details` 返回可核对的实例时会停止，检查本机记录后再决定下一步。
 - 默认 `start` 显式传入 `-noWindow`，华为从模拟器 26.0.0 开始支持。若工具帮助未声明该能力，会停止启动。愿意在本机显示模拟器窗口时可以改用 `./harbor harmony emulator start --window`。这需要工具支持 `-start`、`-instancePath` 和 `-hdcport`。启动使用 10000 到 16555 之间的本地空闲端口。若未能确认启动结果，先检查 `status` 和本地日志，避免重复创建或启动。
-- `--target @managed` 绑定当前数据根自行创建的实例。每次访问都复核所有权记录、实例名称与 UUID、运行状态、回环端口及 HDC 授权。若 Emulator 未报告端口，会再查询 `devecocli emulator list`，要求名称与序列号唯一对应。不能核对时拒绝操作，不能以另一台在线设备替代。MCP 也支持这个目标。
+- `--target @managed` 绑定当前数据根自行创建的实例。每次访问都复核所有权记录、实例名称与 UUID、运行状态、回环端口及 HDC 授权。若 Emulator 未报告端口，Mac 上会核对首次启动器的进程参数与回环监听地址，也可通过 `devecocli emulator list` 验证名称与序列号唯一对应。无法核对时拒绝操作，不能以另一台在线设备替代。MCP 也支持这个目标。
 - 完成后执行 `./harbor harmony emulator stop`，只停止所有权和端口匹配的实例，保留应用和镜像。若设备工具无法验证绑定，检查官方工具和本地日志。SimHarbor 不会强制终止未知进程、删除镜像或重置设备。
 
 ### 获取一份独立的手机镜像

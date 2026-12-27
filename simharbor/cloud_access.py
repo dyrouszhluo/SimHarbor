@@ -7,7 +7,7 @@ import time
 import uuid
 
 from . import workspace_store as store
-from .cloud_jobs import KINDS
+from .cloud_jobs import KINDS, MOBILE
 from .common import checked_name, encode, parse_json
 from .errors import Failure, require
 
@@ -97,7 +97,7 @@ def agent(name, agent, read, edit, *, check=False, evidence=None, ttl=86400):
             job = cloud_queue.get(revision(key))
             require(
                 job["name"] == name
-                and job["kind"] in ("ios", "android", "cutleaf")
+                and job["kind"] in (*MOBILE, "cutleaf")
                 and job["phase"] in ("completed", "verified", "failed", "blocked"),
                 "finished native task on this branch",
             )

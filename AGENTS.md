@@ -1,5 +1,7 @@
 # Using SimHarbor in this repository
 
+For a local installation, see [standalone setup](docs/standalone.md). `./scripts/sandbox doctor` checks files without contacting any device. `status --batch-id ID` shows per-platform progress. Only the operator runs native jobs for reviewed sources. A `completed` job covers the declared steps. For Cutleaf require three `verified` jobs and `agreement.passed` in the [comparison](docs/mobile-workers.md). Never report a previous revision as the current build.
+
 For the [remote Workspace MCP](docs/cloud.md), start with `workspace_status`. Stay on the assigned branch, pin paged reads, and submit the returned revision as the next edit's base. Use `job_submit` only for authorized inspections. A completed inspection covers its declared checks. Native execution, acceptance and merges belong to the operator. Keep connection profiles out of project files and reports.
 
 When `workspace_status` lists evidence IDs, call `workspace_evidence` with one approved `jobId`. Request a listed image or SDK observation with `key`. Compare the receipt revision with the current HEAD before drawing conclusions. An old screenshot only describes that earlier revision.

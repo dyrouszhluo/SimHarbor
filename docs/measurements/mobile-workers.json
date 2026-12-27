@@ -1,0 +1,1344 @@
+{
+  "dateUtc": "2026-12-27",
+  "scope": "Local Docker on Apple Silicon, trusted macOS host workers and disposable phone emulators. Times use coordinator job events, including startup and waits. No credentials or raw app logs.",
+  "source": "examples/Cutleaf",
+  "coastSha256": "6d4818ffa6ce7c38079ebafa3c75915a704c5e5096b40cbbe7ce96976b0be1d5",
+  "development": {
+    "base": "62f905e3576745d09aa6d4388dbf8065",
+    "changes": {
+      "ios": {
+        "branch": "trio-ios",
+        "head": "5634177f07b24b4485c30ef8ea9b3eab",
+        "changed": [
+          "Tests/CutleafUITests.swift",
+          "ios/Sources/Inspector.swift",
+          "ios/Tests/CutleafUITests.swift"
+        ],
+        "inspectWorker": "inspect-3",
+        "checks": 10,
+        "nativeFlow": {
+          "assertions": 4,
+          "steps": 8
+        },
+        "requiredJobs": [
+          "6d7991b3098741e9a7e0f8ca19b2f43b",
+          "fdcfd5ac9b6646bc8afcb3d7a4038d55"
+        ],
+        "merged": "63c41af7e4da4a289fae498d429a90d0"
+      },
+      "android": {
+        "branch": "trio-android",
+        "head": "97b5a413914244d9810249ec53e6a044",
+        "changed": [
+          "android/app/src/main/java/dev/simharbor/cutleaf/EditorActivity.java",
+          "android/app/src/main/res/values/ids.xml",
+          "android/app/src/test/java/dev/simharbor/cutleaf/ProjectTest.java"
+        ],
+        "inspectWorker": "inspect-1",
+        "checks": 13,
+        "nativeFlow": {
+          "assertions": 4,
+          "steps": 8
+        },
+        "requiredJobs": [
+          "31ba93b989a0421c93a4da28d785f3e5",
+          "42315cfa62494eca8727704e08b42658"
+        ],
+        "merged": "2439fb46b6ec4826b6faf82e32c86234"
+      },
+      "harmony": {
+        "branch": "trio-harmony",
+        "head": "31a6a48d98fa4baca4f68f8dd130b6b8",
+        "changed": [
+          "harmony/Tests/edits.cpp",
+          "harmony/entry/src/main/ets/media/Preview.ets",
+          "harmony/entry/src/main/ets/pages/Index.ets"
+        ],
+        "inspectWorker": "inspect-2",
+        "checks": 11,
+        "nativeFlow": {
+          "assertions": 4,
+          "steps": 8
+        },
+        "requiredJobs": [
+          "036e0d086b56408d9a4dd690a413614b",
+          "d4050ef1da964aa49a9e5f142b4df769"
+        ],
+        "merged": "6d84fd87bd4648948c2b1f92a0a99756"
+      }
+    },
+    "inspections": {
+      "commonSeconds": 0.819,
+      "elapsedSeconds": 1.338,
+      "intervalsFromFirstClaimSec": {
+        "ios": [
+          0.235,
+          1.311
+        ],
+        "android": [
+          0.0,
+          1.125
+        ],
+        "harmony": [
+          0.306,
+          1.338
+        ]
+      }
+    },
+    "firstHarmonyCleanup": {
+      "error": "STOP_INCOMPLETE",
+      "phase": "blocked",
+      "stage": "cleanup"
+    }
+  },
+  "controlCases": {
+    "before": {
+      "revision": "ad4caa224be64609a24c0c14c13ce14c",
+      "checks": {
+        "preview": false,
+        "cadence": false,
+        "timing": true,
+        "picture": false,
+        "level": false,
+        "sound": false
+      },
+      "platforms": {
+        "ios": {
+          "jobId": "c806e9e423a9423c9ece1859a0f90525",
+          "lagMs": 170,
+          "longestSilenceMs": 134,
+          "clipChroma": [
+            3.048,
+            9.19
+          ],
+          "frameRate": "30/1"
+        },
+        "android": {
+          "jobId": "9687dc6e84404b5ab23a208d268cf252",
+          "lagMs": 50,
+          "longestSilenceMs": 44,
+          "clipChroma": [
+            88.69,
+            83.176
+          ],
+          "frameRate": "60/1"
+        },
+        "harmony": {
+          "jobId": "96b1e501a8d046b1ae28a8d82ae53694",
+          "lagMs": 0,
+          "longestSilenceMs": 10,
+          "clipChroma": [
+            19.453,
+            0.0
+          ],
+          "frameRate": "10170000/337513"
+        }
+      },
+      "maxLumaMae": 20.167
+    },
+    "dimmedThumbnail": {
+      "revision": "75c960e1b9c04fe39a0003bfe98d3f20",
+      "checks": {
+        "preview": false,
+        "cadence": true,
+        "timing": true,
+        "picture": true,
+        "level": true,
+        "sound": true
+      },
+      "platforms": {
+        "ios": {
+          "jobId": "f1966d501cfa4644bb7da314d45b967d",
+          "lagMs": 0,
+          "longestSilenceMs": 1,
+          "clipChroma": [
+            2.0,
+            0.0
+          ],
+          "frameRate": "30/1"
+        },
+        "android": {
+          "jobId": "ff421c490f1b4434bf84d3be9a24631a",
+          "lagMs": 50,
+          "longestSilenceMs": 44,
+          "clipChroma": [
+            4.805,
+            0.0
+          ],
+          "frameRate": "452/15"
+        },
+        "harmony": {
+          "jobId": "1c1fbb3ef2774302b516b12e2e65d71d",
+          "lagMs": 0,
+          "longestSilenceMs": 10,
+          "clipChroma": [
+            19.453,
+            0.0
+          ],
+          "frameRate": "10170000/337513"
+        }
+      },
+      "maxLumaMae": 7.884
+    }
+  },
+  "verification": {
+    "xcode": {
+      "workspace": "cutleaf-trio",
+      "revision": "4ba5441abfca46f2a5a64470f2f93544",
+      "batchId": "89ae82d8b6854551ab7e49c634696e22",
+      "timing": {
+        "commonSeconds": 219.99,
+        "elapsedSeconds": 372.299,
+        "intervalsFromFirstClaimSec": {
+          "ios": [
+            0.033,
+            220.023
+          ],
+          "android": [
+            0.0,
+            345.954
+          ],
+          "harmony": [
+            0.019,
+            372.299
+          ]
+        }
+      },
+      "agreement": {
+        "passed": true,
+        "checks": {
+          "preview": true,
+          "cadence": true,
+          "timing": true,
+          "picture": true,
+          "level": true,
+          "sound": true
+        }
+      },
+      "platforms": {
+        "ios": {
+          "jobId": "23adee7756f1497eb35de7a3b3069eca",
+          "attempt": 1,
+          "builder": "xcode",
+          "tests": {
+            "failedTests": 0,
+            "passedTests": 3,
+            "skippedTests": 0,
+            "totalTestCount": 3
+          },
+          "elapsedMs": 219864,
+          "flow": {
+            "steps": 31,
+            "assertions": 13
+          },
+          "sha256": "2789e0c60d74eb5ae862fef6f4441ffdab6b9c6b470c28a88a8afb8eb8e9bdfc",
+          "debug": {
+            "backend": "lldb-dap",
+            "detached": true,
+            "frames": 24,
+            "resumed": true,
+            "top": {
+              "name": "split",
+              "file": "Editor.swift",
+              "line": 317
+            },
+            "variables": 5
+          },
+          "monitor": {
+            "sourceChroma": 80.854,
+            "timelineChroma": 0.0,
+            "sourceRange": 192,
+            "timelineRange": 251,
+            "clipChroma": [
+              2.0,
+              0.0
+            ],
+            "filmstrip": true,
+            "passed": true
+          },
+          "sound": {
+            "audioLagMs": 0,
+            "envelopeCorrelation": 0.9939,
+            "leadingSilenceMs": 1,
+            "longestSilenceMs": 1
+          },
+          "state": {
+            "durationMs": 3750,
+            "mono": true,
+            "parts": 2,
+            "speedPercent": 200,
+            "square": true
+          },
+          "speedMs": 4571,
+          "checks": {
+            "h264": true,
+            "visible": true,
+            "duration": true,
+            "ratio": true,
+            "monochrome": true,
+            "motion": true,
+            "aac": true,
+            "audible": true,
+            "sync": true,
+            "composition": true,
+            "motionTiming": true
+          },
+          "media": {
+            "video": "h264",
+            "audio": "aac",
+            "width": 720,
+            "height": 720,
+            "frameRate": "30/1",
+            "duration": 3.75,
+            "audioDuration": 3.748345,
+            "meanLuma": 150.77,
+            "audioRms": 534.87
+          }
+        },
+        "android": {
+          "jobId": "a34550583efd42668a13be1df488c3f7",
+          "attempt": 1,
+          "builder": "gradle",
+          "tests": {
+            "errors": 0,
+            "failures": 0,
+            "skipped": 0,
+            "tests": 20
+          },
+          "elapsedMs": 345968,
+          "flow": {
+            "steps": 30,
+            "assertions": 12
+          },
+          "sha256": "a386c44e02f70f7791b0ffaad4153b6fbf7d15aa0a424b8193a2dfa5ce52fa36",
+          "debug": {
+            "backend": "jdi-jdwp",
+            "detached": true,
+            "frames": 6,
+            "resumed": true,
+            "top": {
+              "name": "split",
+              "file": "Project.java",
+              "line": 121
+            },
+            "variables": 1
+          },
+          "monitor": {
+            "sourceChroma": 80.418,
+            "timelineChroma": 0.0,
+            "sourceRange": 198,
+            "timelineRange": 210,
+            "clipChroma": [
+              4.805,
+              0.0
+            ],
+            "filmstrip": true,
+            "passed": true
+          },
+          "sound": {
+            "audioLagMs": 0,
+            "envelopeCorrelation": 0.9938,
+            "leadingSilenceMs": 0,
+            "longestSilenceMs": 6
+          },
+          "state": {
+            "durationMs": 3750,
+            "mono": true,
+            "parts": 2,
+            "speedPercent": 200,
+            "square": true
+          },
+          "speedMs": 4571,
+          "checks": {
+            "h264": true,
+            "visible": true,
+            "duration": true,
+            "ratio": true,
+            "monochrome": true,
+            "motion": true,
+            "aac": true,
+            "audible": true,
+            "sync": true,
+            "composition": true,
+            "motionTiming": true
+          },
+          "media": {
+            "video": "h264",
+            "audio": "aac",
+            "width": 720,
+            "height": 720,
+            "frameRate": "452/15",
+            "duration": 3.75,
+            "audioDuration": 3.75,
+            "meanLuma": 156.28,
+            "audioRms": 526.28
+          }
+        },
+        "harmony": {
+          "jobId": "22c02ee06393419e9415d45110cb859e",
+          "attempt": 1,
+          "builder": "hvigor",
+          "elapsedMs": 372386,
+          "flow": {
+            "steps": 31,
+            "assertions": 13
+          },
+          "sha256": "d50d563b371da18e81bc75fc9b850c5d0b2355893aff2d74980bcca6a87adb16",
+          "debug": {
+            "backend": "ark-cdp",
+            "detached": true,
+            "frames": 5,
+            "resumed": true,
+            "top": {
+              "name": "split",
+              "file": "Project.ets",
+              "line": 100
+            },
+            "variables": 1
+          },
+          "monitor": {
+            "sourceChroma": 86.073,
+            "timelineChroma": 0.0,
+            "sourceRange": 195,
+            "timelineRange": 226,
+            "clipChroma": [
+              2.728,
+              0.0
+            ],
+            "filmstrip": true,
+            "passed": true
+          },
+          "sound": {
+            "audioLagMs": 0,
+            "envelopeCorrelation": 0.9936,
+            "leadingSilenceMs": 10,
+            "longestSilenceMs": 10
+          },
+          "state": {
+            "durationMs": 3750,
+            "mono": true,
+            "parts": 2,
+            "speedPercent": 200,
+            "square": true
+          },
+          "speedMs": 4571,
+          "checks": {
+            "h264": true,
+            "visible": true,
+            "duration": true,
+            "ratio": true,
+            "monochrome": true,
+            "motion": true,
+            "aac": true,
+            "audible": true,
+            "sync": true,
+            "composition": true,
+            "motionTiming": true
+          },
+          "media": {
+            "video": "h264",
+            "audio": "aac",
+            "width": 720,
+            "height": 720,
+            "frameRate": "10170000/337513",
+            "duration": 3.750144,
+            "audioDuration": 3.754667,
+            "meanLuma": 150.78,
+            "audioRms": 528.26
+          }
+        }
+      },
+      "pairs": [
+        {
+          "left": "ios",
+          "right": "android",
+          "lumaMae": 7.755,
+          "lumaCorrelation": 0.9858,
+          "videoDeltaMs": 0.0,
+          "audioDeltaMs": 1.65,
+          "rmsDeltaDb": 0.14
+        },
+        {
+          "left": "ios",
+          "right": "harmony",
+          "lumaMae": 1.132,
+          "lumaCorrelation": 0.9982,
+          "videoDeltaMs": 0.14,
+          "audioDeltaMs": 6.32,
+          "rmsDeltaDb": 0.11
+        },
+        {
+          "left": "android",
+          "right": "harmony",
+          "lumaMae": 7.884,
+          "lumaCorrelation": 0.9844,
+          "videoDeltaMs": 0.14,
+          "audioDeltaMs": 4.67,
+          "rmsDeltaDb": 0.03
+        }
+      ]
+    },
+    "bazel": {
+      "workspace": "cutleaf-trio",
+      "revision": "4ba5441abfca46f2a5a64470f2f93544",
+      "batchId": "951544a298b443f89cee0766a2dd2bc2",
+      "timing": {
+        "commonSeconds": 213.551,
+        "elapsedSeconds": 391.337,
+        "intervalsFromFirstClaimSec": {
+          "ios": [
+            0.003,
+            213.557
+          ],
+          "android": [
+            0.006,
+            357.43
+          ],
+          "harmony": [
+            0.0,
+            391.337
+          ]
+        }
+      },
+      "agreement": {
+        "passed": true,
+        "checks": {
+          "preview": true,
+          "cadence": true,
+          "timing": true,
+          "picture": true,
+          "level": true,
+          "sound": true
+        }
+      },
+      "platforms": {
+        "ios": {
+          "jobId": "780ee3c3ec6f44499138a68918ab2aae",
+          "attempt": 1,
+          "builder": "bazel",
+          "cache": {
+            "diskHits": 0,
+            "remoteHits": 0,
+            "incrementalHits": 0
+          },
+          "elapsedMs": 213337,
+          "flow": {
+            "steps": 31,
+            "assertions": 13
+          },
+          "sha256": "87dabbe7e5fd99ee1a84a7e37069bfbb9b99e305da94b9f2d15e0f49dc58ca42"
+        },
+        "android": {
+          "jobId": "6ae3f270ac1b4ea790213d48c712b7b8",
+          "attempt": 1,
+          "builder": "gradle",
+          "tests": {
+            "errors": 0,
+            "failures": 0,
+            "skipped": 0,
+            "tests": 20
+          },
+          "elapsedMs": 357088,
+          "flow": {
+            "steps": 30,
+            "assertions": 12
+          },
+          "sha256": "f573b0bd2f7df0390fe665ed682c10e321e6fb2d8cfe32f69ad8604c738bce08"
+        },
+        "harmony": {
+          "jobId": "3d577b1f4aca46d4860f7c92aa6f4a11",
+          "attempt": 1,
+          "builder": "hvigor",
+          "elapsedMs": 391202,
+          "flow": {
+            "steps": 31,
+            "assertions": 13
+          },
+          "sha256": "aa386c02312a0c90a1231725bbd9b9e035c98aec859b8fc51779d11f2a0cfb8a"
+        }
+      }
+    },
+    "bazelParallelBoots": {
+      "workspace": "cutleaf-trio",
+      "revision": "4ba5441abfca46f2a5a64470f2f93544",
+      "batchId": "9779e98632014f9f8604e08f3620c99d",
+      "timing": {
+        "commonSeconds": 168.753,
+        "elapsedSeconds": 367.92,
+        "intervalsFromFirstClaimSec": {
+          "ios": [
+            0.019,
+            168.772
+          ],
+          "android": [
+            0.0,
+            229.708
+          ],
+          "harmony": [
+            0.017,
+            367.92
+          ]
+        }
+      },
+      "agreement": {
+        "passed": true,
+        "checks": {
+          "preview": true,
+          "cadence": true,
+          "timing": true,
+          "picture": true,
+          "level": true,
+          "sound": true
+        }
+      },
+      "platforms": {
+        "ios": {
+          "jobId": "56b90e2680824cdaa5563968389cc31f",
+          "attempt": 1,
+          "builder": "bazel",
+          "cache": {
+            "diskHits": 186,
+            "remoteHits": 0,
+            "incrementalHits": 0
+          },
+          "elapsedMs": 168672,
+          "flow": {
+            "steps": 31,
+            "assertions": 13
+          },
+          "sha256": "c1e87b554828c01b9c970208b04dbcd2f88bf17c13e984e85af9b75721946c69"
+        },
+        "android": {
+          "jobId": "2057eef3f8854f56954e7c77b418aff8",
+          "attempt": 1,
+          "builder": "gradle",
+          "tests": {
+            "errors": 0,
+            "failures": 0,
+            "skipped": 0,
+            "tests": 20
+          },
+          "elapsedMs": 229633,
+          "flow": {
+            "steps": 30,
+            "assertions": 12
+          },
+          "sha256": "b17cd904affb95d7a0d6352540dde72ff1e947e390cc36d375ecb74e3e335a5a"
+        },
+        "harmony": {
+          "jobId": "a20fc0b0ab5f426b921f1aa12b4b6832",
+          "attempt": 1,
+          "builder": "hvigor",
+          "elapsedMs": 367849,
+          "flow": {
+            "steps": 31,
+            "assertions": 13
+          },
+          "sha256": "eb6e9477fdd893a5a3d5a10c015e7f36a86f0cb18b880c7ab04d6b6bef62375b"
+        }
+      }
+    },
+    "relocatedXcode": {
+      "workspace": "local-936c1d24b88047be",
+      "revision": "58f7bfe00b434b429ea9448b8b5abc54",
+      "batchId": "3cb3a0d39a6c407891f5514c35bac396",
+      "timing": {
+        "commonSeconds": 257.058,
+        "elapsedSeconds": 407.864,
+        "intervalsFromFirstClaimSec": {
+          "ios": [
+            0.055,
+            257.113
+          ],
+          "android": [
+            0.0,
+            392.42
+          ],
+          "harmony": [
+            0.044,
+            407.864
+          ]
+        }
+      },
+      "agreement": {
+        "passed": true,
+        "checks": {
+          "preview": true,
+          "cadence": true,
+          "timing": true,
+          "picture": true,
+          "level": true,
+          "sound": true
+        }
+      },
+      "platforms": {
+        "ios": {
+          "jobId": "9372cd4e9ba040e2b769539b5b091607",
+          "attempt": 1,
+          "builder": "xcode",
+          "tests": {
+            "failedTests": 0,
+            "passedTests": 3,
+            "skippedTests": 0,
+            "totalTestCount": 3
+          },
+          "elapsedMs": 256916,
+          "flow": {
+            "steps": 31,
+            "assertions": 13
+          },
+          "sha256": "a8e21e7a2e940009071fed76b60fd9c900e7dff93e029265f74af39abb229e92"
+        },
+        "android": {
+          "jobId": "34aa363df878424988d6d96c555345b9",
+          "attempt": 1,
+          "builder": "gradle",
+          "tests": {
+            "errors": 0,
+            "failures": 0,
+            "skipped": 0,
+            "tests": 20
+          },
+          "elapsedMs": 392197,
+          "flow": {
+            "steps": 30,
+            "assertions": 12
+          },
+          "sha256": "ece31be30a591bb8a7d61ea9ab64693d2d20e6ddddc4dd23694ad6e832c175ca"
+        },
+        "harmony": {
+          "jobId": "92d381c3a6634ef187a151ef8c253bea",
+          "attempt": 1,
+          "builder": "hvigor",
+          "elapsedMs": 407620,
+          "flow": {
+            "steps": 31,
+            "assertions": 13
+          },
+          "sha256": "8b29122884d57ef2ca39ec2cb81b79f86d382fd7153269660a13f7192591ce45"
+        }
+      }
+    },
+    "twoDeviceLimit": {
+      "batchId": "bf9c76f867d045fbabfe0e91a01cf592",
+      "workspace": "local-1ba30989ea5e406a",
+      "revision": "0d3e3db0780844579faf8a4d05eb7b14",
+      "deviceLimit": 2,
+      "commonJobSeconds": 245.606,
+      "agreement": {
+        "passed": true,
+        "checks": {
+          "preview": true,
+          "cadence": true,
+          "timing": true,
+          "picture": true,
+          "level": true,
+          "sound": true
+        }
+      },
+      "pairs": [
+        {
+          "left": "ios",
+          "right": "android",
+          "lumaMae": 7.755,
+          "lumaCorrelation": 0.9858,
+          "videoDeltaMs": 0.0,
+          "audioDeltaMs": 1.65,
+          "rmsDeltaDb": 0.14
+        },
+        {
+          "left": "ios",
+          "right": "harmony",
+          "lumaMae": 1.132,
+          "lumaCorrelation": 0.9982,
+          "videoDeltaMs": 0.14,
+          "audioDeltaMs": 6.32,
+          "rmsDeltaDb": 0.11
+        },
+        {
+          "left": "android",
+          "right": "harmony",
+          "lumaMae": 7.884,
+          "lumaCorrelation": 0.9844,
+          "videoDeltaMs": 0.14,
+          "audioDeltaMs": 4.67,
+          "rmsDeltaDb": 0.03
+        }
+      ],
+      "platforms": {
+        "ios": {
+          "jobId": "a11bc99eb87b47c9b9440d7c006b41d7",
+          "phase": "verified",
+          "attempt": 1,
+          "released": true,
+          "flow": {
+            "assertions": 13,
+            "steps": 31
+          },
+          "debug": {
+            "backend": "lldb-dap",
+            "detached": true,
+            "frames": 24,
+            "resumed": true,
+            "top": {
+              "name": "split",
+              "file": "Editor.swift",
+              "line": 317
+            },
+            "variables": 5
+          },
+          "deviceWaitSec": 0,
+          "eventsFromFirstClaimSec": [
+            [
+              "submitted",
+              -0.142
+            ],
+            [
+              "claimed",
+              0.029
+            ],
+            [
+              "device",
+              1.614
+            ],
+            [
+              "build",
+              33.743
+            ],
+            [
+              "speed",
+              98.701
+            ],
+            [
+              "timeline",
+              132.044
+            ],
+            [
+              "debug",
+              143.465
+            ],
+            [
+              "timeline",
+              165.17
+            ],
+            [
+              "export",
+              172.287
+            ],
+            [
+              "media",
+              178.816
+            ],
+            [
+              "test",
+              181.151
+            ],
+            [
+              "cleanup",
+              240.081
+            ],
+            [
+              "finished",
+              245.661
+            ]
+          ]
+        },
+        "android": {
+          "jobId": "613e5b7c3e60432eb16067dd2ef5f314",
+          "phase": "verified",
+          "attempt": 1,
+          "released": true,
+          "flow": {
+            "assertions": 12,
+            "steps": 30
+          },
+          "debug": {
+            "backend": "jdi-jdwp",
+            "detached": true,
+            "frames": 6,
+            "resumed": true,
+            "top": {
+              "name": "split",
+              "file": "Project.java",
+              "line": 121
+            },
+            "variables": 1
+          },
+          "deviceWaitSec": 103.979,
+          "eventsFromFirstClaimSec": [
+            [
+              "submitted",
+              -0.142
+            ],
+            [
+              "claimed",
+              0.055
+            ],
+            [
+              "build",
+              15.274
+            ],
+            [
+              "test",
+              137.503
+            ],
+            [
+              "device_wait",
+              141.605
+            ],
+            [
+              "device",
+              245.584
+            ],
+            [
+              "boot_wait",
+              245.641
+            ],
+            [
+              "device",
+              254.681
+            ],
+            [
+              "install",
+              294.451
+            ],
+            [
+              "launch",
+              296.122
+            ],
+            [
+              "speed",
+              301.124
+            ],
+            [
+              "timeline",
+              322.159
+            ],
+            [
+              "debug",
+              327.0
+            ],
+            [
+              "timeline",
+              332.012
+            ],
+            [
+              "export",
+              374.522
+            ],
+            [
+              "media",
+              389.261
+            ],
+            [
+              "cleanup",
+              390.917
+            ],
+            [
+              "finished",
+              393.796
+            ]
+          ]
+        },
+        "harmony": {
+          "jobId": "64f993293b4e4817b6adb57032c5992e",
+          "phase": "verified",
+          "attempt": 1,
+          "released": true,
+          "flow": {
+            "assertions": 13,
+            "steps": 31
+          },
+          "debug": {
+            "backend": "ark-cdp",
+            "detached": true,
+            "frames": 5,
+            "resumed": true,
+            "top": {
+              "name": "split",
+              "file": "Project.ets",
+              "line": 100
+            },
+            "variables": 1
+          },
+          "deviceWaitSec": 0,
+          "eventsFromFirstClaimSec": [
+            [
+              "submitted",
+              -0.142
+            ],
+            [
+              "claimed",
+              0.0
+            ],
+            [
+              "dependencies",
+              1.491
+            ],
+            [
+              "build",
+              5.539
+            ],
+            [
+              "device",
+              27.486
+            ],
+            [
+              "boot_wait",
+              29.763
+            ],
+            [
+              "device",
+              33.852
+            ],
+            [
+              "install",
+              254.433
+            ],
+            [
+              "debug",
+              255.944
+            ],
+            [
+              "speed",
+              260.128
+            ],
+            [
+              "timeline",
+              286.999
+            ],
+            [
+              "debug",
+              293.733
+            ],
+            [
+              "timeline",
+              302.373
+            ],
+            [
+              "export",
+              366.167
+            ],
+            [
+              "media",
+              393.246
+            ],
+            [
+              "cleanup",
+              394.263
+            ],
+            [
+              "finished",
+              402.98
+            ]
+          ]
+        }
+      }
+    }
+  },
+  "independentFailedBatches": {
+    "coldBoot1": {
+      "batchId": "c5f12c969378495cbdbf3d12973b275a",
+      "revision": "4ba5441abfca46f2a5a64470f2f93544",
+      "jobs": {
+        "ios": "89a6fef485714948b37dc7d61b837dac",
+        "android": "afc3cf0b99bf409389f337c4ddfcd477",
+        "harmony": "37687d0b699845e5aae48a28eb98b7b0"
+      },
+      "failures": {
+        "ios": {
+          "error": "DEBUGGER_TIMEOUT",
+          "stage": "debug"
+        }
+      }
+    },
+    "coldBoot2": {
+      "batchId": "34f2917dd450476aaaba773a627741f3",
+      "revision": "4ba5441abfca46f2a5a64470f2f93544",
+      "jobs": {
+        "ios": "54bd7788eac84660adbb1bf309a55726",
+        "android": "931a51060bba4fb0b3d328462f6f9137",
+        "harmony": "df6afa385854492685ea577b52779896"
+      },
+      "failures": {
+        "android": {
+          "error": "APP_NOT_FOREGROUND",
+          "stage": "launch"
+        },
+        "harmony": {
+          "error": "ARK_DEBUG_FAILED",
+          "stage": "debug"
+        }
+      }
+    },
+    "relocated1": {
+      "batchId": "2ebed85269be48cea3141cf2d7ea1a29",
+      "revision": "ff1b2613da8647f6b9dac38bbf0f9194",
+      "jobs": {
+        "ios": "c8a7c07a562a4c20927246b1a2a5e769",
+        "android": "5a07804b2a8341fc9444f6de42bdc5f4",
+        "harmony": "0747cf4d4218400c9445e1506ad71b1b"
+      },
+      "failures": {
+        "harmony": {
+          "error": "ARK_DEBUG_FAILED",
+          "stage": "debug",
+          "debugAction": "hit"
+        }
+      }
+    },
+    "hostPressure": {
+      "batchId": "0215329faa2d4178848e7c1bd490e897",
+      "revision": "0d3e3db0780844579faf8a4d05eb7b14",
+      "jobs": {
+        "ios": "01296d54fa79429c95366bade7d3eabe",
+        "android": "dea2c4024e384dd684e76edd88cd817c",
+        "harmony": "d5d984a7e0174756a9a61b7c1265842f"
+      },
+      "failures": {
+        "ios": {
+          "error": "DEBUGGER_TIMEOUT",
+          "stage": "debug",
+          "debugAction": "detach"
+        },
+        "android": {
+          "error": "ASSERTION_FAILED",
+          "stage": "export",
+          "failedStep": 30
+        },
+        "harmony": {
+          "error": "STOP_INCOMPLETE",
+          "stage": "cleanup"
+        }
+      }
+    }
+  },
+  "iosDetachRecheck": [
+    {
+      "job": {
+        "jobId": "e5a1003d10db481c9d0aac1774825ce1",
+        "name": "local-1ba30989ea5e406a",
+        "revision": "0d3e3db0780844579faf8a4d05eb7b14",
+        "attempt": 1,
+        "phase": "blocked"
+      },
+      "report": {
+        "stage": "speed",
+        "error": "COMMAND_FAILED",
+        "failedStep": 1
+      }
+    },
+    {
+      "job": {
+        "jobId": "99b3485eaccf43c6968d6e0336e536f2",
+        "name": "local-1ba30989ea5e406a",
+        "revision": "0d3e3db0780844579faf8a4d05eb7b14",
+        "attempt": 1,
+        "phase": "verified"
+      },
+      "report": {
+        "debug": {
+          "backend": "lldb-dap",
+          "detached": true,
+          "frames": 24,
+          "resumed": true
+        },
+        "released": true,
+        "flow": {
+          "assertions": 13,
+          "steps": 31
+        },
+        "tests": {
+          "failedTests": 0,
+          "passedTests": 3,
+          "skippedTests": 0,
+          "totalTestCount": 3
+        }
+      }
+    }
+  ],
+  "starter": {
+    "workspace": "local-81f23d95506645fd",
+    "revision": "6f13d4e2ee9140d2a60a419f7064b3de",
+    "batchId": "207d905953d642feb7d8c613014282c9",
+    "platforms": {
+      "ios": {
+        "jobId": "26e6223dc6bf4089a0691ab57418f5c3",
+        "builder": "xcode",
+        "flow": {
+          "assertions": 2,
+          "steps": 3
+        },
+        "debug": {
+          "backend": "lldb-dap",
+          "detached": true,
+          "frames": 16,
+          "resumed": true
+        },
+        "released": true,
+        "phase": "completed"
+      },
+      "android": {
+        "jobId": "e29d740b7c07413db4c86628620650a7",
+        "builder": "gradle",
+        "flow": {
+          "assertions": 2,
+          "steps": 3
+        },
+        "debug": {
+          "backend": "jdi-jdwp",
+          "detached": true,
+          "frames": 8,
+          "resumed": true
+        },
+        "released": true,
+        "phase": "completed"
+      },
+      "harmony": {
+        "jobId": "9eeaec07755b41f5a8950305fc6b43e4",
+        "builder": "hvigor",
+        "flow": {
+          "assertions": 2,
+          "steps": 3
+        },
+        "debug": {
+          "backend": "ark-cdp",
+          "detached": true,
+          "frames": 1,
+          "resumed": true
+        },
+        "released": true,
+        "phase": "completed"
+      }
+    }
+  },
+  "existingAndroid": {
+    "module": "mobile",
+    "compileFailure": {
+      "workspace": "local-95e693e2851546d3",
+      "revision": "88ad14d28c1d4f3ca7554c77225bc4a9",
+      "batchId": "d9948ef83e4341c58693f18a6c6e0b6f",
+      "jobs": {
+        "android": "a566e2d564814b0bbafd3b65fe03c7ce"
+      },
+      "android": {
+        "stage": "build",
+        "error": "COMMAND_FAILED"
+      }
+    },
+    "inspectJob": "0e40a4a397da48ac945e944727d8074e",
+    "fixed": {
+      "workspace": "local-95e693e2851546d3",
+      "revision": "3645f0695bec4177ae379bf786747b79",
+      "batchId": "6b20ae002d214b00bfef9f9ae583b683",
+      "platforms": {
+        "android": {
+          "jobId": "dd4eac9f51f241e4b28671220abb5a12",
+          "builder": "gradle",
+          "flow": {
+            "assertions": 2,
+            "steps": 3
+          },
+          "debug": {
+            "backend": "jdi-jdwp",
+            "detached": true,
+            "frames": 8,
+            "resumed": true
+          },
+          "released": true,
+          "phase": "completed"
+        }
+      }
+    },
+    "diagnosticRecheck": {
+      "workspace": "local-b5186a6112c3449f",
+      "revision": "848e30ca49dd428492799ede8b99cd21",
+      "batchId": "b76d0953ff4d408a9eea8c72218fcaa4",
+      "jobs": {
+        "android": "6fcac5552bad4938b295cde4b0905839"
+      },
+      "android": {
+        "stage": "build",
+        "error": "COMMAND_FAILED",
+        "locations": [
+          {
+            "line": 82,
+            "path": "mobile/src/main/java/dev/simharbor/shell/MainActivity.java"
+          }
+        ]
+      }
+    },
+    "withFileRead": {
+      "phase": "blocked",
+      "error": "COMMAND_FAILED",
+      "stage": "build",
+      "locations": [
+        {
+          "path": "mobile/src/main/java/dev/simharbor/shell/MainActivity.java",
+          "line": 82
+        }
+      ]
+    },
+    "withoutFileRead": {
+      "phase": "blocked",
+      "error": "COMMAND_FAILED",
+      "stage": "build"
+    }
+  },
+  "standalone": {
+    "macPython": "3.9.6",
+    "linuxPython": "3.12.16",
+    "guestDocker": "29.5.2",
+    "macWorkspaceSmoke": {
+      "passed": true,
+      "wrongBranchDenied": true,
+      "privatePathDenied": true,
+      "otherJobDenied": true,
+      "grantsRevoked": true,
+      "staleEditRejected": true
+    },
+    "restoreSmoke": {
+      "passed": true,
+      "wrongBranchDenied": true,
+      "privatePathDenied": true,
+      "otherJobDenied": true,
+      "grantsRevoked": true,
+      "staleEditRejected": true
+    },
+    "verifiedOnBothEngines": {
+      "objects": 324,
+      "revisions": 42,
+      "merge_parents": 12,
+      "branches": 26,
+      "runs": 54,
+      "cloud_workers": 33,
+      "cloud_jobs": 54,
+      "cloud_events": 284
+    },
+    "recovery": {
+      "branchHeads": 26,
+      "jobHistoriesAndReceipts": 54,
+      "reportFilesIdenticalSameViewer": 23,
+      "oldViewerDifferences": [
+        "trio-compare.js"
+      ],
+      "newOwner": true
+    }
+  },
+  "cancelDuringDeviceWait": {
+    "batchId": "082683dd6513469da07de77a1f75203f",
+    "jobId": "1393f730eecf4d0ab82792e00051bbd2",
+    "workspace": "local-1ba30989ea5e406a",
+    "revision": "0d3e3db0780844579faf8a4d05eb7b14",
+    "events": [
+      "submitted",
+      "claimed",
+      "stage.device_wait",
+      "cancelled"
+    ],
+    "workerExit": "LEASE_LOST",
+    "exitDelaySec": 4.89,
+    "replay": "cancelled",
+    "deviceBooted": false
+  }
+}

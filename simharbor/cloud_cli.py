@@ -117,6 +117,14 @@ def parser():
     cmd("mcp", "Serve scoped agent tools over stdio (requires an agent profile)")
     cmd("connect", "Show a stdio MCP configuration for a scoped agent profile")
     submit = cmd("submit", "Enqueue an immutable job, no automatic host execution", "name", at="required")
+    submit.formatter_class = argparse.RawDescriptionHelpFormatter
+    submit.epilog = (
+        'Example --spec \'{"kind":"inspect","checks":[{"path":"App.swift","contains":"Save"},'
+        '{"path":"App.swift","excludes":"TODO"}]}\'\n'
+        "Each rule has a relative path plus at most one of contains, excludes or sha256. "
+        "Path alone checks existence.\n"
+        "Agents can only inspect readable files. Native owner examples are in examples/cloud/."
+    )
     submit.add_argument("--spec", default='{"kind":"inspect"}', help="JSON job definition or - for stdin")
     submit.add_argument("--request-id", help="repeatable key for identical retries (defaults to a UUID)")
     submit.add_argument("--priority", type=int)
@@ -133,6 +141,9 @@ def parser():
     cmd("review", "Export the verified Cutleaf results and offline viewer", "jobId").add_argument(
         "--out", required=True
     )
+    compare = cmd("compare", "Recheck and compare three native Cutleaf results from one revision")
+    compare.add_argument("jobIds", nargs=3, metavar="JOB")
+    compare.add_argument("--out", required=True)
     cmd("cancel", "Invalidate pending or running work", "jobId")
     cmd("wait", "Wait until terminal and return a verdict exit status", "jobId").add_argument(
         "--timeout", default=300, type=int
@@ -214,6 +225,10 @@ def _work(client, args):
 
 def handle(client, args):
     op = args.command
+    if op == "compare":
+        from . import cloud_compare
+
+        return cloud_compare.compare(client, args.jobIds, Path(args.out).expanduser().absolute())
     if op == "connect":
         require(args.profile and client.call("auth.me")["role"] == "agent", "a scoped agent profile")
         profile = Path(args.profile).expanduser().absolute()
@@ -234,7 +249,9 @@ def handle(client, args):
         return {
             "url": client.profile["url"],
             **client.call("stats"),
-            "workers": [r["worker"] for r in workers if r["lastSeen"] >= time.time() - 10 or r["jobId"]],
+            "workers": [
+                r["worker"] for r in workers if r.get("online", r["lastSeen"] >= time.time() - 10 or r["jobId"])
+            ],
         }
     if op == "push":
         if args.project:
@@ -332,6 +349,8 @@ def main(argv=None):
         if args.command in ("wait", "work", "worker"):
             job = data.get("job", data) or {}
             status = {"blocked": 3, "failed": 1, "cancelled": 1}.get(job.get("phase"), 0)
+        if args.command == "compare" and not data["agreement"]["passed"]:
+            status = 1
         response = data if args.command == "connect" else {"ok": True, "data": data}
     except Failure as exc:
         response, status = {"ok": False, "error": exc.public()}, exc.exit_code

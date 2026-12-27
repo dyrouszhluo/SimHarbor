@@ -1,6 +1,8 @@
 # 多个 Agent 如何一起开发一个 App
 
-三个 Agent 可以同时读同一版 Cutleaf。iOS Agent 补一个变速选项，Android Agent 对齐六档速度，测试 Agent 增加回归用例。每个 Agent 都有独立的分支、可读写文件和检查记录。开发者先审查差异和测试结果，再合并到同一个工作区，最后用两台临时设备验证合并版本。
+三个 Agent 可以从同一版 Cutleaf 出发，分别给 iOS、Android 和 HarmonyOS 增加 1.75× 变速和回归用例。每个 Agent 都有独立的分支、可读写文件和检查记录。开发者审查差异和原生分支测试，再合并到同一个工作区。三台临时设备都使用合并后的同一版本，执行分割、修剪、滤镜、变速、导出和调试。[查看本次三端实测、容差和限制](mobile-workers.md)。
+
+下面保留较早的双端速度任务，便于只准备了两套 SDK 的开发者复现。三端新项目和已有工程也可以直接从[独立入口](standalone.md)开始。
 
 [实测记录](validation.md#多个-agent-协作开发-cutleaf) · [任务和输出摘要](measurements/cloud-cutleaf.json) · [本地工作区](workspaces.md) · [安全边界](../SECURITY.md)
 
@@ -32,12 +34,13 @@ flowchart LR
   M[可信 Mac Worker] -->|拉取固定版本并交还证据| S
   M --> IOS[iOS Simulator]
   M --> AND[Android Emulator]
+  M --> HM[HarmonyOS Emulator]
   M --> G[断网 Linux 临时容器]
 ```
 
 - 服务默认只发布到 `127.0.0.1:7429`。初次部署可用 `up --port 7430` 选择其他端口。`SIMHARBOR_CLOUD_HOME` 默认是 `~/.simharbor-cloud`，和本地 `SIMHARBOR_HOME` 分开。新部署要选一个独立的私有目录和端口。
 - `up` 会复用符合当前源码的镜像和安装。`scale 0` 暂停常驻检查 Worker，`scale 2` 恢复两个。上限为 8。`down` 移除本次部署的容器、检查凭据卷和网络，保留协调服务数据卷。下一次 `up` 使用原来的操作者凭据。不要删除该文件，也不要只备份凭据而丢失数据卷。
-- 从一台 Mac 复用专用虚拟机时，默认依次查看云端实验、本机 TouchRig 实验室和普通沙盒的数据根。可用 `SIMHARBOR_ENGINE_HOME` 指定包含 `lima/` 的根目录。`down` 不会关掉其他实验室或共享引擎。
+- Mac 新安装默认使用当前部署独立的 Lima 根目录。需要复用虚拟机时，在首次运行前用 `SIMHARBOR_ENGINE_HOME` 指定包含 `lima/` 的根目录。只有旧版未绑定引擎的安装会按原顺序查找共享根。`down` 不会关掉其他实验室或共享引擎。参阅[引擎选择与迁移](engine.md)。
 
 ## 2. 选择源码和固定版本
 
@@ -134,13 +137,26 @@ done
 
 ## 5. 对合并版本运行原生任务
 
-下面的两个 JSON 文件包含独立的界面断言，位于执行方持有的仓库中。它们要求安装 [Android SDK、Gradle 与 Maven 离线快照](android.md)、完整 Xcode 和可用的 iOS Runtime。Android 也可以在有网络的可信构建环境中去掉 `offline`。这些命令在设备上构建并运行受信任的工程。
+已用 `cloud push` 导入完整的 `examples/Cutleaf`，并已审查合并版本时，可以让本机操作者一次提交三项原生任务。`film` 替换成自己的工作区。先核对 `revision`，只执行受信任的源码。两项鸿蒙授权含义和所需工具见[安装指南](standalone.md)。
 
 ```sh
 revision=$(harbor_cloud status film | harbor_field revision)
-iosJob=$(harbor_cloud submit film --at "$revision" --request-id "ios-speed-$revision" \
+./scripts/sandbox cutleaf --workspace film --at "$revision" \
+  --allow-harmony-window --allow-unsigned-emulator --out ./three-editors &&
+  ./scripts/sandbox status --recent 3
+```
+
+`scripts/sandbox` 只接受本次本地安装的所有者凭据。三端任务共用原子提交的批次 ID。每个 Worker 领取自己的任务，通过租约内的 `stage.*` 事件报告进度。`cloud events JOB_ID` 可看阶段时间，旧 Worker 的过期租约不能写入新进度。若只需要导出已有任务，用 `./scripts/cloud compare IOS_JOB ANDROID_JOB HARMONY_JOB --out ./recheck`。三个输入必须是同一工作区、同一版本、不同平台的 `cutleaf-v1` 验收结果。[对比规则与排错](mobile-workers.md)。
+
+### 分别提交各端任务
+
+下面两个 JSON 文件位于执行方持有的仓库中，分别请求调试、测试和 8 步变速场景。它们要求安装 [Android SDK 与 Gradle](android.md)、完整 Xcode 和可用的 iOS Runtime。Android 默认允许 Gradle 下载依赖。准备好 Maven 离线快照后可在提交任务前加上 `"offline":true`。这些命令在设备上构建并运行受信任的工程。
+
+```sh
+revision=$(harbor_cloud status film | harbor_field revision)
+iosJob=$(harbor_cloud submit film --at "$revision" --request-id "ios-speed-175-$revision" \
   --spec - < examples/cloud/ios-speed.json | harbor_field jobId)
-androidJob=$(harbor_cloud submit film --at "$revision" --request-id "android-speed-$revision" \
+androidJob=$(harbor_cloud submit film --at "$revision" --request-id "android-speed-175-$revision" \
   --spec - < examples/cloud/android-speed.json | harbor_field jobId)
 
 harbor_cloud job "$iosJob" --spec
@@ -162,15 +178,18 @@ harbor_cloud artifact "$androidJob" touchrig.json --out ./film-android.json
 | --- | --- | --- |
 | `inspect` | 校验固定快照，可选文件存在性、文本或摘要检查 | `report.json`，包含每项是否通过 |
 | `exec` | 由可信宿主启动一次性 Linux 容器，禁止网络、宿主目录和 Docker socket | 退出码、截断的进程输出、声明的文件 |
-| `ios` | Xcode 或 Bazel 构建，启动临时模拟器，可选原生测试和 UI 步骤 | 测试统计、截图，可选 TouchRig 状态 |
-| `android` | Gradle 构建，启动临时模拟器，可选离线构建、单元测试和 UI 步骤 | 同类证据及 APK 摘要 |
+| `ios` | Xcode 或 Bazel 构建，启动临时模拟器，可选原生测试和 UI 步骤 | 测试统计、截图，可选 LLDB、TouchRig 观察 |
+| `android` | Gradle 构建，启动临时模拟器，可选模块、离线构建、单元测试和 UI 步骤 | 同类证据、APK 摘要，可选 JDI / JDWP 观察 |
+| `harmony` | Hvigor 构建 Stage 工程，核对包名，创建模拟器，安装 HAP，执行 UI 步骤 | HAP 摘要、截图、断言数，可选 Ark / CDP 观察 |
 | `cutleaf` | 通过宿主持有的双端场景验证剪辑、导出、实时状态及可选交叉导入 | 两份成片、两张截图、验收报告和 TouchRig 证据 |
 
 一般的 `ios` 和 `android` 工程可以复用这两个示例的结构。`subdir` 指向项目在工作区内的相对位置，工程就在根目录时省略。iOS 使用工程声明的 `xcode` 或 `bazel` 配置。Android 需要准确的 `package`。`test` 运行工程原生测试，`touchrig` 要求应用已接入 [Debug SDK](touchrig.md)。`steps` 可省略或提供最多 32 个 `ui.tap`、`ui.wait`、`ui.check` 操作，最后一步必须是断言。没有测试目标或 SDK 时可以省略相应选项，只检查应用启动和界面。
 
 ### 把结果交回 Agent
 
-原生任务结束后，操作者可以只分享指定任务的反馈。下例给一个复核 Agent 读取两个文件的权限，再授权它查看界面、测试计数和 TouchRig 状态。如果任务失败了，Agent 可以根据错误码和失败步骤定位问题。只有显式分配 `--edit` 的文件才可修改。
+`debug:true` 只收集有限的调用栈和局部变量数量，记录恢复与分离结果。`harmony` 的任务示例见 [harmony-speed.json](../examples/cloud/harmony-speed.json)，普通任务支持 `module`、`ability` 和 `installDeps`。由宿主选择工具、模拟器镜像、窗口及签名策略。各端配置见[已有项目接入](standalone.md#接入已有项目)。
+
+原生任务结束后，操作者可以只分享指定任务的反馈。下例给一个复核 Agent 读取两个文件的权限，再授权它查看界面、测试计数和 TouchRig 状态。如果任务失败，Agent 可以根据错误码、阶段和失败步骤定位问题。编译器输出能对应到工作区文件时，还会返回该 Agent 可读路径的行号。其他文件位置、编译器原文、调试栈和成片不在该授权范围内。只有显式分配 `--edit` 的文件才可修改。
 
 ```sh
 harbor_cloud grant film --agent reviewer --ttl 1800 \
@@ -237,30 +256,32 @@ harbor_cloud result "$transferJob"
 
 ## 6. 持续调度与恢复
 
-`cloud workers` 列出曾经登记的 Worker 及其最近联系时间，可结合 `jobId` 和 `expires` 看当前占用。`cloud status` 给出最近活跃的名称。每个 Worker 名字对应一个执行槽，不同进程要用不同名字。宿主按需连接，服务不会通过 SSH 登录机器。
+`cloud workers` 列出曾经登记的 Worker 及其最近联系时间。`online` 要求上次领取或轮询时使用的授权仍有效，并且最近 10 秒内有联系或仍有生效中的租约。`cloud status` 只显示在线名称。缩容后旧 Worker 留在登记表里，重新授权的同名进程需要先轮询才会上线。检查任务占用时，还应查看 `jobId` 与 `expires`。撤销授权不会提前释放在途任务的租约。每个 Worker 名字对应一个执行槽，不同进程要用不同名字。宿主按需连接，服务不会通过 SSH 登录机器。
 
 ```sh
-harbor_cloud grant-worker --name film --at "$revision" --kind ios --kind android \
+harbor_cloud grant-worker --name film --at "$revision" --kind ios --kind android --kind harmony \
   --worker mac-01 --ttl 3600 --out "$grants/mac.json"
 harbor_cloud --profile "$grants/mac.json" worker
 ```
 
-上例让一个可信进程串行领取此版本的两种任务。再配置另一个名字的 Worker 可以并行处理。若只允许一个任务，使用 `grant-worker JOB_ID --worker mac-02 --out FILE`，然后在目标机器执行 `./scripts/cloud --profile FILE worker --once`。`--once` 只尝试一次，未命中时返回空任务。常驻模式会持续轮询，按 Ctrl-C 时让在途任务完成清理。新版本需要单独授权。
+上例让一个可信进程串行领取此版本的三种任务。还可以给每个平台分别发放一种 `--kind`，使用不同的 Worker 名字并行处理。若只允许一个任务，使用 `grant-worker JOB_ID --worker mac-02 --out FILE`，然后在目标机器执行 `./scripts/cloud --profile FILE worker --once`。`--once` 只尝试一次，未命中时返回空任务。常驻模式会持续轮询，按 Ctrl-C 时让在途任务完成清理。新版本需要单独授权。
 
 - `submit --priority` 支持 −100 到 100，同等优先级按入队顺序分配，过期重试排到同级末尾。`--attempts` 为 1 到 10，默认 3。提交必须指定当前 HEAD。响应丢失时，用同一授权、同一 `--request-id` 和相同参数重发可取回原任务，即使分支已前进。参数变化时须更换标识。
 - `queued → running → completed / verified / failed / blocked`。只有租约过期会重新排队，到达尝试上限记为 `blocked`。Worker 默认租约 30 秒，`grant-worker --lease-seconds` 可选 5 到 300 秒。下载、执行和设备清理期间持续续租。交回时服务端同时校验 Worker 身份、租约、输入版本与工件。回执提交后只能重复确认相同结果。
 - `cloud cancel JOB_ID` 会使任务作废并拒绝旧结果。已经启动的原生工具可能仍在清理。执行可能发生多次，成功结果只发布一次。`cloud events JOB_ID` 显示各次分配与到期。`cloud wait JOB_ID --timeout 300` 会等待终态，失败或取消退出码为 1，阻塞或等待超时为 3。单独的 `job` 和 `result` 可取回原始状态。
-- `current=false` 表示分支已经前进。旧回执仍然有效，但不能证明新 HEAD 通过。使用 `--require-job` 合并时会拒绝错分支、错版本或未通过的记录。`STOP_INCOMPLETE` 时先检查本机 `/tmp/sh-native-任务号前12位-*/` 或 `/tmp/sh-cutleaf-*/lab/state.json` 下的所有权记录，核对版本和设备身份后再单独回收。
+- `current=false` 表示分支已经前进。旧回执仍然有效，但不能证明新 HEAD 通过。使用 `--require-job` 合并时会拒绝错分支、错版本或未通过的记录。`STOP_INCOMPLETE` 时先检查本机 `/tmp/sh-native-任务号前12位-*/`、`/tmp/sh-hm-任务号前12位-*/harmony/emulator.json` 或 `/tmp/sh-cutleaf-*/lab/state.json` 下的所有权记录，核对版本和设备身份后再单独回收。
 
 ## 7. 换一套 Docker 部署后继续开发
 
 可以边运行边备份。下面把协调服务的数据复制到本机第二个独立数据卷，以另一个端口启动。只在可信的 Docker 宿主执行，`backup` 和 `restore` 都不通过远程 API 开放。
 
+使用 Lima 时，如果希望两个卷放在同一台 Linux 虚拟机，先将 `SIMHARBOR_ENGINE_HOME` 设为原安装的实际引擎根目录。独立安装通常是 `$HOME/.simharbor-cloud`，已有绑定以 `engine.json` 的 `root` 为准。未指定时新的配置目录会单独准备一台虚拟机。选择不同端口并确认路径足够短。
+
 ```sh
 backupDir=$(mktemp -d)
 archive="$backupDir/team.simharbor-backup.gz"
 checksum=$(harbor_cloud backup --out "$archive" | harbor_field sha256)
-recovery=$(mktemp -d)
+recovery=$(mktemp -d "$HOME/.simharbor-recovery.XXXXXX")
 (
   set -e
   export SIMHARBOR_CLOUD_HOME="$recovery"
@@ -284,6 +305,6 @@ recovery=$(mktemp -d)
 
 [协调服务](../simharbor/cloud_server.py)使用 `POST /v1/rpc` 和 `POST /v1/objects/<sha256>`，通过 `Authorization: Bearer …` 鉴权。读取源码和工件也需要权限。客户端默认不跟随重定向。`cloud up` 向 Docker 发送一组明确列出的服务文件，用户源码只通过对象接口上传。只有协调容器挂载 `/data` 数据卷，每个检查 Worker 只读自己的 `/profile` 卷。两种容器均以非 root 用户运行。
 
-现阶段在一台 Mac 上通过容器网络和 HTTP 验证服务拆分及跨卷恢复，每套部署使用单个协调服务和 SQLite 命名卷。没有在外部云服务器上运行。迁移时先保留单写者和持久磁盘，接入私网 TLS 入口和远端 Worker。客户端支持 HTTPS 服务地址。多租户还需要身份管理、配额、审计、加密、清理策略及一次性原生构建环境。iOS 构建和模拟器仍需要 Mac，鸿蒙沿用[原有独立流程](harmony.md)。
+现阶段在一台 Mac 上通过容器网络和 HTTP 验证服务拆分及跨卷恢复，每套部署使用单个协调服务和 SQLite 命名卷。没有在外部云服务器上运行。迁移时先保留单写者和持久磁盘，接入私网 TLS 入口和远端 Worker。客户端支持 HTTPS 服务地址。多租户还需要身份管理、配额、审计、加密、清理策略及一次性原生构建环境。当前原生 Worker 以可信 Mac 为执行宿主。三端共享队列，鸿蒙另有[直接操作工具](harmony.md)。
 
 `./scripts/cloud down` 不会撤销手工发放的 Agent 或外部 Worker 授权，使用 `revoke` 或设置较短的有效期。凭据、源码、构建脚本和截图按[安全边界](../SECURITY.md)管理。

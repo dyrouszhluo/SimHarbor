@@ -205,7 +205,7 @@ class Session:
             allow(
                 job["name"] == self.name
                 and job["jobId"] == job_id
-                and job["kind"] in ("ios", "android", "cutleaf")
+                and job["kind"] in (*cloud_jobs.MOBILE, "cutleaf")
             )
             if "key" in args:
                 key = args["key"]

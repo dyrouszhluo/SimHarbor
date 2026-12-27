@@ -69,6 +69,7 @@ def register(commands):
     item.add_argument("--subdir", default="", help="relative project directory within the revision")
     item.add_argument("--profile", help="iOS build profile from simharbor.json")
     item.add_argument("--package", help="Android application ID")
+    item.add_argument("--module", help="Android top-level Gradle application module (default app)")
     item.add_argument("--offline", action="store_true", help="build Android from the prepared Maven snapshot")
     item.add_argument("--touchrig", action="store_true", help="require a live Debug RuntimeKit snapshot")
     item.add_argument("--test", action="store_true", help="also run the project's native test target")

@@ -58,7 +58,9 @@ examples/Cutleaf/tools/extra-android --ios-export /path/to/Cutleaf-iOS.mp4
 
 The test selects the fresh filename in Documents, checks the 3.75-second timeline, applies a square crop and half speed, then verifies the 7.50-second timeline. It requires a new file and compares decoded frames and audio with the expected edit. A 113-frame output at 15 fps lasts about 7.533 seconds. The AAC track lasts about 7.5 seconds.
 
-Some MP4 files contain extra encoded audio outside the edited presentation window. The importer reads Media3's timeline on its worker thread. It falls back to system metadata when the window is unavailable or the request exceeds three seconds. The 13 JVM tests cover this path and the editing rules, including playback time at 0.75× and 1.25×.
+Some MP4 files contain extra encoded audio outside the edited presentation window. The importer reads Media3's timeline on its worker thread. It falls back to system metadata when the window is unavailable or the request exceeds three seconds. JVM tests cover this path, the editing rules and playback time at 0.75×, 1.25× and 1.75×.
+
+The exporter joins contiguous ranges of the same source before decoding. Speed changes affect pitch. At 2× the renderer keeps alternating source frames at their original presentation times on the new timeline. The AAC adapter uses an MP4 edit list for encoder priming and flushes the final overlap. It uses a positive declared encoder delay when available. For Android's `c2.android.aac.encoder` in AAC-LC mode with missing delay metadata, it allows two 1,024-sample blocks. Other encoders with missing delay metadata keep their existing timestamps. Recheck the output if you change codecs or Media3 versions.
 
 ## Edit a video
 

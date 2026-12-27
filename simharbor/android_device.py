@@ -256,7 +256,7 @@ class Device:
         if not report["apkReady" if apk_digest else "ready"]:
             raise Failure("TOOL_MISSING", "Run scripts/android-setup first.", 3, missing=report["missing"])
         port, server = free_ports()
-        self.state = {
+        state = {
             "avd": "harbor_" + secrets.token_hex(8),
             "project": str(path),
             "package": package,
@@ -264,13 +264,15 @@ class Device:
             "serverPort": server,
         }
         if apk_digest:
-            self.state["apkDigest"] = apk_digest
+            state["apkDigest"] = apk_digest
         elif module != "app":
-            self.state["module"] = module
-        self.base.mkdir(mode=0o700)
-        (self.base / ".owner").write_text(self.state["avd"])
-        mkdir(Path(self.env["ANDROID_AVD_HOME"]))
+            state["module"] = module
+        base = self.root / state["avd"]
+        base.mkdir(mode=0o700)
+        self.state = state
         try:
+            (base / ".owner").write_text(state["avd"])
+            mkdir(Path(self.env["ANDROID_AVD_HOME"]))
             run(
                 [
                     self.paths["avdmanager"],
@@ -300,7 +302,10 @@ class Device:
             config.write_text("\n".join(rows + [f"{k}={v}" for k, v in settings.items()]) + "\n")
             write_json(self.file, self.state)
         except BaseException:
-            shutil.rmtree(self.base)
+            # No phone has been booted. Do not let a caller's finally block
+            # re-create device.json for a rolled-back or unrelated AVD.
+            self.state = {}
+            shutil.rmtree(base)
             raise
 
     def spawn(self, key, command):

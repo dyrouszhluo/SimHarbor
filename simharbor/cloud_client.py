@@ -162,6 +162,8 @@ class Client:
 
     def call(self, op, **args):
         client = self
+        if op == "worker.progress" and self.profile.get("role") == "worker":
+            client = Client(self.profile, timeout=min(self.timeout, 2))
         if op == "worker.heartbeat" and self.profile.get("role") == "worker":
             # A stalled renewal must leave time for another try before expiry.
             client = Client(self.profile, timeout=min(self.timeout, self.profile["leaseSeconds"] / 3))
@@ -268,6 +270,7 @@ class Client:
             "revision": data["revision"],
             "files": len(data["files"]),
             "downloadedBytes": sum(map(len, data["blobs"].values())),
+            **({"paths": tuple(data["files"])} if scope.get("job_id") else {}),
         }
 
     def checkout_job(self, job, dest):

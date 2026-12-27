@@ -86,6 +86,7 @@ class Probe {
         System.out.println("START");
         System.in.read();
         split(4, 8000L, "private");
+        System.in.read();
     }
     static void split(int count, long duration, String privateData) {
         int pin = 123;
@@ -112,14 +113,15 @@ class Probe {
                         proc.stdin.write(b"1")
                         proc.stdin.flush()
 
-                    observation = debug.inspect(jdk, port, PACKAGE, "dev.harbor.Probe", 11, trigger)
+                    observation = debug.inspect(jdk, port, PACKAGE, "dev.harbor.Probe", 12, trigger)
                     self.assertTrue(observation["resumed"])
                     self.assertEqual(observation["frames"][0]["method"], "split")
                     self.assertEqual(
                         {v["name"]: v["value"] for v in observation["numbers"]},
                         {"count": 4, "duration": 8000, "cut": 2000},
                     )
-                    self.assertIn(b"2000", proc.communicate(timeout=5)[0])
+                    # Let JDWP finish detaching before the disposable VM exits.
+                    self.assertIn(b"2000", proc.communicate(b"x", timeout=5)[0])
                 finally:
                     if proc.poll() is None:
                         proc.kill()

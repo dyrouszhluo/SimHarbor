@@ -253,13 +253,17 @@ private final class FrameRenderer: NSObject, AVVideoCompositing {
 struct Render {
     let asset: AVMutableComposition
     let effects: AVMutableVideoComposition
+    private let unscaledAudio: (asset: AVMutableComposition, speed: Double)?
 
-    init(_ project: Project, source: Footage) throws {
+    init(_ project: Project, source: Footage, exporting: Bool = false) throws {
         let composition = AVMutableComposition()
         guard let video = composition.addMutableTrack(withMediaType: .video, preferredTrackID: kCMPersistentTrackID_Invalid)
         else { throw MediaError.render }
+        // Preserve the same clip boundaries for preview and export. Only the export
+        // needs an unscaled audio edit to avoid a gap in the system time stretcher.
+        let sound = exporting && project.speed != 1 ? AVMutableComposition() : composition
         let audio = project.muted || source.audio == nil ? nil :
-            composition.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid)
+            sound.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid)
         var cursor = CMTime.zero
         for clip in project.clips {
             let start = source.videoRange.start + mediaTime(clip.start)
@@ -286,23 +290,65 @@ struct Render {
                                             transform: source.transform, grade: project.grade)]
         self.asset = composition
         self.effects = effects
+        self.unscaledAudio = sound !== composition && audio?.segments.isEmpty == false ? (sound, project.speed) : nil
     }
 
     @MainActor
     func playerItem() -> AVPlayerItem {
         let item = AVPlayerItem(asset: asset)
         item.videoComposition = effects
-        item.audioTimePitchAlgorithm = .spectral
+        // Match Android and HarmonyOS. Rate and pitch change together.
+        item.audioTimePitchAlgorithm = .varispeed
         return item
     }
 
-    func exporter(to url: URL) throws -> AVAssetExportSession {
+    private func writeAudio(_ source: AVComposition, speed: Double, to url: URL) throws {
+        // Feed the same samples to the file at a new rate. The final AAC encode
+        // resamples them once, changing pitch and duration together.
+        guard let input = AVAudioFormat(commonFormat: .pcmFormatInt16, sampleRate: 48000, channels: 2, interleaved: true),
+              let output = AVAudioFormat(commonFormat: .pcmFormatInt16, sampleRate: input.sampleRate * speed,
+                                         channels: 2, interleaved: true) else { throw MediaError.render }
+        let reader = try AVAssetReader(asset: source)
+        let audio = AVAssetReaderAudioMixOutput(audioTracks: source.tracks(withMediaType: .audio),
+                                               audioSettings: input.settings)
+        guard reader.canAdd(audio) else { throw MediaError.render }
+        reader.add(audio)
+        guard reader.startReading() else { throw reader.error ?? MediaError.render }
+        defer { reader.cancelReading() }
+        let file = try AVAudioFile(forWriting: url, settings: output.settings, commonFormat: .pcmFormatInt16,
+                                   interleaved: true)
+        while let sample = audio.copyNextSampleBuffer() {
+            try Task.checkCancellation()
+            let count = CMSampleBufferGetNumSamples(sample)
+            guard let block = AVAudioPCMBuffer(pcmFormat: output, frameCapacity: AVAudioFrameCount(count))
+            else { throw MediaError.render }
+            block.frameLength = block.frameCapacity
+            guard CMSampleBufferCopyPCMDataIntoAudioBufferList(sample, at: 0, frameCount: Int32(count),
+                                                              into: block.mutableAudioBufferList) == noErr
+            else { throw MediaError.render }
+            try file.write(from: block)
+        }
+        guard reader.status == .completed else { throw reader.error ?? MediaError.render }
+    }
+
+    func exporter(to url: URL, audioFile: URL) async throws -> AVAssetExportSession {
+        if let unscaledAudio {
+            try writeAudio(unscaledAudio.asset, speed: unscaledAudio.speed, to: audioFile)
+            try Task.checkCancellation()
+            let sound = AVURLAsset(url: audioFile)
+            guard let track = try await sound.loadTracks(withMediaType: .audio).first,
+                  let target = asset.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid)
+            else { throw MediaError.render }
+            let range = try await track.load(.timeRange)
+            let duration = min(range.duration, asset.duration)
+            try target.insertTimeRange(CMTimeRange(start: range.start, duration: duration), of: track, at: .zero)
+        }
         guard let session = AVAssetExportSession(asset: asset, presetName: AVAssetExportPresetHighestQuality),
               session.supportedFileTypes.contains(.mp4) else { throw MediaError.render }
         session.outputURL = url
         session.outputFileType = .mp4
         session.videoComposition = effects
-        session.audioTimePitchAlgorithm = .spectral
+        session.audioTimePitchAlgorithm = .varispeed
         session.shouldOptimizeForNetworkUse = true
         session.timeRange = CMTimeRange(start: .zero, duration: asset.duration)
         return session

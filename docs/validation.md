@@ -1,6 +1,12 @@
 # SimHarbor 验证记录
 
+## 三端原生 Worker 验收
+
+2026-12-27，iOS、Android 和 HarmonyOS 在同一个批次中编译并运行 Cutleaf。三端都在处理分割动作时停在源码断点，导出方形视频后重新解码。详见[操作、未通过的轮次和最终差异](mobile-workers.md)及[测量摘要](measurements/mobile-workers.json)。下文保留早期双端实验当时的范围和结论。
+
 ## 多个 Agent 协作开发 Cutleaf
+
+本节记录较早的双端实验。三端实测见[原生 Worker 验收](mobile-workers.md)。
 
 2026-12-27，三个 Astra 编码 Agent 在一台 Apple Silicon Mac 上并行修改同一个剪辑 App。两个使用 CLI，一个使用 stdio MCP。协调服务和检查 Worker 在本机 Lima 虚拟机的 Docker 容器内运行。原生编译和模拟器由受信任的 Mac 进程按任务领取。详见[操作步骤](cloud.md)、[逐项回执摘要](measurements/cloud-cutleaf.json)和[双端截图](cloud.md#多个-agent-如何一起开发一个-app)。
 
@@ -25,7 +31,7 @@ iOS 首次在 `testSquareExport` 等待 `export.done` 超过 50 秒，旧执行�
 | 验收内容 | iOS | Android |
 | --- | --- | --- |
 | 原生构建、安装、运行、测试和回收 | Xcode，2 项 XCTest 通过 | Gradle，13 项 JUnit 通过 |
-| 分数速度场景 | [6 步、3 个断言](../examples/cloud/ios-speed.json) | [6 步、3 个断言](../examples/cloud/android-speed.json) |
+| 分数速度场景（历史版本） | 6 步、3 个断言 | 6 步、3 个断言 |
 | 8 秒原片的界面读数 | 0.75× 为 10.67 秒，1.25× 为 6.40 秒 | 0.75× 为 10.67 秒，1.25× 为 6.40 秒 |
 | 选中 1.25× 后读取 TouchRig | `durationMs=6400`，`speedPercent=125` | `durationMs=6400` |
 | 另一次剪辑与导出验收 | 15 项界面断言，11 项媒体检查，6 类 SDK 检查 | 7 项界面断言，11 项媒体检查，6 类 SDK 检查 |

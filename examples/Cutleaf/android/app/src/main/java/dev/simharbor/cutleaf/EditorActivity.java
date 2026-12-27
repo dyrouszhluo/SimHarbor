@@ -254,7 +254,7 @@ public final class EditorActivity extends Activity {
         boolean effects = previous == null || !previous.look().equals(project.look())
                 || previous.ratio() != project.ratio();
         if (effects) frameVideo();
-        player.setPlaybackSpeed(project.speed());
+        player.setPlaybackParameters(Media.playback(project));
         player.setVolume(project.muted() ? 0 : 1);
         enable(mute, project.clips().stream().anyMatch(c -> c.source().audio()));
         mute.setContentDescription(project.muted() ? "Unmute" : "Mute");
@@ -297,7 +297,7 @@ public final class EditorActivity extends Activity {
         surface.setLayerPaint(paint);
     }
 
-    private ColorMatrixColorFilter previewFilter(Look look) {
+    static ColorMatrixColorFilter previewFilter(Look look) {
         float[] rgba = look.matrix();
         float[] colors = new float[20];
         for (int row = 0; row < 3; row++) {
@@ -554,7 +554,6 @@ public final class EditorActivity extends Activity {
         toolButton(R.id.tool_speed, "Speed", R.drawable.speed);
         space(page, 1, 13);
         panel = row(true);
-        panel.setPadding(dp(14), dp(10), dp(14), dp(12));
         panel.setBackground(shape(PANEL, 18));
         add(page, panel, MATCH_PARENT, WRAP_CONTENT, 0);
     }
@@ -585,6 +584,8 @@ public final class EditorActivity extends Activity {
             fill(v, active ? 0xff2a3221 : Color.TRANSPARENT);
         }
         panel.removeAllViews();
+        int inset = dp(tool == R.id.tool_speed ? 8 : 14);
+        panel.setPadding(inset, dp(10), inset, dp(12));
         if (tool == R.id.tool_trim) {
             LinearLayout controls = row(false);
             add(panel, controls, MATCH_PARENT, 96, 0);
@@ -629,8 +630,8 @@ public final class EditorActivity extends Activity {
         } else if (tool == R.id.tool_speed) {
             heading("Speed", project.time(project.duration()));
             Configuration config = getResources().getConfiguration();
-            // Six 48dp targets, five 5dp gaps and 60dp of page and panel padding.
-            boolean twoRows = config.screenWidthDp < 373 || config.fontScale > 1.25f;
+            // Seven 48dp targets, six 3dp gaps and 48dp of page and panel padding.
+            boolean twoRows = config.screenWidthDp < 402 || config.fontScale > 1.25f;
             LinearLayout speeds = buttons(twoRows ? 54 : 62);
             speedChoice(speeds, R.id.speed_half, "0.5×", 0.5f);
             speedChoice(speeds, R.id.speed_075x, "0.75×", 0.75f);
@@ -638,6 +639,7 @@ public final class EditorActivity extends Activity {
             if (twoRows) speeds = buttons(54);
             speedChoice(speeds, R.id.speed_125x, "1.25×", 1.25f);
             speedChoice(speeds, R.id.speed_15x, "1.5×", 1.5f);
+            speedChoice(speeds, R.id.speed_175x, "1.75×", 1.75f);
             speedChoice(speeds, R.id.speed_2x, "2×", 2f);
         } else {
             adjust(0, "Brightness", project.look().brightness(), R.id.adjust_brightness_minus, R.id.adjust_brightness_plus);
@@ -665,7 +667,7 @@ public final class EditorActivity extends Activity {
     }
 
     private void choice(LinearLayout row, int id, String title, boolean active, Runnable click) {
-        if (row.getChildCount() > 0) space(row, 5, 1);
+        if (row.getChildCount() > 0) space(row, tool == R.id.tool_speed ? 3 : 5, 1);
         TextView v = button(id, title, active ? LIME : FILL, click);
         v.setTextSize(13);
         v.setSelected(active);
@@ -766,7 +768,8 @@ public final class EditorActivity extends Activity {
             closeExport();
         }), MATCH_PARENT, 44, 0);
         try {
-            export = new Transformer.Builder(this).setVideoMimeType(MimeTypes.VIDEO_H264)
+            Media.Export render = Media.export(this, project);
+            export = render.transformer().setVideoMimeType(MimeTypes.VIDEO_H264)
                     .setAudioMimeType(MimeTypes.AUDIO_AAC)
                     .addListener(new Transformer.Listener() {
                         @Override public void onCompleted(Composition composition, ExportResult result) {
@@ -784,7 +787,7 @@ public final class EditorActivity extends Activity {
                             failed(e);
                         }
                     }).build();
-            export.start(Media.composition(project), pending.getAbsolutePath());
+            export.start(render.composition(), pending.getAbsolutePath());
             changed();
             Transformer current = export;
             main.post(new Runnable() {

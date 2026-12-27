@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; media-src 'self'; script-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Cutleaf · 三端剪辑对照</title>
+  <link rel="stylesheet" href="trio-compare.css">
+  <script id="evidence" type="application/json">{{DATA}}</script>
+  <script defer src="trio-compare.js"></script>
+</head>
+<body>
+  <header>
+    <h1><i aria-hidden="true"></i>Cutleaf <span>三端剪辑对照</span></h1>
+    <div class="scope"><b id="revision"></b><span id="status"></span></div>
+  </header>
+  <main>
+    <div class="top">
+      <nav aria-label="查看阶段">
+        <button aria-pressed="true" data-stage="movie">同步成片</button>
+        <button aria-pressed="false" data-stage="screen">1.75× 预览</button>
+        <button aria-pressed="false" data-stage="timeline">2× 剪辑</button>
+        <button aria-pressed="false" data-stage="export">导出完成</button>
+      </nav>
+      <a href="Coast.mp4" target="_blank" rel="noopener">查看原片 ↗</a>
+    </div>
+    <section class="stage" aria-label="三端画面">
+      <div id="panes"></div>
+      <template id="pane">
+        <article>
+          <h2></h2>
+          <a class="still" hidden target="_blank" rel="noopener"><img alt=""></a>
+          <video preload="auto" muted playsinline></video>
+          <div class="caption"><span></span><a target="_blank" rel="noopener">MP4 ↗</a></div>
+        </article>
+      </template>
+      <div id="transport">
+        <div class="buttons">
+          <button id="play" aria-label="同步播放" title="同步播放或暂停" disabled>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4L20 12 7 20Z"/></svg>
+          </button>
+          <button id="prev" aria-label="上一帧" title="上一帧" disabled>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h2v14H5zm14 0v14L8 12z"/></svg>
+          </button>
+          <button id="next" aria-label="下一帧" title="下一帧" disabled>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 5h2v14h-2zM5 5v14l11-7z"/></svg>
+          </button>
+        </div>
+        <output id="clock" for="seek">0.00 / 3.75 s</output>
+        <input type="range" id="seek" min="0" max="3.75" step=".001" value="0" aria-label="同步播放位置" disabled>
+        <select id="sound" aria-label="监听音轨">
+          <option value="">静音</option>
+          <option value="ios">iOS 声音</option>
+          <option value="android">Android 声音</option>
+          <option value="harmony">HarmonyOS 声音</option>
+        </select>
+      </div>
+      <div id="hint" role="status"></div>
+    </section>
+    <div class="intro">
+      <h2>成片复核 <small id="checks"></small> <small id="agreement"></small></h2>
+      <p>8 秒素材在 4 秒处分割，第二段末尾减去 0.5 秒。方形裁切、Mono、2 倍速，目标时长 3.75 秒。</p>
+    </div>
+    <section class="block">
+      <p id="differences" hidden></p>
+      <table aria-label="实测成片与运行状态" id="metrics"></table>
+      <p class="note">前两行来自应用运行记录。成片数据由生成本页时的本地解码得到。画面与运动相关性以原片前 7.5 秒的中心方形区域为参照，越接近 1，画面结构和运动时序越相似。</p>
+      <details>
+        <summary>三端一致性判定标准</summary>
+        <p class="note">检查主预览和左右两段缩略图。以像素最大和最小通道的差值衡量色度。原片各区均值至少 20，黑白预览不超过 5，缩略图不超过 8，亮度范围均至少 32。</p>
+        <p class="note">三段视频的平均帧率应在 30 ± 0.25 fps 以内。两两比较时，视频时长差不超过 34 ms，音轨时长差不超过 24 ms，亮度平均绝对误差不超过 10，相关性至少为 0.98，音量差不超过 1 dB。</p>
+        <p class="note">以原片前 7.5 秒的海浪声按两倍速播放为基准，在前后 300 ms 内每 10 ms 比较一次音频包络。正数表示滞后。偏移绝对值不超过 50 ms，相关性至少为 0.9，低于 −58 dBFS 的连续静音不超过 80 ms。这些阈值只适用于本样片。</p>
+      </details>
+      <details>
+        <summary>查看逐项检查与运行证据</summary>
+        <table aria-label="解码与运行证据" id="proof"></table>
+      </details>
+    </section>
+    <div class="intro">
+      <h2>三端差异</h2>
+      <p>时长和音量显示绝对差值。音量基于单声道 8 kHz 采样的均方根计算。</p>
+    </div>
+    <section class="block">
+      <table aria-label="成片两两对比" id="pairs"></table>
+      <p class="note">各成片按自身时长等距取 11 帧，缩至 64 × 64 后比较对应像素的亮度，范围为 0 到 255。亮度差越小，采样画面越接近。采样无法证明逐帧一致，音量差也无法反映音高和波形差异。</p>
+    </section>
+  </main>
+  <footer><span id="snapshot"></span><a href="comparison.json" download>下载校验数据 ↓</a></footer>
+</body>
+</html>

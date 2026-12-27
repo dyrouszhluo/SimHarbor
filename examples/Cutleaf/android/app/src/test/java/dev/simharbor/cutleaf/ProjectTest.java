@@ -34,6 +34,22 @@ public class ProjectTest {
         assertEquals("00:05.33", slow.time(slow.cursor()));
     }
 
+    @Test public void oneAndThreeQuarterSpeedPreservesSourcePositionOnRoundTrip() {
+        Project original = sample.split().seek(5250);
+        Project fast = original.speed(1.75f);
+        assertEquals(1.75f, fast.speed(), 0f);
+        assertEquals(8000, fast.duration());
+        assertEquals("00:04.57", fast.time(fast.duration()));
+        assertEquals("00:03.00", fast.time(fast.cursor()));
+        assertEquals(5250, fast.current().in() + fast.cursor() - fast.start(fast.selected()));
+
+        Project restored = fast.speed(1f);
+        assertEquals(1f, restored.speed(), 0f);
+        assertEquals("00:08.00", restored.time(restored.duration()));
+        assertEquals("00:05.25", restored.time(restored.cursor()));
+        assertEquals(original, restored);
+    }
+
     @Test public void trimmingCannotCreateEmptyOrInvalidClips() {
         Project end = sample.seek(8000);
         assertSame(end, end.split());

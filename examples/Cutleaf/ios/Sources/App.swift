@@ -3,9 +3,9 @@ import PhotosUI
 import SwiftUI
 
 extension Color {
-    static let ink = Color(red: 0.046, green: 0.050, blue: 0.055)
-    static let graphite = Color(red: 0.092, green: 0.097, blue: 0.106)
-    static let raised = Color(red: 0.145, green: 0.149, blue: 0.16)
+    static let ink = Color(red: 16/255, green: 18/255, blue: 20/255)
+    static let graphite = Color(red: 30/255, green: 32/255, blue: 35/255)
+    static let raised = Color(red: 42/255, green: 45/255, blue: 48/255)
     static let lime = Color(red: 214/255, green: 251/255, blue: 98/255)
     static let mist = Color(white: 0.69)
 }
@@ -43,7 +43,7 @@ struct IconButton: View {
     let label: String
     let id: String
     var enabled = true
-    var side: CGFloat = 38
+    var side: CGFloat = 44
     let action: () -> Void
     var body: some View {
         Button(action: action) {
@@ -112,7 +112,7 @@ private struct Workspace: View {
                     HStack(spacing: 10) {
                         monitor(height: available - timelineHeight - 54)
                         VStack(spacing: 0) {
-                            Tools(editor: editor).frame(height: 74)
+                            Tools(editor: editor).padding(.vertical, 8).frame(height: 74)
                             Inspector(editor: editor)
                                 .background(Color.graphite, in: RoundedRectangle(cornerRadius: 14))
                         }
@@ -120,8 +120,8 @@ private struct Workspace: View {
                         .padding(.trailing, 14)
                         .frame(width: min(490, size.width * 0.4))
                     }
-                    Timeline(editor: editor).frame(height: timelineHeight)
-                        .disabled(editor.loading || editor.source == nil)
+                    Timeline(editor: editor, pickerItem: $pickerItem).frame(height: timelineHeight)
+                        .padding(.horizontal, 15)
                 } else if wide {
                     HStack(spacing: 10) {
                         monitor(height: max(100, available - 60))
@@ -129,7 +129,7 @@ private struct Workspace: View {
                             .frame(width: min(570, size.width * 0.5))
                     }
                 } else {
-                    let height = min((size.width - 24) * 9 / 16, available * 0.37)
+                    let height = min((size.width - 30) * 9 / 16, available * 0.37)
                     monitor(height: height)
                     controls(height: available - height - 54)
                 }
@@ -148,24 +148,18 @@ private struct Workspace: View {
             .lineLimit(1).minimumScaleFactor(0.75)
             Spacer(minLength: 4)
             IconButton(name: "arrow.uturn.backward", label: "Undo", id: "edit.undo",
-                       enabled: editor.canUndo && !editor.loading, side: 34, action: editor.undo)
+                       enabled: editor.canUndo && !editor.loading, action: editor.undo)
             IconButton(name: "arrow.uturn.forward", label: "Redo", id: "edit.redo",
-                       enabled: editor.canRedo && !editor.loading, side: 34, action: editor.redo)
-            PhotosPicker(selection: $pickerItem, matching: .videos, preferredItemEncoding: .current) {
-                Image(systemName: "plus.rectangle.on.rectangle")
-                    .font(.system(size: 18, weight: .medium)).frame(width: 38, height: 40)
-            }
-            .accessibilityLabel("Import video")
-            .accessibilityHint("Replaces the current edit")
-            .accessibilityIdentifier("media.import")
+                       enabled: editor.canRedo && !editor.loading, action: editor.redo)
             Button(action: editor.export) {
                 HStack(spacing: 5) {
                     Text("Export")
-                    Image(systemName: "arrow.up.right").font(.system(size: 12, weight: .bold))
+                    Image(systemName: "square.and.arrow.up").font(.system(size: 14, weight: .semibold))
                 }
                 .font(.system(size: 14, weight: .semibold)).foregroundStyle(Color.ink)
-                .padding(.horizontal, 14).frame(height: 34)
-                .background(Color.lime, in: Capsule())
+                .padding(.horizontal, 14).frame(height: 38)
+                .background(Color.lime, in: RoundedRectangle(cornerRadius: 14))
+                .frame(height: 44).contentShape(Rectangle())
             }
             .accessibilityIdentifier("edit.export")
             .disabled(editor.source == nil || editor.loading || editor.showExport || editor.saving)
@@ -192,7 +186,7 @@ private struct Workspace: View {
             }
             .frame(height: height)
             .clipShape(RoundedRectangle(cornerRadius: expanded ? 0 : 12))
-            .padding(.horizontal, expanded ? 0 : 12)
+            .padding(.horizontal, expanded ? 0 : 15)
             ZStack {
                 HStack(spacing: 3) {
                     Text(timecode(editor.head)).foregroundStyle(Color.lime).accessibilityIdentifier("time.current")
@@ -211,30 +205,35 @@ private struct Workspace: View {
                 .lineLimit(1).minimumScaleFactor(0.65)
                 Button(action: editor.toggle) {
                     Image(systemName: editor.playing ? "pause.fill" : "play.fill")
-                        .font(.system(size: 20, weight: .bold)).foregroundStyle(.white)
-                        .frame(width: 48, height: 44).contentShape(Rectangle())
+                        .font(.system(size: 17, weight: .semibold)).foregroundStyle(Color.ink)
+                        .offset(x: editor.playing ? 0 : 1)
+                        .frame(width: 44, height: 44).background(.white, in: Circle())
+                        .contentShape(Rectangle())
                 }
                 .disabled(editor.loading || editor.source == nil)
                 .accessibilityLabel(editor.playing ? "Pause" : "Play").accessibilityIdentifier("player.play")
             }
-            .padding(.leading, 17).padding(.trailing, 10).frame(height: 54)
+            .padding(.horizontal, 15).frame(height: 54)
         }
     }
 
     @ViewBuilder
     private func controls(height: CGFloat) -> some View {
-        let tight = height < 335
-        let timelineHeight = min(222, max(124, height * 0.44))
-        let toolsHeight: CGFloat = tight ? 55 : 72
-        let panelHeight = max(94, height - timelineHeight - toolsHeight)
+        let tight = height < 350
+        let timelineHeight = min(192, max(134, height * 0.42))
+        let toolsHeight: CGFloat = tight ? 56 : 88
+        let panelHeight = min(128, max(94, height - timelineHeight - toolsHeight))
         let content = VStack(spacing: 0) {
-            Timeline(editor: editor)
+            Timeline(editor: editor, pickerItem: $pickerItem)
                 .frame(height: timelineHeight)
-            Tools(editor: editor).frame(height: toolsHeight)
-            Inspector(editor: editor).frame(height: panelHeight)
-                .background(Color.graphite.ignoresSafeArea(edges: .bottom))
+            Group {
+                Tools(editor: editor).padding(.vertical, tight ? 5 : 12).frame(height: toolsHeight)
+                Inspector(editor: editor).frame(height: panelHeight)
+                    .background(Color.graphite, in: RoundedRectangle(cornerRadius: 18))
+            }
+            .disabled(editor.loading || editor.source == nil)
         }
-        .disabled(editor.loading || editor.source == nil)
+        .padding(.horizontal, 15)
         if height < timelineHeight + toolsHeight + 94 {
             ScrollView { content }
         } else {

@@ -1,12 +1,40 @@
 # SimHarbor
 
-**Mobile Agent Sandbox Harness · Local iOS and Android development for coding agents**
+**Mobile Agent Sandbox Harness · Local iOS, Android and HarmonyOS development**
 
 [简体中文](README.md) · [v1 operations](contracts/operations.v1.json) · [Agent instructions](AGENTS.md) · [Test evidence](docs/validation.md) · [MIT license](LICENSE)
 
-SimHarbor gives developers and agents a shared iOS Simulator, an app build, a debugger and a way to check proposed changes. Use a terminal, the browser console, MCP, the [Python client](simharbor/client.py) or the [TypeScript client](clients/node/index.mjs). The Mac owns the devices and runs acceptance scenarios.
+Give coding agents scoped branches of one application. Review their changes, then build a single revision on disposable devices and inspect the results offline. Docker stores source snapshots and schedules work. Native jobs use SDKs and simulators on a trusted Mac. The standalone entry point needs no cloud account, model key, agent GUI or sibling repository.
 
-![Cutleaf on the iOS Simulator and Android Emulator in the same local console](docs/images/cutleaf.png)
+![Three native Cutleaf editors with matching timeline positions](docs/images/native-editors.png)
+
+## Standalone quick start
+
+Clone this repository or unpack a [source archive](docs/standalone.md#生成可搬走的源码包). Run `./scripts/package-sandbox --out /tmp/SimHarbor.tar.gz` in a Git checkout to export HEAD, with its tree ID, byte count and SHA-256. SDKs, private data and container images are separate.
+
+Use Python 3.9+ and a local Docker engine on Linux. A Mac defaults to a private Lima VM. To use an existing Docker daemon on a Mac, set `SIMHARBOR_CLOUD_ENGINE=docker` before starting. The initial setup needs internet access.
+
+```sh
+./scripts/sandbox doctor
+./scripts/sandbox up --workers 3
+./scripts/sandbox smoke
+```
+
+The self-test runs two clients through branching, inspection, merge and conflict checks. For native work, install the matching SDKs and simulators on the Mac. Only build trusted projects. Native build scripts run with the operator's privileges. The two HarmonyOS flags below allow a visible emulator and an unsigned debug HAP on that disposable emulator.
+
+```sh
+demo="$(mktemp -d)"
+./harbor trio new "$demo/PocketStart" --name PocketStart --template blank
+./scripts/sandbox run -p "$demo/PocketStart" --out "$demo/review" \
+  --spec examples/cloud/ios-starter.json --spec examples/cloud/android-starter.json \
+  --spec examples/cloud/harmony-starter.json --allow-harmony-window --allow-unsigned-emulator &&
+  ./scripts/sandbox cutleaf --out "$demo/edit" --allow-harmony-window --allow-unsigned-emulator &&
+  ./scripts/sandbox status --recent 2
+```
+
+PocketStart packages one shared local page in three native shells. For an existing application, supply your own project path and one JSON job per selected platform. Cutleaf uses three native editors, pauses inside the split operation and checks the actual exports with FFmpeg. Open `index.html` in each output directory. Keep the files together. Stopping the service retains the workspace volume. See [setup and recovery](docs/standalone.md), [native measurements](docs/mobile-workers.md) and [trust boundaries](SECURITY.md).
+
+On a busy Mac add `--device-limit 1` or `--device-limit 2` to `run` or `cutleaf`. Workers can still build in parallel. A worker keeps its device slot through cleanup. Check `status --recent 1` for `device_wait` (waiting for a slot) or `boot_wait` (another phone is starting). The default allows three devices and staggers cold boots. Check the exit code before running `./scripts/sandbox down` separately. Cutleaf returns a nonzero exit code if the exports disagree.
 
 ## Develop one app with several agents
 

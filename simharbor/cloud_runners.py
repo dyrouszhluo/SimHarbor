@@ -8,6 +8,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 from .cloud_access import REV
+from .cloud_jobs import MOBILE
 from .errors import Failure
 
 
@@ -28,7 +29,7 @@ def authorize(profile, job=None):
         os.getenv("SIMHARBOR_INSPECT_ONLY") == "1"
         or not profile.get("name")
         or not profile.get("at")
-        or not privileged <= {"exec", "ios", "android", "cutleaf"}
+        or not privileged <= {"exec", *MOBILE, "cutleaf"}
         or (privileged - {"exec"} and sys.platform != "darwin")
     ):
         raise Failure("AUTH_FAILED", "This worker cannot run the requested capabilities.", 3)
@@ -81,6 +82,10 @@ def run(root, spec, job):
         return inspect(root, spec)
     if os.getenv("SIMHARBOR_INSPECT_ONLY") == "1":
         raise Failure("AUTH_FAILED", "This worker accepts inspection only.", 3)
+    if spec.get("suite"):
+        from . import cloud_cutleaf
+
+        cloud_cutleaf.preflight(root)
     if kind == "cutleaf":
         from .cloud_mobile import verify
 
@@ -92,6 +97,10 @@ def run(root, spec, job):
     if kind == "exec":
         with local_home(root.parent / "home"):
             return _docker(root, spec)
+    if kind == "harmony":
+        from .cloud_harmony import run_harmony
+
+        return run_harmony(root, spec, job)
     if kind in ("ios", "android"):
         # Device records must survive a failed teardown, independently of the checkout.
         home = Path(tempfile.mkdtemp(prefix=f"sh-native-{job['jobId'][:12]}-", dir="/tmp")).resolve()
@@ -100,6 +109,6 @@ def run(root, spec, job):
                 return _native(root, spec, job)
         finally:
             if list(home.glob("instances/*/state.json")) or list(home.glob("compute/*/android/device.json")):
-                raise Failure("STOP_INCOMPLETE", "A local native device requires cleanup.", 3)
+                raise Failure("STOP_INCOMPLETE", "A local native device requires cleanup.", 3, stage="cleanup")
             shutil.rmtree(home)
     raise Failure("INVALID_ARGUMENT", "Unknown worker operation.")

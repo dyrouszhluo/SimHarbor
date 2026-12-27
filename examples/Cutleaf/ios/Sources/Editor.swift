@@ -349,42 +349,50 @@ final class Editor: ObservableObject {
         else { next.project.clips[selected].end += amount }
         let start = next.project.offset(selected)
         let end = start + next.project.clips[selected].length / project.speed
-        next.playhead = leading ? start : max(start, end - 1 / 30)
+        // Keep the current source frame when it survives the trim.
+        let position = head - (leading ? amount / project.speed : 0)
+        next.playhead = min(max(start, position), max(start, end - 0.001 / project.speed))
         commit(next)
     }
 
     func export() {
-        guard let source, session == nil, !showExport, !loading, !saving else { return }
+        guard let source, rendering == nil, !showExport, !loading, !saving else { return }
         pause()
         let output = URL.documentsDirectory.appendingPathComponent("Cutleaf.mp4")
         let temporary = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".mp4")
+        let audioFile = temporary.deletingPathExtension().appendingPathExtension("caf")
         do {
-            let job = try Render(project, source: source).exporter(to: temporary)
-            session = job
+            let render = try Render(project, source: source, exporting: true)
             exportProgress = 0
             exported = nil
             saved = false
             showExport = true
             publish()
             rendering = Task { [self] in
-                defer { try? FileManager.default.removeItem(at: temporary) }
-                guard !Task.isCancelled, session === job else { return }
+                defer {
+                    try? FileManager.default.removeItem(at: audioFile)
+                    try? FileManager.default.removeItem(at: temporary)
+                }
+                guard !Task.isCancelled else { return }
                 background = UIApplication.shared.beginBackgroundTask(withName: "Cutleaf export") { [weak self] in
-                    guard let self, self.session === job else { return }
+                    guard let self, self.rendering != nil else { return }
                     self.cancelExport()
                     self.errorMessage = MediaError.interrupted.localizedDescription
                 }
-                let monitor = Task {
-                    while !Task.isCancelled && session === job {
-                        exportProgress = Double(job.progress)
-                        try? await Task.sleep(for: .milliseconds(100))
-                    }
-                }
-                await job.export()
-                monitor.cancel()
-                guard !Task.isCancelled, session === job else { return }
-                endBackgroundTask()
                 do {
+                    let job = try await render.exporter(to: temporary, audioFile: audioFile)
+                    try Task.checkCancellation()
+                    session = job
+                    let monitor = Task {
+                        while !Task.isCancelled && session === job {
+                            exportProgress = Double(job.progress)
+                            try? await Task.sleep(for: .milliseconds(100))
+                        }
+                    }
+                    await job.export()
+                    monitor.cancel()
+                    guard !Task.isCancelled, session === job else { return }
+                    endBackgroundTask()
                     guard job.status == .completed else { throw job.error ?? MediaError.render }
                     let manager = FileManager.default
                     if manager.fileExists(atPath: output.path) {
@@ -396,6 +404,7 @@ final class Editor: ObservableObject {
                     exports += 1
                     publish()
                 } catch {
+                    guard !Task.isCancelled else { return }
                     cancelExport()
                     errorMessage = error.localizedDescription
                 }

@@ -1,0 +1,10 @@
+{
+  "kind": "ios",
+  "subdir": "ios",
+  "debug": true,
+  "steps": [
+    {"op":"ui.wait","args":{"label":"Start","timeoutMs":30000}},
+    {"op":"ui.tap","args":{"label":"Start"}},
+    {"op":"ui.wait","args":{"label":"Ready","timeoutMs":30000}}
+  ]
+}

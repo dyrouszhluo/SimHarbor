@@ -6,13 +6,12 @@ import os
 import re
 import stat
 import subprocess
-import sys
 import tempfile
 import time
 import uuid
 from pathlib import Path
 
-from . import cloud_access
+from . import cloud_access, cloud_engine
 from .cloud_client import Client, load_profile, write_profile
 from .common import encode, locked, mkdir, parse_json, run
 from .errors import Failure, require
@@ -52,28 +51,47 @@ def owner_file():
     return directory() / "owner.json"
 
 
-def engine():
-    """Use the existing, mount-free lab VM on Mac. Also support a system Docker CLI."""
-    if sys.platform != "darwin" or os.environ.get("SIMHARBOR_CLOUD_ENGINE") == "docker":
-        run(["docker", "info", "--format", "{{.ServerVersion}}"])
-        return
-    preferred = os.getenv("SIMHARBOR_ENGINE_HOME")
-    if preferred:
-        root = Path(preferred).expanduser().resolve()
+def engine_config():
+    return cloud_engine.select(directory(), ROOT)
+
+
+def engine(*, start=True):
+    """Configure Docker. Return a new pin only when the installation is unbound."""
+    config = engine_config()
+    record = cloud_engine.connect(config, ROOT, start=start, existing=owner_file().is_file())
+    return None if config.identity else record
+
+
+def _check_owner(cluster):
+    pin = load_profile(directory() / "engine.json")
+    expected = pin.get("cluster", pin.get("pendingVolume"))
+    if owner_file().is_file():
+        mismatch = expected is not None and expected != cluster.key
     else:
-        candidates = [directory(), Path.home() / ".simharbor-touchrig", Path.home() / ".simharbor"]
-        root = next((p for p in candidates if (p / "lima/harbor/lima.yaml").is_file()), directory())
-    tools = ROOT / ".tools/engine"
-    os.environ.update(
-        SIMHARBOR_ENGINE_HOME=str(root),
-        DOCKER_HOST="unix://" + str(root / "lima/harbor/sock/docker.sock"),
-        LIMA_HOME=str(root / "lima"),
-        DOCKER_CONFIG=str(tools / "docker-config"),
-        PATH=str(tools / "bin") + os.pathsep + os.environ.get("PATH", ""),
-    )
-    for key in ("DOCKER_CONTEXT", "DOCKER_CERT_PATH", "DOCKER_TLS_VERIFY"):
-        os.environ.pop(key, None)
-    run([ROOT / "scripts/isolated", "start"], timeout=2100)
+        mismatch = "cluster" in pin
+    if mismatch:
+        raise Failure("OWNER_MISMATCH", "Restore the original owner.json or use a new SIMHARBOR_CLOUD_HOME.", 3)
+    return pin
+
+
+def _bind(cluster, *, start=True):
+    new_pin = engine(start=start)
+    cluster.pin = new_pin or _check_owner(cluster)
+    if not owner_file().is_file():
+        cluster.pin["pendingVolume"] = cluster.key
+    elif new_pin:
+        # A legacy owner must prove this is the original data volume before
+        # pinning a daemon, creating resources, or stopping anything.
+        if not cluster._inspect("volume", cluster.data):
+            raise Failure(
+                "ENGINE_MISMATCH",
+                "No matching deployment volume on this engine. Select the original Docker context or Lima root.",
+                3,
+            )
+        cluster.pin["cluster"] = cluster.key
+    else:
+        return
+    write_profile(directory() / "engine.json", cluster.pin, exclusive=bool(new_pin))
 
 
 def _docker(*args, **kwargs):
@@ -131,8 +149,13 @@ def _config(port, create):
         "private cloud home (chmod 700)",
     )
     file = owner_file()
-    if create and not file.exists():
-        write_profile(file, _profile(port))
+    if create and not file.exists() and not file.is_symlink():
+        from .gateway import check_port
+
+        # Reject an occupied port before binding a new installation to it.
+        # Cluster.up checks again just before starting the coordinator.
+        check_port(port or DEFAULT_PORT)
+        return Client(_profile(port))
     owner = load_profile(file)
     require(
         owner.get("role") == "owner" and re.fullmatch("[a-f0-9]{12}", owner.get("cluster", "")),
@@ -157,6 +180,7 @@ class Cluster:
         self.front = self.prefix + "-front"
         self.data = self.prefix + "-data"
         self.image = None
+        self.pin = {}
 
     def _inspect(self, kind, name):
         field = ".Config.Labels" if kind == "container" else ".Labels"
@@ -300,7 +324,7 @@ class Cluster:
             online = {
                 r["worker"]
                 for r in rows
-                if (r["lastSeen"] > time.time() - 9 or r["jobId"])
+                if r.get("online", r["lastSeen"] > time.time() - 9 or r["jobId"])
                 and (r["worker"] not in restarted or r["lastSeen"] > before.get(r["worker"], 0))
             }
             if all(f"inspect-{i}" in online and self._running(self.prefix + f"-inspect-{i}") for i in desired):
@@ -323,12 +347,26 @@ class Cluster:
     def up(self, count):
         from .gateway import check_port
 
+        # Only an interrupted first launch can legitimately lack a volume.
+        # An older owner without the pending flag already represents real data.
+        pending = self.pin.get("pendingVolume") == self.key and "cluster" not in self.pin
+        if not pending and not self._inspect("volume", self.data):
+            raise Failure(
+                "DATA_VOLUME_MISSING",
+                "Cannot find the original data volume. Check Docker or restore a backup in a new cloud home.",
+                3,
+            )
         self.image = build()
+        if pending:
+            self._volume(self.data)
+        if "cluster" not in self.pin:
+            self.pin.pop("pendingVolume", None)
+            self.pin["cluster"] = self.key
+            write_profile(directory() / "engine.json", self.pin, exclusive=False)
         if not self._inspect("network", self.net):
             _docker("network", "create", "--internal", "--label", self.label, self.net)
         if not self._inspect("network", self.front):
             _docker("network", "create", "--label", self.label, self.front)
-        self._volume(self.data)
         if not self._running(self.server):
             self._remove(self.server)
             self._run("bootstrap", self.data, "data", stdin=self.client.profile["token"].encode())
@@ -384,7 +422,9 @@ def manage(action, port=None, workers=2):
     require(type(workers) is int and 0 <= workers <= MAX_WORKERS, "0 through 8 inspection workers")
     with locked("cloud", root=directory()):
         cluster = Cluster(_config(port, action == "up"))
-        engine()
+        _bind(cluster, start=action == "up")
+        if action == "up" and not owner_file().exists():
+            write_profile(owner_file(), cluster.client.profile)
         if action == "down":
             return cluster.down()
         if action == "scale":
@@ -407,7 +447,7 @@ def backup(destination):
         raise Failure("ALREADY_EXISTS", "Choose a new backup file.", 3)
     with locked("cloud", root=directory()):
         cluster = Cluster(_config(None, False))
-        engine()
+        _bind(cluster)
         require(cluster._inspect("volume", cluster.data), "existing deployment volume")
         cluster.image = build()
         with tempfile.TemporaryDirectory(prefix=".backup-", dir=target.parent) as stage:
@@ -449,14 +489,27 @@ def restore(source, port, expected=None):
             if expected is not None and digest != expected:
                 raise Failure("DIGEST_MISMATCH", "The backup differs from the expected SHA-256.", 3)
             stream.seek(0)
-            engine()
+            record = engine()
+            pin = record or _check_owner(cluster)
             cluster.image = build()
             require(not cluster._inspect("volume", cluster.data), "new recovery volume")
             cluster._volume(cluster.data)
             try:
                 result = cluster.archive("restore", stream)
                 cluster._run("bootstrap", cluster.data, "data", stdin=profile["token"].encode())
-                write_profile(owner_file(), profile)
+                marker = directory() / "engine.json"
+                recovered = dict(pin, cluster=cluster.key)
+                recovered.pop("pendingVolume", None)
+                write_profile(marker, recovered, exclusive=bool(record))
+                try:
+                    write_profile(owner_file(), profile)
+                except BaseException:
+                    if not owner_file().exists():
+                        if record:
+                            marker.unlink()
+                        else:
+                            write_profile(marker, pin, exclusive=False)
+                    raise
             except BaseException:
                 # Only this fresh, unattached volume is eligible for cleanup.
                 if not owner_file().exists() and cluster._inspect("volume", cluster.data):

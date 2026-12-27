@@ -13,22 +13,29 @@ import android.provider.OpenableColumns;
 import androidx.media3.common.C;
 import androidx.media3.common.Effect;
 import androidx.media3.common.MediaItem;
+import androidx.media3.common.PlaybackParameters;
 import androidx.media3.common.Timeline;
 import androidx.media3.common.audio.AudioProcessor;
 import androidx.media3.common.audio.SonicAudioProcessor;
+import androidx.media3.effect.FrameDropEffect;
 import androidx.media3.effect.Presentation;
 import androidx.media3.effect.RgbMatrix;
 import androidx.media3.effect.SpeedChangeEffect;
 import androidx.media3.exoplayer.MetadataRetriever;
 import androidx.media3.transformer.Composition;
+import androidx.media3.transformer.DefaultEncoderFactory;
+import androidx.media3.transformer.DefaultMuxer;
 import androidx.media3.transformer.EditedMediaItem;
 import androidx.media3.transformer.EditedMediaItemSequence;
 import androidx.media3.transformer.Effects;
+import androidx.media3.transformer.InAppMp4Muxer;
+import androidx.media3.transformer.Transformer;
 
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
@@ -123,26 +130,82 @@ final class Media {
         return effects;
     }
 
-    static Composition composition(Project project) {
+    static PlaybackParameters playback(Project project) {
+        // Equal speed and pitch give preview and export the same varispeed resampling.
+        return new PlaybackParameters(project.speed(), project.speed());
+    }
+
+    private static boolean decimate(Project project) {
+        // Media3's simple frame dropper rounds the ratio, which would undersample fractional speeds.
+        return project.speed() > 1 && project.speed() == Math.rint(project.speed());
+    }
+
+    static long videoDurationUs(Project project) {
+        // A partial last frame must end at the cut, not one full frame after its presentation time.
+        return decimate(project) ? Math.round(project.duration() * 1000.0 / project.speed()) : C.TIME_UNSET;
+    }
+
+    static Effects effects(Project project, List<Effect> picture) {
+        List<Effect> video = new ArrayList<>(picture);
+        List<AudioProcessor> sound = new ArrayList<>();
+        PlaybackParameters rate = playback(project);
+        if (rate.speed != 1) {
+            video.add(new SpeedChangeEffect(rate.speed));
+            if (decimate(project)) {
+                // Relative rates keep each clip's own cadence. At 2× retain frames 0, 2, 4, …
+                video.add(FrameDropEffect.createSimpleFrameDropEffect(rate.speed, 1f));
+            }
+            SonicAudioProcessor sonic = new SonicAudioProcessor();
+            sonic.setSpeed(rate.speed);
+            sonic.setPitch(rate.pitch);
+            sound.add(sonic);
+        }
+        return new Effects(sound, video);
+    }
+
+    static List<Project.Clip> renderClips(Project project) {
+        // Look, crop, speed and mute are project-wide. A split without a gap should not
+        // restart the audio decoder or round its media position to another AAC packet.
+        List<Project.Clip> ranges = new ArrayList<>();
+        for (Project.Clip clip : project.clips()) {
+            int last = ranges.size() - 1;
+            if (last >= 0) {
+                Project.Clip previous = ranges.get(last);
+                if (previous.source().equals(clip.source()) && previous.out() == clip.in()) {
+                    ranges.set(last, new Project.Clip(clip.source(), previous.in(), clip.out()));
+                    continue;
+                }
+            }
+            ranges.add(clip);
+        }
+        return ranges;
+    }
+
+    record Export(Transformer.Builder transformer, Composition composition) {}
+
+    static Export export(Context context, Project project) {
         List<EditedMediaItem> items = new ArrayList<>();
         boolean audio = false;
-        for (Project.Clip clip : project.clips()) {
+        for (Project.Clip clip : renderClips(project)) {
             audio |= clip.source().audio() && !project.muted();
-            List<Effect> video = picture(project);
-            List<AudioProcessor> sound = new ArrayList<>();
-            if (project.speed() != 1) {
-                video.add(new SpeedChangeEffect(project.speed()));
-                SonicAudioProcessor sonic = new SonicAudioProcessor();
-                sonic.setSpeed(project.speed());
-                sound.add(sonic);
-            }
             items.add(new EditedMediaItem.Builder(item(clip)).setRemoveAudio(project.muted())
-                    .setEffects(new Effects(sound, video)).build());
+                    .setEffects(effects(project, picture(project))).build());
         }
         EditedMediaItemSequence sequence = new EditedMediaItemSequence.Builder(items)
                 .experimentalSetForceAudioTrack(audio).build();
-        return new Composition.Builder(sequence)
-                .setHdrMode(Composition.HDR_MODE_TONE_MAP_HDR_TO_SDR_USING_OPEN_GL).build();
+        Composition.Builder composition = new Composition.Builder(sequence)
+                .setHdrMode(Composition.HDR_MODE_TONE_MAP_HDR_TO_SDR_USING_OPEN_GL);
+        Transformer.Builder transformer = new Transformer.Builder(context);
+        if (audio && project.speed() != 1) {
+            AacPriming priming = new AacPriming(new DefaultEncoderFactory.Builder(context).build(),
+                    new InAppMp4Muxer.Factory().setVideoDurationUs(videoDurationUs(project)),
+                    Math.round(project.duration() * 1000.0 / project.speed()));
+            transformer.setEncoderFactory(priming).setMuxerFactory(priming);
+            composition.setEffects(new Effects(Collections.singletonList(priming), Collections.emptyList()));
+        } else {
+            transformer.setMuxerFactory(new DefaultMuxer.Factory().setVideoDurationUs(videoDurationUs(project)));
+        }
+        return new Export(transformer, composition.build());
     }
 
     static Uri save(Context context, InputStream input) throws IOException {

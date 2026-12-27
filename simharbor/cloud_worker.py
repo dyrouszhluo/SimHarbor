@@ -1,7 +1,10 @@
 """One pull worker per process. A claim grants access only to its frozen revision."""
 
 import argparse
+import os
+import re
 import signal
+import stat
 import sys
 import tempfile
 import threading
@@ -9,6 +12,7 @@ import time
 from pathlib import Path
 
 from . import cloud_runners
+from .cloud_jobs import DEBUG_ACTIONS, MOBILE, STAGES
 from .common import encode
 from .errors import Failure, require
 
@@ -71,35 +75,194 @@ class _Lease:
                 time.sleep(0.25 * 2**attempt)
 
 
+def _write_diagnostic(folder, filename, data):
+    # Keep every lookup relative to a verified directory descriptor. A symlink
+    # anywhere in the path or a pre-existing log must not redirect this write.
+    path = Path(folder)
+    if not path.is_absolute() or ".." in path.parts:
+        return
+    flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
+    directory = os.open("/", flags)
+    try:
+        for part in path.parts[1:]:
+            child = os.open(part, flags, dir_fd=directory)
+            os.close(directory)
+            directory = child
+        info = os.fstat(directory)
+        if info.st_uid != os.getuid() or stat.S_IMODE(info.st_mode) != 0o700:
+            return
+        create = os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW
+        with os.fdopen(os.open(filename, create, 0o600, dir_fd=directory), "wb") as log:
+            os.fchmod(log.fileno(), 0o600)
+            log.write(data)
+    finally:
+        os.close(directory)
+
+
+def _failure_text(failure):
+    detail = failure.details.get("detail")
+    diagnostics = failure.details.get("diagnostics")
+    if not detail and failure.code in ("BUILD_FAILED", "TEST_FAILED") and isinstance(diagnostics, list):
+        detail = "\n".join(line[:700] for line in diagnostics[:10] if isinstance(line, str))
+    return detail[:7000] if isinstance(detail, str) else ""
+
+
+def _locations(failure, spec, checkout):
+    """Match compiler locations to pinned project paths. Never publish the compiler text."""
+    if not isinstance(checkout, dict) or failure.details.get("stage") not in ("build", "test"):
+        return []
+    prefix = spec.get("subdir", "")
+    prefix = prefix + "/" if prefix else ""
+    paths = {p.removeprefix(prefix): p for p in checkout.get("paths", ()) if p.startswith(prefix)}
+    result = []
+    # Match only complete path suffixes. A basename alone does not establish
+    # which module a compiler was building. Never open a path from the log.
+    for match in re.finditer(
+        r"\.(?:java|kt|swift|ets|ts|mm?|cpp|c|h):([1-9][0-9]{0,6})(?=[:\s]|$)", _failure_text(failure)
+    ):
+        end = match.start(1) - 1
+        before = match.string[max(0, end - 513) : end].rsplit("\n", 1)[-1]
+        # Prefer the longest match when a root and a module share a filename.
+        for index in [0, *(i + 1 for i, ch in enumerate(before) if ch == "/")]:
+            key = before[index:]
+            if key in paths:
+                item = {"path": paths[key], "line": int(match[1])}
+                if item not in result:
+                    result.append(item)
+                break
+        if len(result) == 8:
+            break
+    return result
+
+
+def _failure_log(client, job, report, failure=None):
+    folder = os.getenv("SIMHARBOR_FAILURE_DIR")
+    if not folder or job["kind"] not in MOBILE:
+        return
+    try:
+        # Only the opted-in native host needs the bundled redactor.
+        from .touchrig.reports import redact
+
+        key, attempt = job["jobId"], job["attempt"]
+        if not re.fullmatch("[a-f0-9]{32}", key) or type(attempt) is not int or not 1 <= attempt <= 10:
+            return
+
+        def clean(text, limit):
+            text = text[: limit + 256]
+            for value in (client.profile.get("token"), client.profile.get("url"), job.get("lease")):
+                if isinstance(value, str) and value:
+                    text = text.replace(value, "[REDACTED]")
+            text = re.sub(
+                r"(?im)^.*(?:SIMHARBOR_(?:TOKEN|URL|CLOUD_PROFILE)|--(?:profile|token)\b|authorization:"
+                r"|[\"'](?:token|lease|profile|argv)[\"']\s*:|(?<![\w-])[a-z0-9_-]{43}(?![\w-])).*$",
+                "[REDACTED]",
+                text,
+            )
+            return redact(text)[:limit]
+
+        code = report["error"]
+        record = {
+            "code": code if re.fullmatch("[A-Z][A-Z0-9_]{0,63}", code) else "WORKER_ERROR",
+            "message": clean(str(failure), 512) if failure else "Unexpected native worker error.",
+            **{k: report[k] for k in ("stage", "failedStep", "debugAction") if k in report},
+        }
+        if failure:
+            detail = _failure_text(failure)
+            if detail:
+                record["detail"] = clean(detail, 4000)
+        _write_diagnostic(folder, f"{key}-{attempt}.json", (encode(record) + "\n").encode())
+    except Exception:
+        # A local logging problem cannot change the worker's published verdict.
+        return
+
+
+def _runner(client, job, root, spec, ref, *, check_lease=None):
+    if job["kind"] not in MOBILE:
+        return cloud_runners.run(root, spec, ref)
+
+    from .workspace_native import observe_stages
+
+    live = True
+    previous = None
+    denied = None
+    start = time.monotonic()
+
+    def check():
+        # A progress reply can carry a newer fence than the last heartbeat.
+        # Check it at admission, never while a device is being released.
+        if denied is not None:
+            raise denied
+        if check_lease is not None:
+            check_lease()
+
+    def notify(stage):
+        nonlocal live, previous, denied
+        if stage == previous or stage not in STAGES:
+            return
+        previous = stage
+        if os.environ.get("SIMHARBOR_SHOW_STAGES") == "1":
+            try:
+                print(f"{job['kind']}  {stage}  +{time.monotonic() - start:.1f}s", file=sys.stderr, flush=True)
+            except OSError:
+                pass
+        # Progress is advisory. An older coordinator or a network failure
+        # must not interrupt teardown or cause a click to be repeated.
+        if live:
+            try:
+                client.call("worker.progress", jobId=job["jobId"], lease=job["lease"], stage=stage)
+            except (OSError, Failure) as exc:
+                if isinstance(exc, Failure) and exc.code in ("LEASE_LOST", "AUTH_FAILED", "ACCESS_DENIED"):
+                    denied = exc
+                live = False
+
+    with observe_stages(notify, check_lease=check):
+        return cloud_runners.run(root, spec, ref)
+
+
 def _execute(client, job, lease):
     from .cloud_jobs import validate, validate_result
 
     started = time.monotonic()
+    checkout = None
     try:
         spec = validate(job["spec"])
         with tempfile.TemporaryDirectory(prefix="simharbor-job-") as directory:
             root = Path(directory).resolve() / "input"
-            lease.retry(lambda: client.checkout_job(job, root))
+            checkout = lease.retry(lambda: client.checkout_job(job, root))
             lease.check()
             # Runners never need the worker profile, claim token or service URL.
             ref = {key: job[key] for key in ("jobId", "name", "revision", "attempt")}
-            report, artifacts = cloud_runners.run(root, spec, ref)
+            report, artifacts = _runner(client, job, root, spec, ref, check_lease=lease.check)
         report["elapsedMs"] = round((time.monotonic() - started) * 1000)
         validate_result(spec, report, artifacts)
     except Failure as exc:
         if exc.code in ("REMOTE_UNAVAILABLE", "LEASE_LOST", "AUTH_FAILED", "ACCESS_DENIED"):
             raise
-        phase = "failed" if exc.exit_code == 1 and job["kind"] in ("ios", "android") else "blocked"
+        phase = "failed" if exc.exit_code == 1 and job["kind"] in MOBILE else "blocked"
         report, artifacts = {"phase": phase, "error": exc.code}, {}
+        if exc.details.get("stage") in STAGES:
+            report["stage"] = exc.details["stage"]
+        action = exc.details.get("debugAction")
+        if report.get("stage") == "debug" and action in DEBUG_ACTIONS.get(job["kind"], ()):
+            report["debugAction"] = action
+        if job["kind"] in MOBILE and checkout:
+            locations = _locations(exc, spec, checkout)
+            if locations:
+                report["locations"] = locations
         # Report the failed UI step without exposing host paths, logs or view contents.
+        step = exc.details.get("failedStep")
+        if job["spec"].get("suite") and type(step) is int and 1 <= step <= 96:
+            report["failedStep"] = step
         details = exc.details.get("report")
         if isinstance(details, dict) and isinstance(details.get("steps"), list):
             failed = details.get("failure") or {}
             index = failed.get("index", len(details["steps"]))
             if type(index) is int and 0 <= index < len(job["spec"].get("steps", [])):
                 report["failedStep"] = index + 1
+        _failure_log(client, job, report, exc)
     except Exception:
         report, artifacts = {"phase": "blocked", "error": "WORKER_ERROR"}, {}
+        _failure_log(client, job, report)
     return report, artifacts
 
 

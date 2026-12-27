@@ -1,14 +1,51 @@
 # <img src="simharbor/web/mark.svg" width="34" alt=""> SimHarbor
 
-**Mobile Agent Sandbox Harness · 面向 iOS 和 Android 的本地开发沙盒**
+**Mobile Agent Sandbox Harness · 面向 iOS、Android 和 HarmonyOS 的本地开发沙盒**
 
-在 Mac 上编译、运行、调试和验收移动应用。开发者和编码 Agent 可以共享一对模拟设备，在网页里并排操作两端。CLI、网页、MCP、Python 和 TypeScript 客户端共用 [v1 协议](contracts/operations.v1.json)和[按需启用的 Android 操作](contracts/paired-android.v1.json)。[TouchRig](docs/touchrig.md) 把画面、应用状态、网络模拟、动作记录和调试证据连起来。
+从空白工程开始，或把已有项目交给不同的编码 Agent 并行修改。SimHarbor 保存每个版本，按文件分配权限，再把审核过的同一版源码交给三个 Worker 编译、启动、调试和验收。设备回收后，仍能打开离线报告，查看截图、断点与测试结果。
 
-本地 Mac 即可使用。核心依赖 Python 标准库、完整 Xcode 和 iOS Simulator，无需注册、购买云资源或提供模型密钥。可选 Docker 网关和隔离的 Agent 进程。
+**只需一台开发机。** Docker 负责工作区、队列和检查。受信任的 Mac 使用各端 SDK 驱动临时模拟器。无需云服务器、模型密钥、Codex GUI 或另一个 TouchRig 仓库。Linux 可单独运行协调服务和检查任务。iOS 和 Android 另有可交互的双端网页控制台和 [TouchRig](docs/touchrig.md) 集成。
 
 [English](README.en.md) · [快速上手](#快速上手) · [Agent 工作流](docs/agent.md) · [LLDB 与协议](docs/protocol.md) · [Limrun 能力对照](docs/limrun.md) · [架构](docs/architecture.md) · [实测](docs/validation.md) · [安全边界](SECURITY.md)
 
-![Cutleaf 在同一控制台运行，左侧是 iOS 模拟器，右侧是 Android 模拟器](docs/images/cutleaf.png)
+![Cutleaf 在三台临时设备上完成相同剪辑，时间线均为 3.75 秒](docs/images/native-editors.png)
+
+## 独立运行
+
+克隆本仓库，或将[可搬走的源码包](docs/standalone.md#生成可搬走的源码包)解压到新目录。源码包由 `./scripts/package-sandbox --out /tmp/SimHarbor.tar.gz` 从已提交的版本生成。
+
+准备 Python 3.9+，在仓库根目录执行。Linux 使用本机 Docker，Mac 默认创建独立的 Lima 虚拟机。Mac 已有 Docker 时可先设置 `export SIMHARBOR_CLOUD_ENGINE=docker`。首次启动需要联网准备镜像。
+
+```sh
+./scripts/sandbox doctor
+./scripts/sandbox up --workers 3
+./scripts/sandbox smoke
+```
+
+这三步验证两个客户端改代码、排队检查、合并和处理冲突。`--workers` 控制容器内的检查并发数。运行真实应用还需[准备相应的 SDK 和模拟器](docs/standalone.md)。**只执行可信项目**，原生构建脚本拥有 Mac 上当前账号的权限。
+
+**从零开发一个应用。** 下例生成 PocketStart，把一份本地页面装入三个原生工程。每端都要启动、进入调试器、恢复执行、点击 Start 并等到 Ready。最后打开 `$demo/review/index.html`。
+
+```sh
+demo="$(mktemp -d)"
+./harbor trio new "$demo/PocketStart" --name PocketStart --template blank
+./scripts/sandbox run -p "$demo/PocketStart" --out "$demo/review" \
+  --spec examples/cloud/ios-starter.json --spec examples/cloud/android-starter.json \
+  --spec examples/cloud/harmony-starter.json --allow-harmony-window --allow-unsigned-emulator
+```
+
+**接入已有应用。** 把 `-p` 指向工程目录，按需提供一至三份 `--spec`，写明包名、模块、调试选项和应看到的界面。只有 Android 项目也能单独跑。见[已有工程配置与失败恢复](docs/standalone.md#接入已有项目)。
+
+**验收原生视频剪辑。** 准备 FFmpeg 和 ffprobe 后，运行下例。它在三个原生编辑器的分割函数里停一次，再剪辑、导出和重新解码 MP4。上例和下例的两个鸿蒙选项分别允许显示模拟器窗口和在本次临时模拟器上安装未签名 Debug HAP。请根据本机环境决定是否启用。
+
+```sh
+./scripts/sandbox cutleaf --out ./cutleaf-review --allow-harmony-window --allow-unsigned-emulator &&
+  ./scripts/sandbox status --recent 3
+```
+
+打开 `cutleaf-review/index.html` 同步看成片、切换音轨或逐帧查看。每次运行请选择新目录。即使三端都导出成功，比较超出容差时 `cutleaf` 也会返回非零退出码。用完后单独运行 `./scripts/sandbox down`，保留工作区数据卷和引擎。[三端实测与差异](docs/mobile-workers.md) · [独立安装和停机](docs/standalone.md) · [多 Agent 分支协作](docs/cloud.md)
+
+当 Mac 已经在运行其他模拟器时，可以给 `run` 或 `cutleaf` 加上 `--device-limit 2`。内存紧张时改用 `--device-limit 1`。三个 Worker 仍可并行准备源码和构建，设备按空位启动。`status --recent 1` 会区分等候设备名额、等候冷启动和实际运行。
 
 ## 选一条最短路径
 
@@ -56,7 +93,7 @@
 
 ![Docker 网关里的双端 Cutleaf 导出验收](docs/images/touchrig-docker.png)
 
-## 双端视频剪辑示例
+## 在双端控制台手动剪辑
 
 [Cutleaf](examples/Cutleaf/README.md) 使用 SwiftUI、AVFoundation 和 AndroidX Media3。内置 8 秒原创短片，可以直接分割、修剪、裁画幅、调色、变速和导出。宿主能把导出的视频与原片逐帧抽样比对。[观看 46 秒双端录屏](docs/images/cutleaf.mp4) · [查看实测和改进记录](docs/cutleaf.md) · [查看验收界面](docs/images/cutleaf-acceptance.png)
 
@@ -154,7 +191,7 @@
 | 原生调试 | `./harbor lldb demo -- --batch -o 'bt all'` 或 `./harbor debug demo attach` |
 | 接入模型 | `./harbor connect demo --device-only`、[MCP](simharbor/mcp.py)、[Python](simharbor/client.py)、[Node / TS](clients/node/index.mjs)、[JSONL](simharbor/driver.py)、[本地模型示例](examples/ollama_driver.py) |
 | 从评审进入任务 | 在网页标注屏幕，运行 `./harbor task BOX spec.json --review ID` |
-| 验证与交付 | `./harbor check-video`、`./harbor pull`、`./harbor deliver`、[双端示例](examples/Cutleaf/README.md) |
+| 验证与交付 | `./harbor check-video`、`./harbor pull`、`./harbor deliver`、[三端示例](examples/Cutleaf/README.md) |
 | 运行对照 | `./scripts/compare-agents`、`./scripts/compare-cache`、`./harbor score` |
 
 ## Bazel 与多设备

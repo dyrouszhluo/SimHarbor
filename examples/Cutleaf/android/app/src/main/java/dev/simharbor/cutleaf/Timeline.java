@@ -24,6 +24,7 @@ final class Timeline extends ViewGroup {
 
     private final Listener listener;
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+    private final Paint thumbnails = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
     private final float dp = getResources().getDisplayMetrics().density;
     private final Map<Project.Source, Bitmap[]> frames = new HashMap<>();
     private Project project;
@@ -65,7 +66,9 @@ final class Timeline extends ViewGroup {
 
     void update(Project next, boolean trim) {
         boolean layout = project == null || project.clips() != next.clips();
+        boolean gradeChanged = project == null || !project.look().equals(next.look());
         boolean selection = layout || project.selected() != next.selected() || trimming != trim;
+        if (gradeChanged) thumbnails.setColorFilter(EditorActivity.previewFilter(next.look()));
         project = next;
         trimming = trim;
         if (layout) {
@@ -74,7 +77,7 @@ final class Timeline extends ViewGroup {
             removeAllViews();
             for (int i = 0; i < next.clips().size(); i++) addView(new Strip(i));
             requestLayout();
-        } else if (selection) {
+        } else if (selection || gradeChanged) {
             for (int i = 0; i < getChildCount(); i++) {
                 View child = getChildAt(i);
                 child.setSelected(i == next.selected());
@@ -187,6 +190,7 @@ final class Timeline extends ViewGroup {
             canvas.drawColor(0xff30353c);
             Bitmap[] images = frames.get(clip.source());
             if (images != null) {
+                thumbnails.setAlpha(isSelected() ? 255 : 153);
                 int count = Math.max(1, Math.round(w / (55 * dp)));
                 float width = w / count;
                 for (int i = 0; i < count; i++) {
@@ -197,7 +201,7 @@ final class Timeline extends ViewGroup {
                     int dx = (int) ((b.getWidth() - width * scale) / 2);
                     int dy = (int) ((b.getHeight() - h * scale) / 2);
                     canvas.drawBitmap(b, new Rect(dx, dy, b.getWidth() - dx, b.getHeight() - dy),
-                            new RectF(width * i, 0, width * (i + 1) + 1, h), paint);
+                            new RectF(width * i, 0, width * (i + 1) + 1, h), thumbnails);
                 }
             }
             if (trimming && isSelected()) {

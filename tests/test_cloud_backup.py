@@ -35,6 +35,33 @@ class CloudBackup(Case):
     def target(self):
         return patch.dict(os.environ, SIMHARBOR_HOME=str(self.root / "restored"))
 
+    def test_linux_outputs_are_independent_exact_keys_on_restore(self):
+        outputs = {"Report.txt": b"capital", "report.txt": b"small"}
+        spec = {"kind": "exec", "argv": ["python", "-V"], "outputs": list(outputs)}
+        key = cloud_queue.submit("film", self.base, spec, "reports")["jobId"]
+        claim = cloud_queue.claim("guest", ["exec"])["job"]
+        cloud_queue.finish("guest", key, claim["lease"], {"phase": "completed", "exitCode": 0}, outputs)
+        data = self.archive()
+        with self.target():
+            cloud_backup.restore(io.BytesIO(data))
+            for path, body in outputs.items():
+                self.assertEqual(cloud_queue.artifact(key, path), body)
+
+    def test_legacy_long_component_restores_readably_but_no_new_nonportable_writes(self):
+        branch = store.Workspace("film")
+        long_name = "folder/" + "é" * 128
+        self.raises("INVALID_ARGUMENT", branch.commit, self.base, {long_name: "new"})
+        with store.connect(write=True) as db:
+            _, files = branch.view(db)
+            files[long_name] = files["file.txt"]
+            db.execute("UPDATE revisions SET manifest=? WHERE id=?", (encode(files), self.base))
+        data = self.archive()
+        with self.target():
+            cloud_backup.restore(io.BytesIO(data))
+            self.assertEqual(branch.read(long_name)["text"], "seed")
+            self.raises("INVALID_ARGUMENT", branch.checkout, self.root / "too-long")
+            self.assertFalse((self.root / "too-long").exists())
+
     def test_round_trip_preserves_ancestry_artifacts_and_dedup_but_rekeys_grants(self):
         branch = store.Workspace("film")
         branch.fork("ios", self.base)

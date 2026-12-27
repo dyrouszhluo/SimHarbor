@@ -71,7 +71,18 @@ def _validate(db, table, values):
     elif table in ("revisions", "runs"):
         cloud_access.revision(values[0])
         records = parse_json(values[-1] or "{}")
-        for key, size in cloud_store._tree(records).items():
+        objects = cloud_store._records(records)
+        if table == "revisions":
+            # Preserve pre-portability revisions for history and individual
+            # reads. A checkout or a new commit still requires portable names.
+            store.check_tree(records, portable=False)
+        else:
+            # Run outputs are retrieved by exact key, never extracted as a
+            # checkout. A Linux job may produce both Report.txt and report.txt.
+            for name in records:
+                store.relative(name)
+            require(len(records) <= 64 and sum(r[1] for r in records.values()) <= store.FILE_LIMIT, "job outputs")
+        for key, size in objects.items():
             entry = db.execute("SELECT length(body) FROM objects WHERE digest=?", (key,)).fetchone()
             require(entry and entry[0] == size, "complete object inventory")
     elif table == "cloud_jobs":

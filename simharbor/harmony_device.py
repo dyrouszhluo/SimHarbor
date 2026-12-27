@@ -2,6 +2,7 @@
 
 import contextlib
 import hashlib
+import os
 import re
 import secrets
 import struct
@@ -27,8 +28,44 @@ def hdc_path():
     return path
 
 
+# The worker handles a single job per process. Match the scope of the HDC
+# port environment variable, including any helpers running in another thread.
+_private_server = None
+
+
+@contextlib.contextmanager
+def private_server(executable, port, process, owns_listener):
+    global _private_server
+    require(_private_server is None, "one private HDC server per worker")
+    _private_server = executable, port, process, owns_listener
+    try:
+        yield
+    finally:
+        _private_server = None
+
+
+def hdc_run(executable, *args, **options):
+    server = _private_server
+    if server is None:
+        return run([executable, *args], **options)
+
+    expected, port, process, owns_listener = server
+    if (
+        executable != expected
+        or os.getenv("OHOS_HDC_SERVER_PORT") != port
+        or process.poll() is not None
+        or not owns_listener()
+    ):
+        raise Failure("HDC_LOST", "Cannot confirm the worker's private HDC server.", 3)
+    # -p disables automatic startup if the server exits between check and use.
+    result = run([executable, "-p", *args], env={"OHOS_HDC_SERVER_PORT": port}, **options)
+    if process.poll() is not None:
+        raise Failure("HDC_LOST", "The private HDC server exited during a command.", 3)
+    return result
+
+
 def targets(hdc=None):
-    listing = run([hdc or hdc_path(), "list", "targets", "-v"], timeout=10)
+    listing = hdc_run(hdc or hdc_path(), "list", "targets", "-v", timeout=10)
     devices = []
     for line in listing.splitlines():
         if not line.strip() or line.strip() == "[Empty]":
@@ -142,7 +179,7 @@ class Device:
 
     def _command(self, *args, timeout=25):
         self.require_target()
-        result = run([self.hdc, "-t", self.target, *args], timeout=timeout)
+        result = hdc_run(self.hdc, "-t", self.target, *args, timeout=timeout)
         if re.search(r"(?im)^\s*(?:\[fail(?:ed)?\]|(?:error|fail):|no target|device not found)", result):
             raise Failure("HDC_ERROR", "HDC rejected the command.", 3, detail=result[:512])
         return result

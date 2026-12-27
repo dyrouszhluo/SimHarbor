@@ -1,6 +1,6 @@
 PYTHON ?= python3
 RUFF ?= uvx ruff@0.17.8
-SCRIPTS := harbor scripts/cloud scripts/smoke-cloud scripts/compare-agents scripts/compare-cache scripts/contracts scripts/check-touchrig scripts/smoke-ios \
+SCRIPTS := harbor scripts/sandbox scripts/package-sandbox scripts/cloud scripts/smoke-cloud scripts/compare-agents scripts/compare-cache scripts/contracts scripts/check-touchrig scripts/smoke-ios \
            scripts/cutleaf scripts/lab scripts/smoke-android-touchrig scripts/smoke-workspace scripts/android-offline examples/Cutleaf/tools/seed-ios \
            examples/Cutleaf/tools/replay-task examples/Cutleaf/tools/debug-ios \
            examples/Cutleaf/tools/extra-android examples/Cutleaf/tools/record-edit \

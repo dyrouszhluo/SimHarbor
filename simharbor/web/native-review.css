@@ -1,0 +1,70 @@
+:root {
+  --ink: #19231f; --soft: #58665d; --line: #dce3dc; --green: #28653e; --lime: #c9f765;
+  font: 14px/1.55 -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+  color: var(--ink); background: #f4f5f0; font-variant-numeric: tabular-nums;
+}
+* { box-sizing: border-box }
+body { max-width: 1184px; margin: auto; padding: 0 28px }
+body.count-1, body.count-2 { max-width: 940px }
+h1, h2, p, dl, dd { margin: 0 }
+header, header div, h1, h2, .stage p, nav, footer {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+}
+header { padding: 26px 0 20px; border-bottom: 1px solid var(--line) }
+h1 { justify-content: flex-start; font-size: 23px; line-height: 1.2; letter-spacing: -.8px }
+h1::before {
+  content: ""; width: 24px; height: 24px; border-radius: 7px; background-color: var(--green);
+  background-image: linear-gradient(var(--lime), var(--lime)), linear-gradient(white, white), linear-gradient(white, white);
+  background-position: 6px 11px, 11px 6px, 16px 9px; background-size: 2px 7px, 2px 12px, 2px 9px;
+  background-repeat: no-repeat;
+}
+h1 span { font-size: 18px; font-weight: 560; letter-spacing: .03em }
+small { color: var(--green); background: #dfeddb; border-radius: 6px; padding: 3px 8px; font-weight: 600 }
+.old { background: #f7eac8; color: #765115 }
+.intro { color: var(--soft); padding: 18px 0 }
+main { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px }
+.count-2 main { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+.count-1 main { display: block }
+article {
+  display: grid; grid-template-rows: auto 1fr; border-radius: 16px; background: white;
+  box-shadow: 0 0 0 1px var(--line); overflow-wrap: anywhere;
+}
+.stage { padding: 14px 17px 12px; border-radius: 16px 16px 0 0; background: #151a18; color: #f7f9f5 }
+h2 { font-size: 17px; margin-bottom: 12px }
+h2 span { color: var(--lime); font-size: 12px; font-weight: 550 }
+h2 span::before {
+  content: ""; display: inline-block; width: 7px; height: 7px; background: currentColor; border-radius: 50%; margin: 0 6px 1px 0;
+}
+a { color: var(--green); font-weight: 580; text-decoration: none }
+a:hover { text-decoration: underline }
+a:focus-visible { outline: 3px solid #4e9efa; outline-offset: 3px }
+.shot { display: block; border-radius: 9px; background: #0b0e0d; cursor: zoom-in }
+img { display: block; width: 100%; height: clamp(310px, 49vh, 560px); object-fit: contain; color: white }
+.stage p { font-size: 12px; margin-top: 11px; color: #c3cec6 }
+.facts { display: flex; flex-direction: column; justify-content: center; min-width: 0; padding: 17px 18px 8px }
+dl { display: grid; grid-template-columns: auto 1fr; gap: 10px 12px; font-size: 13px; margin-bottom: 15px }
+dt, .facts p, footer, header div { color: var(--soft) }
+dd { text-align: right; font-weight: 500 }
+.facts p { padding-top: 12px; border-top: 1px solid var(--line); font-size: 12px }
+.facts p, nav { margin-top: auto }
+code { font: 12px/1.5 ui-monospace, monospace; overflow-wrap: anywhere; user-select: all }
+nav { justify-content: flex-start; gap: 0 16px; font-size: 13px }
+nav a { padding: 12px 0 }
+footer { padding: 18px 0 28px; font-size: 12px }
+@media (min-width: 720px) {
+  .count-1 article { grid-template: auto / 1fr 1fr }
+  .count-1 .stage { border-radius: 16px 0 0 16px }
+  .count-1 .facts { padding: 28px }
+  .count-1 dl { gap: 20px; font-size: 14px }
+  .count-1 .facts p, .count-1 nav { margin-top: 10px }
+}
+@media (max-width: 940px) {
+  body { padding: 0 16px }
+  .count-3 main { grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)) }
+}
+@media (max-width: 620px) {
+  header { padding: 18px 0 14px }
+  .count-2 main, .count-3 main { grid-template-columns: 100% }
+  img { height: min(65vh, 150vw) }
+  footer { display: grid }
+}

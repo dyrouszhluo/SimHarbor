@@ -1,0 +1,127 @@
+#!/usr/bin/env python3
+"""Export the reviewed SimHarbor Git snapshot and print its tree ID, SHA-256 and byte count as JSON."""
+
+import argparse
+import gzip
+import hashlib
+import json
+import os
+import re
+import subprocess
+import tarfile
+import tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+PRIVATE = {
+    ".git",
+    ".tools",
+    ".config",
+    ".simharbor",
+    ".simharbor-cloud",
+    ".ssh",
+    ".env",
+    "owner.json",
+    "worker.json",
+    "profile.json",
+    "engine.json",
+}
+
+
+def git(*args, data=None, output=subprocess.PIPE):
+    # Bind even a relocated copy to its own checkout. Ignore alternate repositories and replacement objects.
+    return subprocess.run(
+        ["git", "--git-dir=.git", "--no-replace-objects", *args],
+        cwd=ROOT,
+        env={
+            "PATH": os.environ.get("PATH", os.defpath),
+            "GIT_CONFIG_GLOBAL": os.devnull,
+            "GIT_CONFIG_NOSYSTEM": "1",
+            "GIT_NO_LAZY_FETCH": "1",
+        },
+        input=data,
+        stdout=output,
+        stderr=subprocess.PIPE,
+        check=True,
+    ).stdout
+
+
+def entries(tree):
+    for record in git("ls-tree", "-rz", tree).split(b"\0"):
+        if not record:
+            continue
+        metadata, raw = record.split(b"\t", 1)
+        mode, kind, oid = metadata.split()
+        if kind != b"blob" or mode not in (b"100644", b"100755"):
+            raise ValueError("snapshot contains a link, submodule or non-regular file")
+        name = raw.decode("utf-8")
+        parts = name.casefold().split("/")
+        if (
+            "\\" in name
+            or any(p in ("", ".", "..") or p in PRIVATE or p.startswith(".env.") for p in parts)
+            or parts[-1].endswith((".mobileprovision", ".p8", ".p12", ".key", ".simharbor-backup.gz"))
+        ):
+            raise ValueError("snapshot contains a private or unsafe path")
+        yield name, 0o755 if mode == b"100755" else 0o644, oid
+
+
+def write_snapshot(tree, target, tmp):
+    # Raw blobs bypass export-ignore, export-subst, checkout filters and working-tree edits.
+    files = list(entries(tree))
+    if not files:
+        raise ValueError("empty snapshot")
+    with tempfile.TemporaryFile(dir=target.parent) as blobs:
+        git("cat-file", "--batch", data=b"".join(oid + b"\n" for _, _, oid in files), output=blobs)
+        blobs.seek(0)
+        with gzip.GzipFile(filename="", mode="wb", fileobj=tmp, mtime=0, compresslevel=9) as compressed:
+            with tarfile.open(fileobj=compressed, mode="w", format=tarfile.PAX_FORMAT) as tar:
+                for name, mode, oid in files:
+                    actual, kind, size = blobs.readline().split()
+                    if actual != oid or kind != b"blob":
+                        raise ValueError("unexpected Git object")
+                    info = tarfile.TarInfo("SimHarbor/" + name)
+                    info.mode, info.size = mode, int(size)
+                    tar.addfile(info, blobs)
+                    if blobs.read(1) != b"\n":
+                        raise ValueError("incomplete Git object")
+
+
+def archive(tree, target):
+    with tempfile.NamedTemporaryFile(dir=target.parent) as tmp:
+        write_snapshot(tree, target, tmp)
+        tmp.seek(0)
+        digest = hashlib.sha256()
+        while chunk := tmp.read(1024 * 1024):
+            digest.update(chunk)
+        # Publish the complete file atomically without replacing even a dangling symlink.
+        os.link(tmp.name, target)
+        return {"tree": tree, "sha256": digest.hexdigest(), "bytes": tmp.tell()}
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
+    parser.add_argument("--out", required=True, type=Path, help="new .tar.gz file under an existing directory")
+    parser.add_argument(
+        "--ref", help="full Git commit or tree ID (default HEAD, excluding staged and local edits)"
+    )
+    args = parser.parse_args()
+    if not args.out.name.endswith(".tar.gz"):
+        parser.error("--out must end in .tar.gz")
+    if args.ref is not None and not re.fullmatch(r"(?:[a-fA-F0-9]{40}|[a-fA-F0-9]{64})", args.ref):
+        parser.error("--ref requires a full hexadecimal commit or tree ID")
+    try:
+        ref = git("rev-parse", "--verify", (args.ref or "HEAD") + "^{object}").decode("ascii").strip()
+        if args.ref and ref != args.ref.lower():
+            parser.error("--ref must match the full object ID in this checkout")
+        if git("cat-file", "-t", ref).strip() not in (b"commit", b"tree"):
+            parser.error("expected a commit or tree")
+        tree = git("rev-parse", "--verify", ref + "^{tree}").decode("ascii").strip()
+        print(json.dumps(archive(tree, args.out)))
+    except subprocess.CalledProcessError:
+        parser.error("cannot read Git snapshot from this checkout")
+    except (OSError, ValueError, tarfile.TarError) as exc:
+        parser.error(str(exc))
+
+
+if __name__ == "__main__":
+    main()

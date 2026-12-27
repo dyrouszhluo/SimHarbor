@@ -3,13 +3,18 @@
 set -eu
 umask 077
 root="$(cd "$(dirname "$0")/.." && pwd -P)"
-tools="$root/.tools/engine"
+tools="${SIMHARBOR_ENGINE_TOOLS:-$root/.tools/engine}"
+# A cloud installation can retain its verified tools when the checkout moves.
+if [ -z "${SIMHARBOR_ENGINE_TOOLS:-}" ] && [ -n "${SIMHARBOR_ENGINE_HOME:-}" ] &&
+   [ -x "$SIMHARBOR_ENGINE_HOME/engine-tools/bin/limactl" ]; then
+  tools="$SIMHARBOR_ENGINE_HOME/engine-tools"
+fi
 home="$(python3 -c 'import os,pathlib; print(pathlib.Path(os.environ.get("SIMHARBOR_HOME","~/.simharbor")).expanduser().resolve())')"
 name=harbor
 export LIMA_HOME="${SIMHARBOR_ENGINE_HOME:-$home}/lima"
 export DOCKER_HOST="unix://$LIMA_HOME/$name/sock/docker.sock"
 export DOCKER_CONFIG="$tools/docker-config"
-unset DOCKER_CONTEXT DOCKER_CERT_PATH DOCKER_TLS_VERIFY
+unset DOCKER_CONTEXT DOCKER_CERT_PATH DOCKER_TLS DOCKER_TLS_VERIFY BUILDKIT_HOST BUILDX_BUILDER
 export PATH="$tools/bin:$PATH"
 case "$(uname -s)-$(uname -m)" in
   Darwin-arm64)
@@ -54,7 +59,7 @@ setup() {
 
 start_engine() {
   if [ "$(printf %s "$LIMA_HOME" | wc -c)" -gt 65 ]; then
-    echo 'Use a shorter private SIMHARBOR_HOME path for Unix sockets.' >&2
+    echo 'Use a shorter private engine root for Unix sockets (SIMHARBOR_ENGINE_HOME or SIMHARBOR_HOME).' >&2
     exit 1
   fi
   setup

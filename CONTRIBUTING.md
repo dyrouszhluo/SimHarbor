@@ -12,6 +12,8 @@ make test
 
 ## 原生测试
 
+改动独立入口或 Worker 时，先在空目录解压[源码包](docs/standalone.md#生成可搬走的源码包)，执行 `scripts/sandbox doctor`、`up` 和 `smoke`。三端实机工具就绪后，运行[三端 Cutleaf](docs/mobile-workers.md)。记录批次、版本、断点和导出差异。失败时保留原始判定，重新运行使用新的批次和输出目录。不要提交本机连接配置、私有日志或未审查的录屏。
+
 需要一台安装了完整 Xcode、iOS 17+ 模拟器运行时和 rsync 的受信任 Mac。
 
 ```bash

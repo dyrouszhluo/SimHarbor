@@ -170,7 +170,18 @@ class EmulatorTests(Case):
         self.action("start")
         self.action("stop")
         calls = (self.base / "emulator-calls").read_text()
-        self.assertEqual(calls.count("-imageRoot " + first["imageRoot"]), 3)
+        # Status polls are also scoped to the chosen private image. Their
+        # count depends on when the emulator and HDC become ready.
+        scoped = [line for line in calls.splitlines() if "-imageRoot " + first["imageRoot"] in line]
+        actions = [line.split()[0] for line in scoped if not line.startswith("-list ")]
+        self.assertEqual(actions, ["-install", "-create", "-start"])
+        instances = (self.base / "location").read_text().strip()
+        expected = f"-list -details -instancePath {instances} -imageRoot {first['imageRoot']}"
+        after_create = calls.split("\n-create ", 1)[1].splitlines()
+        polls = [line for line in after_create if line.startswith("-list ")]
+        self.assertTrue(polls)
+        self.assertEqual(set(polls), {expected})
+        self.assertFalse(any(other["imageRoot"] in line for line in after_create))
         for forbidden in ("-force", "license", "accept", "-config"):
             self.assertNotIn(forbidden, calls)
 

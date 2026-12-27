@@ -29,18 +29,19 @@ def _record(digest, size):
     require(type(size) is int and 0 <= size <= store.FILE_LIMIT, "file size up to 32 MiB")
 
 
-def _tree(files):
+def _records(files):
     require(type(files) is dict and len(files) <= store.MAX_FILES, "workspace manifest")
     objects = {}
-    for path, record in files.items():
-        require(
-            type(path) is str and path.isprintable() and all(len(p.encode()) <= 255 for p in path.split("/")),
-            "portable path components",
-        )
+    for record in files.values():
         require(type(record) is list and len(record) == 3 and type(record[2]) is bool, "file record")
         digest, size, _ = record
         _record(digest, size)
         require(objects.setdefault(digest, size) == size, "one size per object")
+    return objects
+
+
+def _tree(files):
+    objects = _records(files)
     store.check_tree(files)
     return objects
 

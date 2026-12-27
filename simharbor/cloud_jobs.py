@@ -7,7 +7,58 @@ from .common import encode, parse_json
 from .errors import require
 from .workspace_store import FILE_LIMIT, relative
 
-KINDS = ("inspect", "exec", "ios", "android", "cutleaf")
+MOBILE = ("ios", "android", "harmony")
+STAGES = (
+    "device",
+    "device_wait",
+    "boot_wait",
+    "dependencies",
+    "build",
+    "test",
+    "install",
+    "launch",
+    "debug",
+    "flow",
+    "speed",
+    "timeline",
+    "export",
+    "media",
+    "cleanup",
+)
+KINDS = ("inspect", "exec", *MOBILE, "cutleaf")
+DEBUGGERS = {"ios": "lldb-dap", "android": "jdi-jdwp", "harmony": "ark-cdp"}
+DEBUG_ACTIONS = {
+    "ios": ("attach", "status", "threads", "stack", "scopes", "variables", "continue", "detach"),
+    "harmony": (
+        "handshake",
+        "attach",
+        "entry",
+        "script",
+        "breakpoint",
+        "trigger",
+        "hit",
+        "location",
+        "stack",
+        "variables",
+        "remove",
+        "continue",
+        "detach",
+    ),
+}
+CUTLEAF = "cutleaf-v1"
+MEDIA_CHECKS = (
+    "h264",
+    "visible",
+    "duration",
+    "ratio",
+    "monochrome",
+    "motion",
+    "aac",
+    "audible",
+    "sync",
+    "composition",
+    "motionTiming",
+)
 PROOFS = ("ios.png", "android.png", "ios.mp4", "android.mp4", "touchrig.json", "acceptance.json")
 TERMINAL = ("completed", "verified", "failed", "blocked", "cancelled")
 DIGEST = re.compile(r"[a-f0-9]{64}")
@@ -24,7 +75,7 @@ def _flag(spec, name, default=False):
 
 
 def _steps(steps):
-    """The portable subset of the two platform flow providers."""
+    """The portable subset shared by all mobile flow providers."""
     require(type(steps) is list and 1 <= len(steps) <= 32, "one through 32 UI steps")
     for step in steps:
         require(type(step) is dict and set(step) == {"op", "args"}, "UI step")
@@ -80,17 +131,44 @@ def validate(spec):
         require(size in ("small", "medium"), "worker size")
         require(type(timeout) is int and 1 <= timeout <= 1800, "timeout in seconds")
         return {"kind": kind, "argv": args, "outputs": outputs, "size": size, "timeout": timeout}
-    profile = spec.get("profile", None if kind == "android" else "xcode")
+    profile = spec.get("profile", "xcode" if kind in ("ios", "cutleaf") else None)
     if kind == "cutleaf":
         _keys(spec, {"profile", "transfer"})
         require(profile in ("xcode", "bazel"), "iOS builder")
         return {"kind": kind, "profile": profile, "transfer": _flag(spec, "transfer")}
-    _keys(spec, {"subdir", "package", "profile", "test", "touchrig", "offline", "steps"})
+    native = {"subdir", "package", "profile", "test", "touchrig", "offline", "steps", "debug", "suite"}
+    extra = {}
+    if kind == "harmony":
+        for key, default in (("module", "entry"), ("ability", "EntryAbility")):
+            value = spec.get(key, default)
+            require(type(value) is str and re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]{0,79}", value), key)
+            extra[key] = value
+        extra["installDeps"] = _flag(spec, "installDeps")
+    elif kind == "android":
+        native.add("module")
+        module = spec.get("module", "app")
+        # Match android_device.MODULE without shipping the Android adapter in the coordinator.
+        require(type(module) is str and re.fullmatch(r"[A-Za-z][A-Za-z0-9_-]{0,63}", module), "Android module")
+        if module != "app":
+            extra["module"] = module
+    _keys(spec, native | set(extra))
     subdir, package = spec.get("subdir", ""), spec.get("package")
     if subdir != "":
         relative(subdir)
     offline = _flag(spec, "offline")
-    if kind == "android":
+    if kind == "harmony":
+        require(
+            type(package) is str
+            and 7 <= len(package) <= 128
+            and re.fullmatch(r"[a-zA-Z][a-zA-Z0-9_]*(?:\.[a-zA-Z0-9][a-zA-Z0-9_]*){2,}", package)
+            and not any(segment.endswith("_") for segment in package.split("."))
+            and profile is None
+            and not offline
+            and not _flag(spec, "test")
+            and not _flag(spec, "touchrig"),
+            "HarmonyOS bundle and Stage application options",
+        )
+    elif kind == "android":
         require(
             profile is None
             and isinstance(package, str)
@@ -101,6 +179,21 @@ def validate(spec):
         require(
             package is None and not offline and profile in ("xcode", "bazel"), "iOS profile without Android flags"
         )
+    if "suite" in spec:
+        require(
+            spec["suite"] == CUTLEAF
+            and "steps" not in spec
+            and subdir == kind
+            and (kind == "ios" or package == "dev.simharbor.cutleaf")
+            and (kind == "harmony" or _flag(spec, "touchrig"))
+            and (kind != "android" or spec.get("module", "app") == "app")
+            and (kind != "harmony" or extra["module"] == "entry" and extra["ability"] == "EntryAbility"),
+            "frozen Cutleaf suite with default project, app and state provider",
+        )
+        extra["suite"] = CUTLEAF
+    # Preserve byte-for-byte canonical specs for idempotent pre-upgrade requests.
+    if _flag(spec, "debug"):
+        extra["debug"] = True
     return {
         "kind": kind,
         "subdir": subdir,
@@ -109,6 +202,7 @@ def validate(spec):
         "offline": offline,
         "test": _flag(spec, "test"),
         "touchrig": _flag(spec, "touchrig"),
+        **extra,
         **({"steps": _steps(spec["steps"])} if "steps" in spec else {}),
     }
 
@@ -229,6 +323,153 @@ def _native_state(summary, data):
     )
 
 
+def _debug(kind, summary, raw):
+    require(0 < len(raw) <= 16 << 10, "bounded debug evidence")
+    value = parse_json(raw)
+    fields = {"backend", "state", "threads", "frames", "variables", "resumed", "detached"}
+    if kind != "ios":
+        fields.add("forwardRemoved")
+    require(
+        type(value) is dict
+        and set(value) == fields
+        and value["backend"] == DEBUGGERS[kind]
+        and value["state"] == "stopped"
+        and type(value["threads"]) is int
+        and 1 <= value["threads"] <= 65535
+        and type(value["frames"]) is list
+        and 1 <= len(value["frames"]) <= 24
+        and (value["variables"] is None or type(value["variables"]) is int and 0 <= value["variables"] <= 65535)
+        and value["resumed"] is True
+        and value["detached"] is True
+        and value.get("forwardRemoved", True) is True,
+        "completed debugger pause, stack, resume and detach",
+    )
+    for frame in value["frames"]:
+        require(
+            type(frame) is dict
+            and set(frame) <= {"name", "file", "line"}
+            and type(frame.get("name")) is str
+            and re.fullmatch(r"[A-Za-z_][A-Za-z0-9_$]{0,95}", frame["name"])
+            and (
+                "file" not in frame
+                or type(frame["file"]) is str
+                and re.fullmatch(
+                    r"[A-Za-z_][A-Za-z0-9_-]{0,63}\.(?:swift|mm?|cpp|c|java|kt|ets|ts)", frame["file"]
+                )
+            )
+            and (
+                "line" not in frame
+                or "file" in frame
+                and type(frame["line"]) is int
+                and 1 <= frame["line"] <= 10**7
+            ),
+            "sanitized debugger frames",
+        )
+    require(_matches(summary, debug_summary(value)) and len(summary) == 4, "consistent debugger receipt")
+
+
+def _matches(data, expected):
+    # Python compares True, 1 and 1.0 as equal. The wire format distinguishes them.
+    return type(data) is dict and all(
+        k in data and type(data[k]) is type(v) and data[k] == v for k, v in expected.items()
+    )
+
+
+def debug_summary(value):
+    return {
+        "backend": value["backend"],
+        "frames": len(value["frames"]),
+        "resumed": value["resumed"],
+        "detached": value["detached"],
+    }
+
+
+def check_state(kind, observed):
+    """Normalize native state only after the independent app observation matches."""
+    expected = {"durationMs": 3750, "parts": 2, "speedPercent": 200, "mono": True, "square": True}
+    if kind == "harmony":
+        require(
+            _matches(observed, dict(expected, brightness=0, exports=1, previewReady=True))
+            and type(observed.get("seq")) is int
+            and observed["seq"] > 0
+            and type(observed.get("previewPositionMs")) is int
+            and 0 < observed["previewPositionMs"] <= 3900,
+            "HarmonyOS edit and playback state",
+        )
+    elif kind == "ios":
+        require(
+            _matches(observed, dict(expected, exports=1, brightness=0, square=1, mono=1)),
+            "iOS TouchRig edit state",
+        )
+    else:
+        require(
+            kind == "android"
+            and _matches(
+                observed,
+                {
+                    "durationMs": 3750,
+                    "clips": 2,
+                    "speedPercent": 200,
+                    "filter": "Mono",
+                    "square": True,
+                    "brightness": 0,
+                },
+            ),
+            "Android TouchRig edit state",
+        )
+    return expected
+
+
+def _suite(kind, report, artifacts):
+    result = report.get("acceptance")
+    movie = artifacts["Cutleaf.mp4"]
+    require(
+        type(result) is dict
+        and result.get("suite") == CUTLEAF
+        and result.get("checks") == dict.fromkeys(MEDIA_CHECKS, True)
+        and all(flag is True for flag in result["checks"].values())
+        and type(result.get("sourceSha256")) is str
+        and DIGEST.fullmatch(result["sourceSha256"])
+        and 0 < len(movie) <= 24 << 20
+        and result.get("sha256") == hashlib.sha256(movie).hexdigest()
+        and type(result.get("speedMs")) is int
+        and result["speedMs"] == 4571,
+        "Cutleaf export, source, timeline and media checks",
+    )
+    info = result.get("media")
+    require(
+        type(info) is dict
+        and info.get("video") == "h264"
+        and info.get("audio") == "aac"
+        and info.get("width") == info.get("height") == 720
+        and all(
+            type(info.get(k)) in (int, float) and abs(info[k] - 3.75) <= 0.08
+            for k in ("duration", "containerDuration", "audioDuration")
+        ),
+        "square 720p H.264/AAC Cutleaf movie within 80 ms",
+    )
+    flow = report.get("flow")
+    require(
+        type(flow) is dict
+        and type(flow.get("steps")) is int
+        and type(flow.get("assertions")) is int
+        and 7 <= flow["assertions"] <= flow["steps"] <= 96,
+        "Cutleaf UI assertions",
+    )
+    for key in ("timeline.png", "export.png"):
+        require(artifacts[key].startswith(b"\x89PNG\r\n\x1a\n"), "Cutleaf screenshot")
+    observed = (
+        parse_json(artifacts["state.json"])
+        if kind == "harmony"
+        else parse_json(artifacts["touchrig.json"])["storage"]
+    )
+    normalized = check_state(kind, observed)
+    require(
+        _matches(result.get("state"), normalized) and len(result["state"]) == len(normalized),
+        "matching normalized state",
+    )
+
+
 def validate_result(spec, report, artifacts, *, job=None):
     """Check evidence shape before publishing in the lease transaction."""
     require(type(report) is dict and type(artifacts) is dict, "worker report and outputs")
@@ -239,12 +480,39 @@ def validate_result(spec, report, artifacts, *, job=None):
     require(sum(map(len, artifacts.values())) <= FILE_LIMIT, "total outputs up to 32 MiB")
     for key in artifacts:
         relative(key)
+    if "locations" in report:
+        hints = report["locations"]
+        require(
+            kind in MOBILE
+            and phase in ("blocked", "failed")
+            and report.get("stage") in ("build", "test")
+            and type(hints) is list
+            and 1 <= len(hints) <= 8,
+            "bounded compiler locations",
+        )
+        for item in hints:
+            require(
+                type(item) is dict
+                and set(item) == {"path", "line"}
+                and type(item["line"]) is int
+                and 1 <= item["line"] <= 9999999,
+                "compiler line",
+            )
+            relative(item["path"])
+            require(
+                not spec["subdir"] or item["path"].startswith(spec["subdir"] + "/"), "file under native project"
+            )
     if phase == "blocked":
         require(isinstance(report.get("error"), str) and report["error"], "blocked job with a reason")
+        if kind in MOBILE:
+            require("debug" not in report and "acceptance" not in report, "no unverified summaries")
         if not artifacts:
             return
         require(kind == "cutleaf" and spec["transfer"], "only completed exports before a blocked transfer")
-    require(phase != "verified" or kind == "cutleaf", "verified verdict only for the host acceptance suite")
+    suite = spec.get("suite") == CUTLEAF
+    require(
+        phase != "verified" or kind == "cutleaf" or suite, "verified verdict only for the host acceptance suite"
+    )
     if phase in ("completed", "verified"):
         require(not report.get("error"), "successful result without an error")
     if kind == "exec":
@@ -263,8 +531,21 @@ def validate_result(spec, report, artifacts, *, job=None):
             _paired(spec, report, artifacts, job)
     else:
         keys = {"screen.png", "touchrig.json"} if spec["touchrig"] else {"screen.png"}
+        require(phase != "failed" or not artifacts, "no unverified native artifacts")
+        require(
+            ("debug" in report) == (bool(spec.get("debug")) and phase in ("completed", "verified"))
+            and ("acceptance" in report) == (suite and phase == "verified"),
+            "only requested and verified summaries",
+        )
+        if spec.get("debug"):
+            keys.add("debug.json")
+        if suite:
+            keys.update(("timeline.png", "export.png", "Cutleaf.mp4"))
+            if kind == "harmony":
+                keys.add("state.json")
         require(set(artifacts) <= keys, "native evidence")
-        if phase == "completed":
+        if phase in ("completed", "verified"):
+            require((phase == "verified") == suite, "correct mobile verdict")
             require(
                 set(artifacts) == keys and report.get("launched") is True and report.get("released") is True,
                 "launched and released native device",
@@ -274,12 +555,27 @@ def validate_result(spec, report, artifacts, *, job=None):
                 _native_tests(kind, report.get("tests"))
             if spec["touchrig"]:
                 _native_state(report.get("touchrig"), artifacts["touchrig.json"])
+            if kind == "harmony":
+                require(
+                    report.get("builder") == "hvigor"
+                    and type(report.get("hapSha256")) is str
+                    and DIGEST.fullmatch(report["hapSha256"])
+                    and report.get("bundle") == spec["package"],
+                    "installed HarmonyOS build",
+                )
+            if spec.get("debug"):
+                _debug(kind, report.get("debug"), artifacts["debug.json"])
+            if suite:
+                _suite(kind, report, artifacts)
             if "steps" in spec:
                 require(
-                    report.get("flow")
-                    == {
-                        "steps": len(spec["steps"]),
-                        "assertions": sum(step["op"] in ("ui.wait", "ui.check") for step in spec["steps"]),
-                    },
+                    _matches(
+                        report.get("flow"),
+                        {
+                            "steps": len(spec["steps"]),
+                            "assertions": sum(step["op"] in ("ui.wait", "ui.check") for step in spec["steps"]),
+                        },
+                    )
+                    and len(report["flow"]) == 2,
                     "executed UI assertions",
                 )

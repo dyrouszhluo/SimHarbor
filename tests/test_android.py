@@ -21,6 +21,40 @@ XML = """<hierarchy>
 </hierarchy>UI hierarchy dumped to: /dev/tty"""
 
 
+class CreationTests(unittest.TestCase):
+    def test_failed_avd_creation_cannot_resurrect_an_unregistered_device(self):
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            patch("simharbor.android_device.doctor", return_value={"apkReady": True, "systemImage": "image"}),
+            patch("simharbor.android_device.free_ports", return_value=(5680, 52000)),
+            patch("simharbor.android_device.run") as run,
+        ):
+            device = Device(Path(tmp))
+            run.side_effect = [Failure("COMMAND_FAILED", "avdmanager error"), ""]
+            for error in (Failure, FileNotFoundError):
+                with self.assertRaises(error):
+                    device.create(tmp, PACKAGE, apk_digest="d" * 64)
+                self.assertFalse(device.state)
+                self.assertEqual(device.down(remove=True), {"state": "absent"})
+                self.assertFalse(device.file.exists())
+                self.assertFalse(list(device.root.iterdir()))
+
+    def test_name_collision_cannot_delete_a_preexisting_avd(self):
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            patch("simharbor.android_device.doctor", return_value={"apkReady": True}),
+            patch("simharbor.android_device.free_ports", return_value=(5680, 52000)),
+            patch("simharbor.android_device.secrets.token_hex", return_value="a" * 16),
+        ):
+            device = Device(Path(tmp))
+            other = device.root / ("harbor_" + "a" * 16)
+            other.mkdir()
+            with self.assertRaises(FileExistsError):
+                device.create(tmp, PACKAGE, apk_digest="d" * 64)
+            self.assertEqual(device.down(remove=True), {"state": "absent"})
+            self.assertTrue(other.exists())
+
+
 class AndroidTests(unittest.TestCase):
     def setUp(self):
         temp = tempfile.TemporaryDirectory()
@@ -297,6 +331,39 @@ class AndroidTests(unittest.TestCase):
         with self.assertRaisesRegex(Failure, "launcher"):
             android.launch(self.device)
         self.assertEqual(self.device.command.call_count, 1)
+
+    @patch("simharbor.android.time.sleep")
+    def test_cold_launch_waits_for_focus_without_resending_the_intent(self, sleep):
+        self.device.command = Mock(
+            side_effect=[
+                PACKAGE + "/.EditorActivity",
+                "Status: ok",
+                "mCurrentFocus=Window{abc u0 com.android.launcher3/.Launcher}",
+                "mCurrentFocus=Window{abc u0 " + PACKAGE + "/.EditorActivity}",
+            ]
+        )
+        self.assertTrue(android.launch(self.device)["launched"])
+        self.assertEqual(self.device.command.call_count, 4)
+        self.assertEqual(
+            self.device.command.call_args_list[2:],
+            [call("shell", "dumpsys", "window", "displays")] * 2,
+        )
+        sleep.assert_called_once()
+
+    def test_cold_launch_requires_own_package_even_for_an_authorized_picker(self):
+        with (
+            patch.object(android, "foreground", return_value=android.PICKER),
+            patch("simharbor.android.time.monotonic", side_effect=[0, 16]),
+            self.assertRaisesRegex(Failure, "foreground"),
+        ):
+            android._wait_for_launch(self.device, PACKAGE)
+
+    def test_cold_launch_does_not_retry_transport_or_ownership_errors(self):
+        problem = Failure("DEVICE_MISMATCH", "wrong device", 3)
+        with patch.object(android, "foreground", side_effect=problem) as read, self.assertRaises(Failure) as err:
+            android._wait_for_launch(self.device, PACKAGE)
+        self.assertIs(err.exception, problem)
+        read.assert_called_once()
 
     def test_type_into_editable_field(self):
         focused = "mCurrentFocus=Window{abc u0 dev.simharbor.cutleaf/.Activity}"

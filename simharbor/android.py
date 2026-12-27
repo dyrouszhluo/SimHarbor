@@ -263,6 +263,22 @@ def media(device, file):
     raise Failure("MEDIA_PENDING", "Copied MP4, but media indexing is not yet confirmed.", 3, name=name)
 
 
+def _wait_for_launch(device, package):
+    # am start -W can report success while the launcher still owns focus
+    # during a cold boot. Poll only reads. Never resend the intent or UI input.
+    deadline = time.monotonic() + 15
+    while True:
+        try:
+            if foreground(device) == package:
+                return
+        except Failure as exc:
+            if exc.code != "APP_NOT_FOREGROUND":
+                raise
+        if time.monotonic() >= deadline:
+            raise Failure("APP_NOT_FOREGROUND", "The launched app did not gain foreground focus.", 3)
+        time.sleep(0.25)
+
+
 def launch(device, install=False):
     result = android_apk.install(device) if install else {}
     package = device.state["package"]
@@ -277,7 +293,7 @@ def launch(device, install=False):
     out = device.command("shell", "am", "start", "-W", "-S", *launcher, "-n", component)
     if "Status: ok" not in out:
         raise Failure("LAUNCH_FAILED", "Could not start the application.", 3, detail=out[-500:])
-    foreground(device)
+    _wait_for_launch(device, package)
     if device.state.get("touchrig") is True:
         try:
             result["stream"] = android_touchrig.execute(device, "stream.connect", {}, allow_writes=True)

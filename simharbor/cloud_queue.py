@@ -17,6 +17,10 @@ from .errors import Failure, require
 _SCHEMA = (
     """CREATE TABLE IF NOT EXISTS cloud_workers(
         worker TEXT PRIMARY KEY, kinds TEXT NOT NULL, last_seen REAL NOT NULL)""",
+    # Live contacts are intentionally absent from backups. A replacement
+    # grant for the same worker name only becomes live after its first poll.
+    """CREATE TABLE IF NOT EXISTS cloud_contacts(
+        worker TEXT PRIMARY KEY REFERENCES cloud_workers(worker), grant_id TEXT NOT NULL)""",
     """CREATE TABLE IF NOT EXISTS cloud_jobs(
         id TEXT PRIMARY KEY REFERENCES runs(id), actor TEXT NOT NULL, request TEXT NOT NULL,
         spec TEXT NOT NULL, priority INTEGER NOT NULL, attempts INTEGER NOT NULL,
@@ -31,6 +35,8 @@ _SCHEMA = (
     "CREATE INDEX IF NOT EXISTS cloud_expiry ON cloud_jobs(expires) WHERE expires IS NOT NULL",
     "CREATE UNIQUE INDEX IF NOT EXISTS cloud_busy ON cloud_jobs(worker) WHERE expires IS NOT NULL",
 )
+
+_STAGE_LIMIT = 64
 
 _PUBLIC = """
     SELECT r.id AS jobId, r.id AS runId, r.branch AS name, r.revision, r.kind, r.phase,
@@ -100,35 +106,121 @@ def submit(name, at, spec, request_id, *, attempts=3, priority=0, actor="owner")
     require(type(attempts) is int and 1 <= attempts <= 10, "1 to 10 attempts")
     require(type(priority) is int and -100 <= priority <= 100, "priority between -100 and 100")
     spec = cloud_jobs.validate(spec)
-    body = _canonical(spec)
     with store.connect(write=True) as db:
-        prior = db.execute(
-            """SELECT id,spec FROM cloud_jobs WHERE actor=? AND request=?""", (actor, request_id)
-        ).fetchone()
-        if prior:
-            job = _job(db, prior["id"])
-            if (job["name"], job["revision"], prior["spec"], job["maxAttempts"], job["priority"]) != (
-                name,
-                at,
-                body,
-                attempts,
-                priority,
-            ):
-                raise Failure("REQUEST_CONFLICT", "This requestId belongs to different input.")
-            return job
-        if workspace.head(db) != at:
-            raise Failure("STALE_WORKSPACE", "Submit at the current workspace revision.", 3)
-        job_id = uuid.uuid4().hex
-        db.execute(
-            "INSERT INTO runs(id,branch,revision,kind,created,phase) VALUES (?,?,?,?,?,'queued')",
-            (job_id, name, at, spec["kind"], now()),
+        return _insert(db, workspace.name, at, spec, request_id, attempts, priority, actor)
+
+
+def mobile_batch(name, at, specs, requestId):
+    """Submit one pinned app as a group or replay the exact group. Owner RPC only."""
+    store.Workspace(name)
+    _revision(at)
+    _job_id(requestId)
+    require(type(specs) is dict and 1 <= len(specs) <= len(cloud_jobs.MOBILE), "one to three platforms")
+    validated = {kind: cloud_jobs.validate(spec) for kind, spec in specs.items()}
+    require(
+        all(kind in cloud_jobs.MOBILE and kind == spec["kind"] for kind, spec in validated.items()),
+        "unique named mobile jobs",
+    )
+    # A colon cannot appear in a public single-job request ID. Keep the whole
+    # batch in the existing request ledger without a separate migration.
+    prefix = f"mobile:{requestId}:"
+    with store.connect(write=True) as db:
+        prior = {
+            row["request"].removeprefix(prefix)
+            for row in db.execute(
+                "SELECT request FROM cloud_jobs WHERE actor='owner' AND request GLOB ?", (prefix + "*",)
+            )
+        }
+        if prior and prior != set(validated):
+            raise Failure("REQUEST_CONFLICT", "This batch has a different set of platforms.")
+        return {
+            kind: _insert(db, name, at, spec, prefix + kind, 3, 0, "owner") for kind, spec in validated.items()
+        }
+
+
+def batch_status(batchId=None, limit=10):
+    """Return one snapshot of local submissions with no specs, leases or raw output."""
+    require(type(limit) is int and 1 <= limit <= 25, "1 to 25 batches")
+    match = f"mobile:{_job_id(batchId)}:*" if batchId is not None else "mobile:*"
+    with store.connect() as db:
+        groups = {}
+        rows = db.execute(
+            "SELECT id,request FROM cloud_jobs WHERE actor='owner' AND request GLOB ? ORDER BY rowid DESC LIMIT ?",
+            (match, limit * len(cloud_jobs.MOBILE)),
         )
-        db.execute(
-            "INSERT INTO cloud_jobs(id,actor,request,spec,priority,attempts) VALUES (?,?,?,?,?,?)",
-            (job_id, actor, request_id, body, priority, attempts),
-        )
-        _transition(db, job_id, "queued", "submitted", time())
-        return _job(db, job_id)
+        for row in rows:
+            _, uid, kind = row["request"].split(":")
+            job = _job(db, row["id"])
+            if uid not in groups and len(groups) == limit:
+                break
+            group = groups.setdefault(
+                uid,
+                {
+                    "batchId": uid,
+                    "workspace": job["name"],
+                    "revision": job["revision"],
+                    "current": job["current"],
+                    "jobs": {},
+                },
+            )
+            summary = {k: job[k] for k in ("jobId", "phase", "attempt", "worker", "created")}
+            if job["phase"] in cloud_jobs.TERMINAL:
+                raw = db.execute("SELECT result FROM runs WHERE id=?", (row["id"],)).fetchone()[0]
+                report = parse_json(raw) if raw else {}
+                error = report.get("error")
+                if type(error) is str and re.fullmatch("[A-Z][A-Z0-9_]{0,63}", error):
+                    summary["error"] = error
+                if report.get("stage") in cloud_jobs.STAGES:
+                    summary["failedStage"] = report["stage"]
+                if report.get("stage") == "debug" and report.get("debugAction") in cloud_jobs.DEBUG_ACTIONS.get(
+                    kind, ()
+                ):
+                    summary["debugAction"] = report["debugAction"]
+                for key in ("failedStep", "elapsedMs"):
+                    if type(report.get(key)) is int:
+                        summary[key] = report[key]
+            last = db.execute(
+                """SELECT event,at FROM cloud_events WHERE job=? AND attempt=? AND event GLOB 'stage.*'
+                ORDER BY seq DESC LIMIT 1""",
+                (row["id"], job["attempt"]),
+            ).fetchone()
+            if last and job["phase"] != "queued":
+                summary.update(lastStage=last["event"].removeprefix("stage."), stageAt=last["at"])
+            group["jobs"][kind] = summary
+        if batchId is not None and not groups:
+            raise Failure("BATCH_MISSING", "No local native batch with this ID.", 3)
+        return {"batches": list(groups.values())}
+
+
+def _insert(db, name, at, spec, request_id, attempts, priority, actor):
+    body = _canonical(spec)
+    prior = db.execute(
+        """SELECT id,spec FROM cloud_jobs WHERE actor=? AND request=?""", (actor, request_id)
+    ).fetchone()
+    if prior:
+        job = _job(db, prior["id"])
+        if (job["name"], job["revision"], prior["spec"], job["maxAttempts"], job["priority"]) != (
+            name,
+            at,
+            body,
+            attempts,
+            priority,
+        ):
+            raise Failure("REQUEST_CONFLICT", "This requestId belongs to different input.")
+        return job
+    if store.Workspace(name).head(db) != at:
+        raise Failure("STALE_WORKSPACE", "Submit at the current workspace revision.", 3)
+    job_id = uuid.uuid4().hex
+    db.execute(
+        "INSERT INTO runs(id,branch,revision,kind,created,phase) VALUES (?,?,?,?,?,'queued')",
+        (job_id, name, at, spec["kind"], now()),
+    )
+    db.execute(
+        "INSERT INTO cloud_jobs(id,actor,request,spec,priority,attempts) VALUES (?,?,?,?,?,?)",
+        (job_id, actor, request_id, body, priority, attempts),
+    )
+    _transition(db, job_id, "queued", "submitted", time())
+    return _job(db, job_id)
 
 
 def _expire(db, timestamp, *, event="expired"):
@@ -166,7 +258,7 @@ def _lease_hash(lease):
     return hashlib.sha256(lease.encode()).digest()
 
 
-def claim(worker, kinds, *, name=None, at=None, job_id=None, lease_seconds=30):
+def claim(worker, kinds, *, name=None, at=None, job_id=None, lease_seconds=30, grant_id=None):
     _identity(worker)
     _duration(lease_seconds)
     require(
@@ -191,6 +283,15 @@ def claim(worker, kinds, *, name=None, at=None, job_id=None, lease_seconds=30):
                WHERE last_seen<=excluded.last_seen-5 OR kinds!=excluded.kinds""",
             (worker, encode(sorted(kinds)), timestamp),
         )
+        if grant_id is not None:
+            changed = db.execute(
+                """INSERT INTO cloud_contacts(worker,grant_id) VALUES(?,?)
+                   ON CONFLICT(worker) DO UPDATE SET grant_id=excluded.grant_id
+                   WHERE grant_id!=excluded.grant_id""",
+                (worker, grant_id),
+            ).rowcount
+            if changed:
+                db.execute("UPDATE cloud_workers SET last_seen=? WHERE worker=?", (timestamp, worker))
         if db.execute("SELECT 1 FROM cloud_jobs WHERE worker=? AND expires IS NOT NULL", (worker,)).fetchone():
             return {"job": None}
         placeholders = ",".join("?" for _ in kinds)
@@ -253,6 +354,30 @@ def heartbeat(worker, job_id, lease, *, lease_seconds=30):
         db.execute("UPDATE cloud_jobs SET expires=? WHERE id=?", (expires, job_id))
         db.execute("UPDATE cloud_workers SET last_seen=? WHERE worker=?", (timestamp, worker))
         return {"expires": expires}
+
+
+def progress(worker, job_id, lease, stage):
+    """Record a native worker observation without renewing its lease or transitioning the job."""
+    with store.connect(write=True) as db:
+        timestamp = time()
+        job = _check(db, worker, job_id, lease, timestamp)
+        if job["kind"] not in cloud_jobs.MOBILE:
+            raise Failure("ACCESS_DENIED", "Only native workers can report job stages.", 3)
+        require(type(stage) is str and stage in cloud_jobs.STAGES, "native job stage")
+        event = "stage." + stage
+        prior = db.execute(
+            """SELECT event FROM cloud_events WHERE job=? AND attempt=? AND event GLOB 'stage.*'
+               ORDER BY seq DESC LIMIT ?""",
+            (job_id, job["attempt"], _STAGE_LIMIT),
+        ).fetchall()
+        if len(prior) == _STAGE_LIMIT or (prior and prior[0]["event"] == event):
+            return {"recorded": False}
+        db.execute(
+            """INSERT INTO cloud_events(job,event,at,phase,attempt,worker)
+               VALUES (?,?,?,'running',?,?)""",
+            (job_id, event, timestamp, job["attempt"], worker),
+        )
+        return {"recorded": True}
 
 
 def finish(worker, job_id, lease, report, artifacts):
@@ -338,15 +463,30 @@ def listing(name=None, limit=50, *, actor=None):
         return {"jobs": [_public(row) for row in rows]}
 
 
-def workers():
+def workers(*, presence=False):
     with store.connect() as db:
+        now = time()
         rows = db.execute(
             """SELECT w.worker,w.kinds,w.last_seen AS lastSeen,j.id AS jobId,j.expires
                FROM cloud_workers w LEFT JOIN cloud_jobs j ON w.worker=j.worker AND j.expires>?
                ORDER BY w.worker""",
-            (time(),),
+            (now,),
         )
-        return {"workers": [{**dict(row), "kinds": parse_json(row["kinds"])} for row in rows]}
+        result = [{**dict(row), "kinds": parse_json(row["kinds"])} for row in rows]
+        if presence:
+            active = {
+                row[0]
+                for row in db.execute(
+                    """SELECT c.worker FROM cloud_contacts c JOIN grants g ON g.id=c.grant_id
+                       WHERE g.revoked=0 AND g.expires>?""",
+                    (now,),
+                )
+            }
+            for item in result:
+                item["online"] = item["worker"] in active and (
+                    item["lastSeen"] >= now - 10 or item["jobId"] is not None
+                )
+        return {"workers": result}
 
 
 def events(job_id):

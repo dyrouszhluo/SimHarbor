@@ -7,6 +7,7 @@ import dev.apploop.runtime.RuntimeNetworkCompletion
 import dev.apploop.runtime.RuntimeNetworkResult
 import dev.apploop.runtime.RuntimeValue
 import dev.apploop.runtime.android.AndroidRuntimeBridge
+import kotlin.math.roundToInt
 
 /** The bridge owns only the current editor. Never publish source names, URIs or video content. */
 internal class CutleafDebug : Application(), EditorActivity.ObserverFactory {
@@ -22,7 +23,16 @@ internal class CutleafDebug : Application(), EditorActivity.ObserverFactory {
             RuntimeValue.SymbolValue(project().look().filter().name)
         }
         kit.observeStorage("durationMs", RuntimeField.IntField) {
-            RuntimeValue.IntValue((project().duration() / project().speed()).toInt())
+            RuntimeValue.IntValue((project().duration() / project().speed().toDouble()).roundToInt())
+        }
+        kit.observeStorage("speedPercent", RuntimeField.IntField) {
+            RuntimeValue.IntValue((100 * project().speed()).roundToInt())
+        }
+        kit.observeStorage("square", RuntimeField.BooleanField) {
+            RuntimeValue.BooleanValue(project().ratio() == Project.Ratio.SQUARE)
+        }
+        kit.observeStorage("brightness", RuntimeField.IntField) {
+            RuntimeValue.IntValue(project().look().brightness())
         }
         kit.registerLog("editor.changed")
         kit.registerAction("mute", mapOf("value" to setOf("on", "off"))) { args ->

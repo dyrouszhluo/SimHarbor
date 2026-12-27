@@ -219,6 +219,8 @@ class Broker:
                 pid, executable = target(state)
                 meta = installed(state)
                 params = {}
+                if state["config"].get("workspaceRef"):
+                    params["workspace_job"] = True
                 if meta.get("builder") == "bazel":
                     params["relative_sources"] = True
                     if meta.get("dsym"):

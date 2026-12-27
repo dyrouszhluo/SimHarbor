@@ -1,0 +1,17 @@
+{
+  "kind": "harmony",
+  "subdir": "harmony",
+  "package": "dev.simharbor.cutleaf",
+  "installDeps": true,
+  "debug": true,
+  "steps": [
+    {"op":"ui.wait","args":{"target":"player_total","label":"00:08.00","timeoutMs":15000}},
+    {"op":"ui.tap","args":{"target":"tool_speed"}},
+    {"op":"ui.tap","args":{"target":"speed_075x"}},
+    {"op":"ui.wait","args":{"target":"player_total","label":"00:10.67","timeoutMs":15000}},
+    {"op":"ui.tap","args":{"target":"speed_125x"}},
+    {"op":"ui.wait","args":{"target":"player_total","label":"00:06.40","timeoutMs":15000}},
+    {"op":"ui.tap","args":{"target":"speed_175x"}},
+    {"op":"ui.wait","args":{"target":"player_total","label":"00:04.57","timeoutMs":15000}}
+  ]
+}

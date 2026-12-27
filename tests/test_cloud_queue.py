@@ -80,6 +80,46 @@ class CloudQueueTests(Case):
         self.assertEqual(self.claim("two")["jobId"], high)
         self.assertEqual(self.claim("three")["jobId"], low)
         self.assertEqual(queue.get(high)["attempt"], 2)
+
+    def test_mobile_batch_atomicity_ownership_and_replay(self):
+        from simharbor.cloud_dispatch import dispatch
+
+        specs = {"ios": {"kind": "ios"}, "android": {"kind": "android", "package": "dev.sample"}}
+        args = {"name": "demo", "at": self.at, "specs": specs, "requestId": "f" * 32}
+        request = {"op": "job.batch", "args": args}
+        for role in ("agent", "worker"):
+            self.raises("ACCESS_DENIED", dispatch, {"role": role}, request)
+        self.raises(
+            "INVALID_ARGUMENT",
+            queue.mobile_batch,
+            **dict(args, specs={"exec": {"kind": "exec", "argv": ["true"]}}),
+        )
+        self.raises("INVALID_ARGUMENT", queue.mobile_batch, **dict(args, specs={"ios": specs["android"]}))
+        self.raises("INVALID_ARGUMENT", self.submit, "mobile:" + args["requestId"] + ":ios")
+        # Exercise rollback even after the first job and its submitted event exist.
+        real = queue._transition
+
+        def fail_second(*values):
+            real(*values)
+            if queue._transition.call_count == 2:
+                raise Failure("OUTAGE", "second")
+
+        with patch.object(queue, "_transition", side_effect=fail_second):
+            self.raises("OUTAGE", queue.mobile_batch, **args)
+        self.assertEqual(queue.listing()["jobs"], [])
+        batches = parallel(4, lambda _: dispatch({"role": "owner"}, request))
+        self.assertTrue(all(b == batches[0] for b in batches))
+        self.assertEqual(len(queue.listing()["jobs"]), 2)
+        self.assertEqual(set(batches[0]), set(specs))
+        self.raises("REQUEST_CONFLICT", queue.mobile_batch, **dict(args, specs={"ios": specs["ios"]}))
+        changed = dict(specs, ios=dict(specs["ios"], debug=True))
+        self.raises("REQUEST_CONFLICT", queue.mobile_batch, **dict(args, specs=changed))
+        self.branch.commit(self.at, {"a.txt": "changed"})
+        self.raises("STALE_WORKSPACE", queue.mobile_batch, **dict(args, requestId="e" * 32))
+        for kind, old in queue.mobile_batch(**args).items():
+            self.assertFalse(old["current"])
+            self.assertEqual(old["jobId"], batches[0][kind]["jobId"])
+            self.assertEqual(len(queue.events(old["jobId"])["events"]), 1)
         self.assertIsNone(self.claim("four"))
 
     def test_one_lease_per_job_and_worker_across_concurrent_connections(self):
@@ -91,6 +131,69 @@ class CloudQueueTests(Case):
         self.assertEqual(len({j["lease"] for j in same + others if j}), len(ids))
         self.assertEqual(sum(w["jobId"] is not None for w in queue.workers()["workers"]), 5)
         self.assertEqual(len(queue.workers()["workers"]), 9)
+
+    def test_batch_history_groups_complete_sets_without_returning_specs_or_leases(self):
+        from simharbor.cloud_dispatch import dispatch
+
+        keys = ["a" * 32, "b" * 32, "c" * 32]
+        specs = {
+            "ios": {"kind": "ios", "subdir": "private"},
+            "android": {"kind": "android", "package": "dev.sample"},
+        }
+        for uid in keys:
+            queue.mobile_batch("demo", self.at, specs, uid)
+        result = queue.batch_status(limit=2)["batches"]
+        self.assertEqual([item["batchId"] for item in result], keys[:0:-1])
+        self.assertTrue(all(set(item["jobs"]) == set(specs) for item in result))
+        self.raises("INVALID_ARGUMENT", queue.batch_status, "*")
+        self.raises("BATCH_MISSING", queue.batch_status, "e" * 32)
+        self.raises("INVALID_ARGUMENT", queue.batch_status, limit=True)
+        self.raises("INVALID_ARGUMENT", queue.batch_status, limit=30)
+        self.raises("ACCESS_DENIED", dispatch, {"role": "agent"}, {"op": "job.batchStatus", "args": {}})
+        job = queue.claim("mac", ["ios"])["job"]
+        queue.progress("mac", job["jobId"], job["lease"], "build")
+        snap = dispatch({"role": "owner"}, {"op": "job.batchStatus", "args": {"batchId": keys[0]}})
+        self.assertEqual(len(snap["batches"]), 1)
+        self.assertNotIn(job["lease"], str(snap))
+        self.assertNotIn("private", str(snap))
+        self.assertEqual(snap["batches"][0]["jobs"]["ios"]["lastStage"], "build")
+        queue.progress("mac", job["jobId"], job["lease"], "device_wait")
+        self.clock.return_value += 60
+        self.assertEqual(queue.sweep()["requeued"], 1)
+        requeued = queue.batch_status(batchId=keys[0])["batches"][0]["jobs"]["ios"]
+        self.assertEqual(requeued["phase"], "queued")
+        self.assertNotIn("lastStage", requeued)
+        self.assertNotIn("stageAt", requeued)
+        queue.claim("second", ["ios"], job_id=job["jobId"])
+        again = queue.batch_status(batchId=keys[0])["batches"][0]["jobs"]["ios"]
+        self.assertEqual(again["attempt"], 2)
+        self.assertNotIn("lastStage", again)
+
+    def test_batch_status_distinguishes_failure_from_later_cleanup(self):
+        token = "4" * 32
+        key = queue.mobile_batch("demo", self.at, {"ios": {"kind": "ios"}}, token)["ios"]["jobId"]
+        job = queue.claim("mac", ["ios"], job_id=key)["job"]
+        queue.progress("mac", key, job["lease"], "debug")
+        queue.progress("mac", key, job["lease"], "cleanup")
+        queue.finish(
+            "mac",
+            key,
+            job["lease"],
+            {
+                "phase": "blocked",
+                "error": "DEBUGGER_TIMEOUT",
+                "stage": "debug",
+                "debugAction": "stack",
+                "details": "never share",
+            },
+            {},
+        )
+        result = queue.batch_status(token)["batches"][0]["jobs"]["ios"]
+        self.assertEqual(result["lastStage"], "cleanup")
+        self.assertEqual(result["failedStage"], "debug")
+        self.assertEqual(result["debugAction"], "stack")
+        self.assertEqual(result["error"], "DEBUGGER_TIMEOUT")
+        self.assertNotIn("never share", str(result))
 
     def test_heartbeat_recovery_fences_old_tokens_and_limits_attempts(self):
         key = self.submit(attempts=2)

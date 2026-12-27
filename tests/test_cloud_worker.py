@@ -88,7 +88,7 @@ class WorkerTests(unittest.TestCase):
                 patch.object(cloud_runners, "_native", side_effect=leak),
             ):
                 self.assertEqual(cloud_worker.run(client, once=True)["job"]["phase"], "blocked")
-            self.assertEqual(client.report, {"phase": "blocked", "error": "STOP_INCOMPLETE"})
+            self.assertEqual(client.report, {"phase": "blocked", "error": "STOP_INCOMPLETE", "stage": "cleanup"})
             self.assertTrue((active[0] / "instances/owned/state.json").exists())
             self.assertFalse(client.root.exists())
         finally:

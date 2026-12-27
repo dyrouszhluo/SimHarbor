@@ -247,7 +247,8 @@ def _dwarf_path(path):
 class Debugger:
     """Handle debugger requests for the exact PID and executable bound by the worker."""
 
-    def __init__(self, project: Path, pid: int, executable: Path, on_event, *, relative_sources=False, load_symbols=None):
+    def __init__(self, project: Path, pid: int, executable: Path, on_event, *, relative_sources=False,
+                 load_symbols=None, workspace_job=False):
         try:
             self.project = Path(project).resolve()
             self.executable = Path(executable).resolve(strict=True)
@@ -258,6 +259,11 @@ class Debugger:
         self.pid = pid
         self._relative_sources = relative_sources
         self._load_symbols = load_symbols
+        # Loading Swift modules and detaching from one simulator can briefly
+        # stall when several other emulators are cold-booting on the same Mac.
+        # Allow the existing request to finish. Never resubmit a DAP action.
+        self._request_timeout = 20 if workspace_job else REQUEST_TIMEOUT
+        self._disconnect_timeout = self._request_timeout if workspace_job else CLEANUP_TIMEOUT
         self._identity = _identity(pid, self.executable)
         self._on_event = on_event
         self._operations = threading.RLock()
@@ -557,8 +563,11 @@ class Debugger:
         error = None
         if adapter is not None:
             try:
+                # An explicit detach is a confirmed operation. Best-effort
+                # shutdown after a broken adapter keeps the short cleanup cap.
+                timeout = self._disconnect_timeout if strict else CLEANUP_TIMEOUT
                 adapter.request("disconnect", {"terminateDebuggee": False, "suspendDebuggee": False},
-                                time.monotonic() + CLEANUP_TIMEOUT)
+                                time.monotonic() + timeout)
             except SessionError as caught:
                 error = caught
             finally:
@@ -717,7 +726,7 @@ class Debugger:
             if self._closed and operation != "detach":
                 raise SessionError("DEBUGGER_NOT_ATTACHED", "The debugger was closed.")
             try:
-                return self._invoke(operation, params, time.monotonic() + REQUEST_TIMEOUT)
+                return self._invoke(operation, params, time.monotonic() + self._request_timeout)
             except SessionError as error:
                 if self._adapter is not None and error.code in {"DEBUGGER_TIMEOUT", "DEBUGGER_UNAVAILABLE"}:
                     self._close_adapter()

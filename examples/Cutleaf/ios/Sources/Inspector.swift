@@ -17,27 +17,25 @@ struct Tools: View {
                         Image(systemName: tool.symbol)
                             .font(.system(size: 20, weight: .medium))
                             .frame(height: 23)
-                        Text(tool.rawValue).font(.system(size: 12, weight: .medium))
+                        Text(tool.rawValue).font(.system(size: 13, weight: .medium))
+                            .lineLimit(1).minimumScaleFactor(0.85)
                     }
                     .foregroundStyle(active ? Color.lime : .white.opacity(enabled ? 0.92 : 0.34))
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .contentShape(Rectangle())
-                    .overlay(alignment: .bottom) {
-                        if active { Capsule().fill(Color.lime).frame(width: 25, height: 3) }
-                    }
+                    .background(active ? Color.lime.opacity(0.13) : .clear, in: RoundedRectangle(cornerRadius: 14))
                 }
                 .accessibilityIdentifier("tool." + tool.rawValue.lowercased())
                 .accessibilityAddTraits(active ? .isSelected : [])
                 .disabled(!enabled)
             }
         }
-        .padding(.horizontal, 8)
     }
 }
 
 struct Inspector: View {
     @ObservedObject var editor: Editor
-    private let speeds: [Double] = [0.5, 0.75, 1, 1.25, 1.5, 2]
+    private let speeds: [Double] = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2]
 
     var body: some View {
         GeometryReader { proxy in
@@ -80,34 +78,53 @@ struct Inspector: View {
                 case .adjust:
                     adjustments
                 case .speed:
-                    VStack(spacing: 14) {
-                        HStack {
-                            Label("Playback speed", systemImage: "speedometer").fontWeight(.medium)
-                            Spacer()
-                            Text(timecode(editor.project.duration)).monospacedDigit().foregroundStyle(Color.mist)
-                        }
-                        .font(.subheadline)
-                        HStack(spacing: 4) {
-                            ForEach(speeds, id: \.self) { speed in
-                                let value = String(format: "%g", speed)
-                                let selected = editor.project.speed == speed
-                                Button { editor.change { $0.speed = speed } } label: {
-                                    Text(value + "×").font(.system(size: 14, weight: .semibold))
-                                        .lineLimit(1).minimumScaleFactor(0.8)
-                                        .frame(maxWidth: .infinity).frame(height: 44)
-                                        .foregroundStyle(selected ? Color.ink : .white)
-                                        .background(selected ? Color.lime : Color.raised, in: RoundedRectangle(cornerRadius: 10))
-                                }
-                                .accessibilityIdentifier("speed." + value + "x")
-                                .accessibilityAddTraits(selected ? .isSelected : [])
-                            }
-                        }
-                    }
+                    speedPicker(size: proxy.size)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .padding(.horizontal, 16)
+        .padding(.horizontal, 12)
+    }
+
+    private func speedPicker(size: CGSize) -> some View {
+        let gap = min(4, (size.width - CGFloat(speeds.count * 44)) / CGFloat(speeds.count - 1))
+        let singleRow = gap >= 2
+        return VStack(spacing: singleRow && size.height >= 115 ? 16 : 10) {
+            if singleRow || size.height >= 125 {
+                HStack {
+                    Text("Speed").font(.headline)
+                    Spacer()
+                    Text(timecode(editor.project.duration)).monospacedDigit().foregroundStyle(Color.mist)
+                }
+                .font(.subheadline)
+            }
+            if singleRow {
+                speedRow(speeds[...], spacing: gap)
+            } else {
+                VStack(spacing: 4) {
+                    speedRow(speeds.prefix(while: { $0 <= 1 }))
+                    speedRow(speeds.drop(while: { $0 <= 1 }))
+                }
+            }
+        }
+    }
+
+    private func speedRow(_ options: ArraySlice<Double>, spacing: CGFloat = 4) -> some View {
+        HStack(spacing: spacing) {
+            ForEach(options, id: \.self) { speed in
+                let value = String(format: "%g", speed)
+                let selected = editor.project.speed == speed
+                Button { editor.change { $0.speed = speed } } label: {
+                    Text(value + "×").font(.system(size: 14, weight: .semibold))
+                        .lineLimit(1).minimumScaleFactor(0.8)
+                        .frame(maxWidth: .infinity).frame(height: 44)
+                        .foregroundStyle(selected ? Color.ink : .white)
+                        .background(selected ? Color.lime : Color.raised, in: RoundedRectangle(cornerRadius: 10))
+                }
+                .accessibilityIdentifier("speed." + value + "x")
+                .accessibilityAddTraits(selected ? .isSelected : [])
+            }
+        }
     }
 
     private func choice<Content: View>(title: String, id: String, active: Bool, action: @escaping () -> Void,

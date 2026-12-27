@@ -50,6 +50,36 @@ class Service(Case):
     def submit(self, client, request_id="test"):
         return client.call("job.submit", name="app", at=self.base, spec=CHECK, requestId=request_id)["jobId"]
 
+    def test_revoked_workers_disappear_from_online_state_without_losing_history(self):
+        first = self.worker()
+        self.assertIsNone(first.call("worker.claim")["job"])
+
+        def current():
+            (row,) = self.call("workers")["workers"]
+            self.assertNotIn("grant", encode(row))
+            self.assertEqual(row["worker"], "user")
+            return row["online"]
+
+        self.assertTrue(current())
+        self.call("grant.revoke", grantId=first.profile["grantId"])
+        second = self.worker()
+        self.assertFalse(current())
+        self.assertIsNone(second.call("worker.claim")["job"])
+        self.assertTrue(current())
+        with patch("simharbor.cloud_queue.time", return_value=time.time() + 11):
+            self.assertFalse(current())
+
+    def test_active_job_is_preserved_even_if_the_worker_loses_access(self):
+        key = self.submit(self.client)
+        worker = self.worker()
+        self.assertEqual(worker.call("worker.claim")["job"]["jobId"], key)
+        with patch("simharbor.cloud_queue.time", return_value=time.time() + 11):
+            self.assertTrue(self.call("workers")["workers"][0]["online"])
+        self.call("grant.revoke", grantId=worker.profile["grantId"])
+        (row,) = self.call("workers")["workers"]
+        self.assertFalse(row["online"])
+        self.assertEqual(row["jobId"], key)
+
     def test_sync_incremental_mode_and_atomic_checkout(self):
         report = self.client.publish("copy", self.tree)
         self.assertEqual((report["uploadedBytes"], report["reusedObjects"]), (0, 2))

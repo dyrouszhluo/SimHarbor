@@ -93,8 +93,8 @@ def permitted(part):
 def relative(path):
     require(
         type(path) is str
-        and 0 < len(path.encode()) <= 512
         and path.isprintable()
+        and 0 < len(path.encode()) <= 512
         and "\\" not in path
         and all(part and permitted(part) for part in path.split("/")),
         "workspace-relative path without private or generated components",
@@ -102,13 +102,15 @@ def relative(path):
     return path
 
 
-def check_tree(manifest):
+def check_tree(manifest, *, portable=True):
     require(len(manifest) <= MAX_FILES, "at most 10,000 files")
     require(sum(m[1] for m in manifest.values()) <= TOTAL_LIMIT, "workspace up to 128 MiB")
     # Protect a checkout onto case-insensitive and normalization-insensitive macOS volumes.
     seen = {}
     for name in manifest:
         parts = relative(name).split("/")
+        if portable:
+            require(all(len(part.encode()) <= 255 for part in parts), "portable path components")
         for i in range(1, len(parts) + 1):
             part = "/".join(parts[:i])
             key = unicodedata.normalize("NFC", part).casefold()
@@ -354,6 +356,7 @@ class Workspace:
     def materialize(self, dest, at=None):
         with connect() as db:
             rev, tree = self.view(db, at)
+            check_tree(tree)
             for path, entry in tree.items():
                 file = dest / relative(path)
                 file.parent.mkdir(parents=True, exist_ok=True)
@@ -432,6 +435,7 @@ class Workspace:
             row = self.receipt(db, run_id)
             require(
                 (row["kind"] in ("ios", "android", "agent") and key in ("screen.png", "touchrig.json"))
+                or (row["kind"] == "harmony" and key == "screen.png")
                 or (row["kind"] == "cutleaf" and key in ("ios.png", "android.png", "touchrig.json")),
                 "native evidence",
             )

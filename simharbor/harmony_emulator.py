@@ -5,13 +5,14 @@ import re
 import secrets
 import socket
 import subprocess
+import sys
 import threading
 import time
 from pathlib import Path
 
 from .common import home, mkdir, parse_json, run, write_json
 from .errors import Failure, require
-from .harmony_device import targets
+from .harmony_device import hdc_run, targets
 from .harmony_tools import tools
 
 
@@ -89,8 +90,15 @@ def capabilities(executable):
     }
 
 
-def inventory(emulator):
-    rows = listing(run([emulator, "-list", "-details"], timeout=15))
+def inventory(emulator, instances=None, image_root=None):
+    scope = ["-instancePath", instances] if instances is not None else []
+    if image_root:
+        scope.extend(["-imageRoot", image_root])
+    # A second native platform booting on the same Mac can temporarily
+    # stall DevEco's process enumeration, long before HDC itself is ready.
+    output = run([emulator, "-list", "-details", *scope], timeout=45)
+    # The 6.1.1 command-line tools print this literal for an empty profile.
+    rows = [] if output.strip() == "[Empty]" else listing(output)
     if any(not isinstance(row.get("name"), str) or not row.get("uuid") for row in rows):
         blocked("The emulator listing lacks names or UUIDs.")
     return rows
@@ -194,7 +202,7 @@ def create(paths, device_type, version, image_root=None):
         log=log,
         timeout=180,
     )
-    current = unique(inventory(emulator), name)
+    current = unique(inventory(emulator, destination, image_root), name)
     uuid = current["uuid"]
     if (
         not isinstance(uuid, str)
@@ -225,6 +233,7 @@ def create(paths, device_type, version, image_root=None):
 class Managed:
     def __init__(self, paths):
         self.paths = paths
+        self._launcher = None
         self.tool = paths["emulator"]
         self.file = private_root() / "emulator.json"
         if not self.file.is_file() or self.file.is_symlink():
@@ -259,7 +268,7 @@ class Managed:
             blocked("Invalid local emulator port.")
 
     def current(self):
-        item = unique(inventory(self.tool), self.name)
+        item = unique(inventory(self.tool, self.instances, self.state["imageRoot"]), self.name)
         if item["uuid"] != self.state["uuid"] or item.get("deviceType") != self.state["deviceType"]:
             blocked("The selected instance identity changed.")
         if item.get("instancePath"):
@@ -277,9 +286,11 @@ class Managed:
             blocked("This home has not started the selected instance.")
         expected = f"127.0.0.1:{port}"
         candidates = [str(item[k]) for k in ("serial", "serialNumber") if item.get(k)]
-        for key in ("hdcPort", "hdcport"):
-            if item.get(key):
+        for key in ("hdcPort", "hdcport", "hw.hdc.port"):
+            if item.get(key) and item[key] != "notset":
                 candidates.append(f"127.0.0.1:{item[key]}")
+        if not candidates and self._owns_listener():
+            return expected
         if not candidates and self.paths["devecocli"]:
             table = run([self.paths["devecocli"], "emulator", "list"], timeout=15)
             matches = 0
@@ -294,6 +305,50 @@ class Managed:
             blocked("Could not verify the managed instance's loopback HDC port. Check emulator list details.")
         return expected
 
+    def _launcher_pid(self):
+        # Across CLI invocations a saved PID alone may belong to an unrelated process.
+        marker = self.directory / "launcher.json"
+        if sys.platform != "darwin" or marker.is_symlink() or not marker.is_file():
+            return None
+        saved = parse_json(marker.read_bytes())
+        if not isinstance(saved, dict) or saved.get("uuid") != self.state["uuid"]:
+            return None
+        pid = saved.get("pid")
+        port = self.state["port"]
+        if type(pid) is not int or pid <= 1 or not port or saved.get("port") != port:
+            return None
+        expected = f"{self.tool} -start {self.name} -instancePath {self.instances} -hdcport {port}"
+        if self.state.get("imageRoot"):
+            expected += " -imageRoot " + self.state["imageRoot"]
+        argv = run(["/bin/ps", "-ww", "-p", pid, "-o", "command="], check=False, timeout=10)
+        if argv not in (expected, expected + " -noWindow"):
+            return None
+        return pid
+
+    def _launch_active(self):
+        # The worker retains the child even if writing launcher.json failed or the
+        # port has not opened yet. A separate CLI must recheck the exact command.
+        if self._launcher is not None:
+            return self._launcher.poll() is None
+        return self._launcher_pid() is not None
+
+    def _owns_listener(self):
+        # The Mac 6.1.1 CLI lists hw.hdc.port as "notset" even with -hdcport.
+        # Neither a connected HDC target nor an open port alone proves ownership.
+        pid = self._launcher_pid()
+        if pid is None:
+            return False
+        port = self.state["port"]
+        output = run(
+            ["/usr/sbin/lsof", "-nP", "-a", "-p", pid, f"-iTCP:{port}", "-sTCP:LISTEN", "-Fpn"],
+            check=False,
+            timeout=12,
+        )
+        rows = (output or "").splitlines()
+        return [r for r in rows if r.startswith("p")] == [f"p{pid}"] and [
+            r for r in rows if r.startswith("n")
+        ] == [f"n127.0.0.1:{port}"]
+
     def status(self):
         item = self.current()
         result = {"name": self.name, "state": "stopped", "target": None}
@@ -303,13 +358,15 @@ class Managed:
             if len(matches) != 1 or matches[0]["state"] != "Connected" or matches[0]["transport"] != "TCP":
                 blocked("The managed emulator has no unique authorized TCP target.")
             result.update(state="running", target=serial)
+        elif self._launch_active():
+            blocked("The launcher is still active. Check status again before restarting.")
         return result
 
     def start(self, window):
         capability = capabilities(self.tool)
         if not capability["start"] or not window and not capability["headless"]:
             blocked("Headless start requires explicit -noWindow support. Use --window only to permit a window.")
-        if flag(self.current().get("isRunning")):
+        if flag(self.current().get("isRunning")) or self._launch_active():
             blocked("The managed emulator is already running. Check its status.")
         if not self.paths["hdc"]:
             blocked("Set HDC before starting an emulator.")
@@ -349,16 +406,35 @@ class Managed:
                 start_new_session=True,
                 env=env,
             )
+        self._launcher = proc
         threading.Thread(target=proc.wait, daemon=True).start()
-        deadline = time.monotonic() + 100
+        write_json(
+            self.directory / "launcher.json",
+            {"pid": proc.pid, "port": port, "uuid": self.state["uuid"]},
+        )
+        deadline = time.monotonic() + 300
+        next_connect = 0.0
         while time.monotonic() < deadline:
             if proc.poll() not in (None, 0):
                 blocked("Emulator exited. Inspect the local log and check licenses.", log=str(log))
-            if flag(self.current().get("isRunning")):
+            try:
+                item = self.current()
+            except Failure as exc:
+                if exc.code != "TIMEOUT":
+                    raise
+                continue
+            if flag(item.get("isRunning")):
                 try:
-                    return {**self.status(), "window": window, "log": str(log)}
+                    serial = self.serial(item)
+                    if time.monotonic() >= next_connect and self._owns_listener():
+                        next_connect = time.monotonic() + 5
+                        if not any(d["target"] == serial for d in targets(self.paths["hdc"])):
+                            hdc_run(self.paths["hdc"], "tconn", serial, check=False, timeout=15)
+                    observed = self.status()
+                    if observed["state"] == "running" and observed["target"] == serial:
+                        return {**observed, "window": window, "log": str(log)}
                 except Failure as exc:
-                    if exc.code != "EMULATOR_BLOCKED":
+                    if exc.code not in ("EMULATOR_BLOCKED", "TIMEOUT"):
                         raise
             time.sleep(1)
         blocked(
@@ -366,17 +442,45 @@ class Managed:
         )
 
     def stop(self):
-        item = self.current()
-        if not flag(item.get("isRunning")):
-            return {"name": self.name, "state": "stopped"}
-        self.serial(item)
-        run([self.tool, "-stop", self.name], timeout=45)
-        deadline = time.monotonic() + 30
-        while flag(self.current().get("isRunning")):
+        # DevEco can briefly report isRunning=false while the launcher is still
+        # starting or exiting. Keep the ownership record until both agree.
+        deadline = time.monotonic() + 60
+        requested = False
+        while True:
+            # On a busy Mac repeatedly starting the inventory CLI competes
+            # with the closing emulator. Wait for our actual child first.
+            if requested and self._launcher is not None and self._launcher.poll() is None:
+                if time.monotonic() >= deadline:
+                    blocked("The managed launcher has not confirmed shutdown.")
+                time.sleep(0.5)
+                continue
+            try:
+                item = self.current()
+            except Failure as exc:
+                # Retry only read-only observations, never inconsistent identity.
+                retry = exc.code == "TIMEOUT" or (requested and exc.code == "COMMAND_FAILED")
+                if not retry or time.monotonic() >= deadline:
+                    raise
+                time.sleep(0.5)
+                continue
+            if not flag(item.get("isRunning")):
+                if not self._launch_active():
+                    return {"name": self.name, "state": "stopped"}
+            elif not requested:
+                self.serial(item)
+                requested = True
+                try:
+                    run([self.tool, "-stop", self.name, "-instancePath", self.instances], timeout=60)
+                except Failure as exc:
+                    # A failed CLI can still have delivered the shutdown.
+                    # Confirm the final state without sending another command.
+                    if exc.code not in ("TIMEOUT", "COMMAND_FAILED"):
+                        raise
+                deadline = time.monotonic() + 120
+                continue
             if time.monotonic() >= deadline:
-                blocked("The instance has not confirmed shutdown.")
+                blocked("The instance and launcher have not confirmed shutdown.")
             time.sleep(0.5)
-        return {"name": self.name, "state": "stopped"}
 
 
 def handle(args):

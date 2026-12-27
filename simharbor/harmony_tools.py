@@ -30,7 +30,7 @@ def artifacts():
     return mkdir(mkdir(mkdir(home()) / "harmony") / "artifacts")
 
 
-def tools():
+def tools(*, extra_roots=()):
     """Inspect files only. Even listing targets can start an HDC server."""
     custom = os.environ.get("SIMHARBOR_HARMONY_TOOLS")
     sdk_env = os.environ.get("DEVECO_SDK_HOME")
@@ -39,6 +39,7 @@ def tools():
         if custom
         else [
             ROOT / ".tools/harmony/command-line-tools",
+            *extra_roots,
             Path("/Applications/DevEco-Studio.app/Contents"),
             Path("/Applications/DevEco Studio.app/Contents"),
         ]
@@ -124,7 +125,9 @@ def inspect_hap(path):
     return data, {"bundle": bundle, "module": module, "sha256": hashlib.sha256(data).hexdigest()}
 
 
-def build(project: Path, module="entry", product="default", target="default", install_deps=False):
+def build(
+    project: Path, module="entry", product="default", target="default", install_deps=False, *, progress=None
+):
     """Build a trusted module. A successful but stale or ambiguous output is not an artifact."""
     project = Path(project).expanduser().resolve()
     for key in (module, product, target):
@@ -147,8 +150,16 @@ def build(project: Path, module="entry", product="default", target="default", in
     )
     folder = mkdir(artifacts() / secrets.token_hex(10))
     if install_deps:
+        if progress:
+            progress("dependencies")
         for directory, label in ((project, "root"), (module_dir, "module")):
-            run([paths["ohpm"], "install"], cwd=directory, env=env, log=folder / f"{label}.log", timeout=300)
+            try:
+                run([paths["ohpm"], "install"], cwd=directory, env=env, log=folder / f"{label}.log", timeout=300)
+            except Failure as exc:
+                exc.details["stage"] = "dependencies"
+                raise
+    if progress:
+        progress("build")
     output = module_dir / "build" / product / "outputs" / target
 
     def outputs():

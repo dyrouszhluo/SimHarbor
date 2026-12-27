@@ -70,7 +70,7 @@ def _evidence(policy, operation, args):
     key = revision(args["jobId"])
     data = queue.outcome(key)
     job = data["job"]
-    allow(job["name"] == policy["name"] and job["kind"] in ("ios", "android", "cutleaf"))
+    allow(job["name"] == policy["name"] and job["kind"] in (*cloud_jobs.MOBILE, "cutleaf"))
     images = ("ios.png", "android.png") if job["kind"] == "cutleaf" else ("screen.png",)
     files = {
         k: v for k, v in data["artifacts"].items() if k in (*images, "touchrig.json") and v["bytes"] <= 10 << 20
@@ -85,6 +85,19 @@ def _evidence(policy, operation, args):
         report["error"] = raw["error"]
     if type(raw.get("failedStep")) is int:
         report["failedStep"] = raw["failedStep"]
+    if raw.get("stage") in cloud_jobs.STAGES:
+        report["stage"] = raw["stage"]
+    if type(raw.get("locations")) is list:
+        visible = [
+            {"path": item["path"], "line": item["line"]}
+            for item in raw["locations"][:8]
+            if type(item) is dict
+            and item.get("path") in policy["read"]
+            and type(item.get("line")) is int
+            and 1 <= item["line"] <= 9999999
+        ]
+        if visible:
+            report["locations"] = visible
     for field, keys in (
         ("flow", ("steps", "assertions")),
         (
@@ -156,8 +169,22 @@ def _worker(policy, operation, args):
     worker, seconds = policy["worker"], policy["leaseSeconds"]
     if operation == "claim":
         allow(not args)
-        return queue.claim(worker, policy["kinds"], name=name, at=at, job_id=job_id, lease_seconds=seconds)
-    extra = {"manifest": set(), "object": {"digest"}, "heartbeat": set(), "finish": {"report", "artifacts"}}
+        return queue.claim(
+            worker,
+            policy["kinds"],
+            name=name,
+            at=at,
+            job_id=job_id,
+            lease_seconds=seconds,
+            grant_id=policy["grantId"],
+        )
+    extra = {
+        "manifest": set(),
+        "object": {"digest"},
+        "heartbeat": set(),
+        "progress": {"stage"},
+        "finish": {"report", "artifacts"},
+    }
     allow(operation in extra and set(args) == {"jobId", "lease"} | extra[operation])
     key, lease = revision(args["jobId"]), args["lease"]
     allow(not job_id or job_id == key)
@@ -168,6 +195,8 @@ def _worker(policy, operation, args):
     )
     if operation == "heartbeat":
         return queue.heartbeat(worker, key, lease, lease_seconds=seconds)
+    if operation == "progress":
+        return queue.progress(worker, key, lease, args["stage"])
     if operation == "manifest":
         return remote.manifest(job["name"], job["revision"])
     if operation == "object":
@@ -196,7 +225,9 @@ def _merge(name, source, base, at, preview=False, note="", require_job=None):
 
 _OWNER = {
     "stats": remote.stats,
-    "workers": queue.workers,
+    "workers": lambda: queue.workers(presence=True),
+    "job.batch": queue.mobile_batch,
+    "job.batchStatus": queue.batch_status,
     "workspace.list": remote.list_workspaces,
     "workspace.missing": remote.missing,
     "workspace.create": remote.create,

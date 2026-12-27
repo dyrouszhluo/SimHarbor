@@ -1,12 +1,27 @@
 # Cutleaf · 用真实导出验证移动端 Agent
 
-同一段 8 秒的海岸动画，同一个剪辑目标，分别交给 SwiftUI 和 Android 原生应用完成。你可以直接剪自己的视频，也可以从空白 SwiftUI 工程开始，让 Agent 在预先指定的范围内开发，再由宿主检查运行状态和导出的文件。
+同一段 8 秒海岸动画，分别交给 SwiftUI、Android View 和 ArkUI 三个原生应用剪辑。通过同一版源码，可以对比分割位置、剪辑时间线、调试器停点和实际导出的画面与声音。iOS 和 Android 也能导入自己的素材。
 
-[双端操作录像](../../docs/images/cutleaf.mp4) · [本次实测](../../docs/cutleaf.md) · [Android 独立运行说明](android/README.md) · [校验脚本](tools/acceptance.py)
+[三端实测](../../docs/mobile-workers.md) · [双端操作录像](../../docs/images/cutleaf.mp4) · [双端历史数据](../../docs/cutleaf.md) · [Android 独立运行说明](android/README.md) · [校验脚本](tools/acceptance.py)
 
-![在 SimHarbor 本地网页并排预览 iPhone 和 Android](../../docs/images/cutleaf.png)
+![三台临时设备在同一处完成分割、修剪、黑白滤镜和二倍速](../../docs/images/native-editors.png)
 
-## 启动
+## 在同一批次跑三端
+
+从完整的 SimHarbor 仓库根目录执行。先按[独立部署指南](../../docs/standalone.md)准备各端 SDK、模拟器镜像和 FFmpeg。以下命令允许显示鸿蒙模拟器窗口，也允许在本次新建的模拟器中安装未签名的 Debug HAP。请只对已审核的本地工程使用这些选项。
+
+```sh
+./scripts/sandbox doctor
+./scripts/sandbox up --workers 3
+./scripts/sandbox cutleaf --out ./cutleaf-review \
+  --allow-harmony-window --allow-unsigned-emulator
+```
+
+本机的三个原生 Worker 从 Docker 协调服务取回同一版本，分别构建、启动并调试应用。在 `split` 断点读取调用栈、恢复运行和断开调试器后，执行裁切、滤镜、调参、撤销、变速与导出。成功后打开 `cutleaf-review/index.html` 查看原始截图和同步成片。复跑请换一个新的输出目录。已准备 Maven 快照可加 `--offline`，只约束 Android 依赖解析。完整步骤和差异标准见[三端验收](../../docs/mobile-workers.md)。
+
+默认用 Xcode 跑 XCTest。`--profile bazel` 会构建同一个 iOS 应用并复用磁盘缓存，样例 Bazel 工程没有 XCTest 标签。两种构建都运行 UI 步骤、业务断点和媒体检查。Android 执行 Gradle 单元测试。鸿蒙另有不依赖 SDK 的 [C++ 测试](harmony/Tests/run)，用 `examples/Cutleaf/harmony/Tests/run` 运行。
+
+## 手动操作 iOS 和 Android
 
 以下命令均从 **SimHarbor 仓库根目录** 执行。只下载 Cutleaf 独立源码包时，请使用下方的原生构建方法。要在同一网页操作两台设备，需要完整仓库。
 
@@ -42,15 +57,16 @@
 
 分割、删除和修剪作用于所选片段，最少保留 0.25 秒。修剪的秒数按素材原始时间计算。裁画幅按中心裁切，调色、滤镜、画幅、静音和速度对整条时间线生效。两端都没有持久化草稿。切换素材、重启或跑验收前请保存成片。后续成功导出会替换应用私有的 `Cutleaf.mp4`。
 
-| 能力 | iOS | Android |
-| --- | --- | --- |
-| 播放和编码 | SwiftUI、AVFoundation、Core Image | Java 17、Media3 ExoPlayer、Transformer |
-| 素材 | 单源，至少 0.5 秒。替换清除历史，有编辑时会提示 | 至少 0.25 秒，可替换或追加，最多 32 段 |
-| 撤销 | 最多 100 步 | 最多 60 步，支持撤销导入 |
-| 速度 | 0.5、0.75、1、1.25、1.5、2 倍 | 0.5、0.75、1、1.25、1.5、2 倍 |
-| 画幅 | 原始、16:9、1:1、9:16、4:5 | 16:9、1:1、9:16、4:3 |
-| 导出 | 长边最多 1920，30 fps | 1280×720、720×720、720×1280、960×720，帧率随素材和倍速变化 |
-| 保存 | 应用 Documents、系统分享和照片 | 应用 files、Movies/Cutleaf |
+三个应用都提供 0.5、0.75、1、1.25、1.5、1.75、2 倍速。变速导出时音高随速度变化。iOS 会为选中的有声片段暂存 PCM，按双声道 48 kHz 估算每分钟需要约 11.5 MB，完成或取消后清理。
+
+| 能力 | iOS | Android | HarmonyOS |
+| --- | --- | --- | --- |
+| 播放和编码 | SwiftUI、AVFoundation、Core Image | Java 17、Media3 ExoPlayer、Transformer | ArkUI、Media Kit、N-API、C++ |
+| 素材 | 单源，至少 0.5 秒。替换清除历史，有编辑时会提示 | 至少 0.25 秒，可替换或追加，最多 32 段 | 内置 Coast，最短片段 0.25 秒 |
+| 撤销 | 最多 100 步 | 最多 60 步，支持撤销导入 | 最多 60 步 |
+| 画幅 | 原始、16:9、1:1、9:16、4:5 | 16:9、1:1、9:16、4:3 | 16:9、1:1、9:16、4:3 |
+| 导出 | 长边最多 1920，30 fps | 1280×720、720×720、720×1280、960×720，帧率随素材和倍速变化 | 1280×720、720×720、396×704、960×720，系统编码不可用时使用软件编码 |
+| 保存 | 应用 Documents、系统分享和照片 | 应用 files、Movies/Cutleaf | 应用私有目录，可在应用内回放，Worker 取回成片 |
 
 Android 按每段自己的源范围修剪。分割后向外延伸可能重复相邻片段的内容。iOS 会限制这种延伸。两端切到后台会暂停预览，长时间导出请保持前台。编码能力与设备有关，实测范围见[报告](../../docs/cutleaf.md)。
 
