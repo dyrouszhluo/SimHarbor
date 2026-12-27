@@ -301,6 +301,26 @@ class ArkTests(unittest.TestCase):
         self.connect.assert_not_called()
         self.device.stop.assert_not_called()
 
+    def test_forward_timeout_cleans_only_observed_mapping_without_retrying_writes(self):
+        def slow_ack(*args, timeout):
+            self.assertEqual(timeout, 10)
+            result = self.command(*args, timeout=timeout)
+            if args[0] == "fport" and args[1].startswith("tcp:"):
+                raise Failure("TIMEOUT", "HDC did not acknowledge the forward", 3)
+            return result
+
+        self.device._command.side_effect = slow_ack
+        with self.assertRaises(Failure) as caught:
+            debug.launch(self.device)
+        self.assertEqual(caught.exception.code, "TIMEOUT")
+        calls = [c.args for c in self.device._command.call_args_list]
+        self.assertEqual(sum(a[0] == "fport" and a[1].startswith("tcp:") for a in calls), 1)
+        self.assertEqual(sum(a[:2] == ("fport", "rm") for a in calls), 1)
+        self.assertEqual(sum(a[:3] == ("shell", "aa", "start") for a in calls), 1)
+        self.assertFalse(self.mapping)
+        self.connect.assert_not_called()
+        self.device.stop.assert_called_once()
+
     def test_failed_observation_releases_app_and_mapping_and_drops_diagnostics(self):
         self.messages = STOP + packet(id=5, error={"message": "private"})
         with self.assertRaises(Failure) as caught:

@@ -130,7 +130,7 @@ final class Media {
                 Presentation.LAYOUT_SCALE_TO_FIT_WITH_CROP));
         float[] matrix = project.look().matrix();
         RgbMatrix grade = (timestamp, hdr) -> matrix;
-        effects.add(project.look().filter() == Project.Filter.Mono ? Mono.effect(matrix, grade) : grade);
+        effects.add(project.look().equals(Project.Look.DEFAULT) ? grade : SdrGrade.effect(matrix, grade));
         return effects;
     }
 

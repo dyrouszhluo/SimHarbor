@@ -1,0 +1,392 @@
+{
+  "phase": "verified",
+  "freshDevicesRemoved": true,
+  "nativeTree": {
+    "files": 136,
+    "sha256": "ac28607ad6b04fc3e50af81c2f2749549f4f69f728ecfe1420899ad152415b22"
+  },
+  "durationMs": 552611,
+  "command": "./scripts/cutleaf --cross-check",
+  "sourceSha256": "6d4818ffa6ce7c38079ebafa3c75915a704c5e5096b40cbbe7ce96976b0be1d5",
+  "iosBuild": "xcode",
+  "paired": {
+    "ios": {
+      "phase": "verified",
+      "sha256": "a9d02751190b94fdbdec775a89b191ef9d03f55290b7ccbb6c936a30362fc5aa",
+      "assertions": 15,
+      "tests": 5,
+      "checks": {
+        "h264": true,
+        "visible": true,
+        "duration": true,
+        "ratio": true,
+        "monochrome": true,
+        "motion": true,
+        "aac": true,
+        "audible": true,
+        "sync": true,
+        "composition": true,
+        "motionTiming": true
+      },
+      "media": {
+        "width": 720,
+        "height": 720,
+        "frames": "113",
+        "rotation": 0,
+        "duration": 3.75,
+        "video": "h264",
+        "audio": "aac",
+        "audioDuration": 3.748345,
+        "containerDuration": 3.75,
+        "frameRate": "30/1",
+        "meanChroma": 0.0,
+        "videoStart": 0.0,
+        "spatialCorrelation": 0.9831,
+        "temporalCorrelation": 0.9549
+      }
+    },
+    "android": {
+      "phase": "verified",
+      "sha256": "e1e1ecae1cfdeb8fa2c9447dfccae384798774d3bee3dc5ade98ea15ca9f5703",
+      "assertions": 7,
+      "tests": 27,
+      "checks": {
+        "h264": true,
+        "visible": true,
+        "duration": true,
+        "ratio": true,
+        "monochrome": true,
+        "motion": true,
+        "aac": true,
+        "audible": true,
+        "sync": true,
+        "composition": true,
+        "motionTiming": true
+      },
+      "media": {
+        "width": 720,
+        "height": 720,
+        "frames": "113",
+        "rotation": 0,
+        "duration": 3.75,
+        "video": "h264",
+        "audio": "aac",
+        "audioDuration": 3.75,
+        "containerDuration": 3.75,
+        "frameRate": "452/15",
+        "meanChroma": 0.0,
+        "videoStart": 0.0,
+        "spatialCorrelation": 0.9843,
+        "temporalCorrelation": 0.9609
+      }
+    }
+  },
+  "append": {
+    "cancelPreserved": true,
+    "passed": true,
+    "chroma": [
+      82.55,
+      0.0
+    ],
+    "pickerReopened": false,
+    "inputSHA256": "e1e1ecae1cfdeb8fa2c9447dfccae384798774d3bee3dc5ade98ea15ca9f5703",
+    "outputSHA256": "771bab9564dc2dcb9dcf575360363c0ee5e224aa2257fe704fb42c5f05c36ca0",
+    "portrait": {
+      "width": 720,
+      "height": 1280,
+      "frames": "353",
+      "rotation": -90,
+      "duration": 11.766667,
+      "video": "h264",
+      "audio": null,
+      "audioDuration": 0,
+      "containerDuration": 11.7667,
+      "frameRate": "30/1",
+      "meanChroma": 52.346,
+      "videoStart": 0.0
+    }
+  },
+  "iosToAndroid": {
+    "passed": true,
+    "pickerReopened": false,
+    "inputSHA256": "a9d02751190b94fdbdec775a89b191ef9d03f55290b7ccbb6c936a30362fc5aa",
+    "outputSHA256": "9afa1207d0bc308bf2e33176a3902330aff11f6f29ff9121acbc6fe069325d45",
+    "reedit": {
+      "width": 720,
+      "height": 720,
+      "frames": "113",
+      "rotation": 0,
+      "duration": 7.533333,
+      "video": "h264",
+      "audio": "aac",
+      "audioDuration": 7.503,
+      "containerDuration": 7.5333,
+      "frameRate": "15/1",
+      "meanChroma": 0.0,
+      "videoStart": 0.0,
+      "spatialCorrelation": 0.9989,
+      "temporalCorrelation": 0.9898
+    }
+  },
+  "androidToIos": {
+    "passed": true,
+    "presentationDuration": 23.533333333333335,
+    "inputSHA256": "771bab9564dc2dcb9dcf575360363c0ee5e224aa2257fe704fb42c5f05c36ca0",
+    "outputSHA256": "84b3bd153fda21657da23973b1e8eb679ea48ae115b1d8c71f74b9d15ffb2c5f",
+    "checks": {
+      "h264": true,
+      "visible": true,
+      "duration": true,
+      "ratio": true,
+      "color": true,
+      "silent": true,
+      "motion": true,
+      "composition": true,
+      "motionTiming": true,
+      "presentation": true
+    },
+    "cancelPreserved": true,
+    "savedToPhotos": true,
+    "media": {
+      "width": 720,
+      "height": 900,
+      "frames": "705",
+      "rotation": 0,
+      "duration": 23.5,
+      "video": "h264",
+      "audio": null,
+      "audioDuration": 0,
+      "containerDuration": 23.533333,
+      "frameRate": "30/1",
+      "meanChroma": 50.341,
+      "videoStart": 0.0,
+      "spatialCorrelation": 0.999,
+      "temporalCorrelation": 0.9983
+    },
+    "reimport": {
+      "presentationDuration": 23.533333333333335,
+      "durationMs": 23533,
+      "speedPercent": 100,
+      "parts": 1,
+      "checks": {
+        "h264": true,
+        "visible": true,
+        "duration": true,
+        "ratio": true,
+        "color": true,
+        "silent": true,
+        "motion": true,
+        "composition": true,
+        "motionTiming": true,
+        "presentation": true
+      },
+      "sha256": "333386b46b031d55f3e708e77274146779bcd57b3e103c5a40388fe57faf21c9",
+      "media": {
+        "width": 720,
+        "height": 900,
+        "frames": "705",
+        "rotation": 0,
+        "duration": 23.5,
+        "video": "h264",
+        "audio": null,
+        "audioDuration": 0,
+        "containerDuration": 23.533333,
+        "frameRate": "30/1",
+        "meanChroma": 49.386,
+        "videoStart": 0.0,
+        "spatialCorrelation": 0.9991,
+        "temporalCorrelation": 0.9983
+      }
+    }
+  },
+  "toolSha256": {
+    "android_edits.py": "ab39bd627775e7e4d0d81eebef4a8e4e241a4c139138671dcbb467672823d10e",
+    "movie_clock.py": "bdf025beb12be4e74207174b65b6d84447c89b6821d51b56fb918a8e50e3343f",
+    "ios_edits.py": "517908d7418daf4b39be44388dec475b76f340ccf859450a080923cebb05c974",
+    "interchange.py": "dc615891103d34c074d22692c1d45dc23e4e8e72832f66491a6b6289786c34b8",
+    "acceptance.py": "1eecaba821d44fae3ec130110811fab9cbba5f7caad8b168a1250d27ec709b2f",
+    "showcase.py": "b35fc70db73ff56e3574ad28c6908359181add1c7b02310e9231ad08777ac899",
+    "showcase.html": "c87f9624ea61e11baa1aff1e7a88fa2f4c96653a66972d0df55d29dadefecca9",
+    "simharbor/media_check.py": "1506c757ab4bf10f37744368bf7635de5c337ad3d51a732704afb1f306542e74"
+  },
+  "photosRegression": {
+    "firstAttempt": {
+      "phase": "failed",
+      "stage": "androidToIos",
+      "code": "ASSERTION_FAILED",
+      "expected": {
+        "target": "time.duration",
+        "label": "00:23.50"
+      },
+      "actual": [
+        "00:23.53"
+      ],
+      "durationMs": 591146,
+      "freshDevicesRemoved": true,
+      "androidInputSha256": "16056f0ba6174a454a5c22ce2519a2dae81f7bf5f26942589297551871b40cdd",
+      "iosMovieSha256": "884243023d324f66e4e527d8f1a6e761e826570bca4ba8c50592f6b79789c78d",
+      "ffprobeVideo": {
+        "avg_frame_rate": "30/1",
+        "time_base": "1/600",
+        "start_pts": 0,
+        "duration_ts": 14100,
+        "nb_frames": "705"
+      },
+      "avAssetTrack": {
+        "start": 0,
+        "duration": 14120,
+        "timescale": 600
+      }
+    },
+    "focusedRetry": {
+      "command": "examples/Cutleaf/tools/roundtrip-ios <portrait.mp4>",
+      "phase": "verified",
+      "androidInputSha256": "16056f0ba6174a454a5c22ce2519a2dae81f7bf5f26942589297551871b40cdd",
+      "iosMovieSha256": "537335c3193ac092aae9ea0aa15cf7104f8eacc7be705a5d3be26c45745e1c22",
+      "photoReimportSha256": "80b777db2b910b6d58397cfa18ad2cc59780f7d573f54b18d1830baa70264d21",
+      "timelineMs": 23533,
+      "checks": {
+        "h264": true,
+        "visible": true,
+        "duration": true,
+        "ratio": true,
+        "color": true,
+        "silent": true,
+        "motion": true,
+        "composition": true,
+        "motionTiming": true
+      },
+      "videoSamples": 705,
+      "sampleSpan": 23.5,
+      "presentation": 23.533333,
+      "independentReadback": {
+        "mac": {
+          "ffprobe": "n4.4.1",
+          "presentationMs": [
+            23533,
+            23533
+          ],
+          "checksPassed": [
+            true,
+            true
+          ],
+          "reportedContainers": [
+            23.533333,
+            23.533333
+          ],
+          "videoSpans": [
+            23.5,
+            23.5
+          ],
+          "sampleCounts": [
+            705,
+            705
+          ],
+          "composition": [
+            0.999,
+            0.9991
+          ],
+          "motion": [
+            0.9983,
+            0.9983
+          ]
+        },
+        "linux": {
+          "ffprobe": "6.1.1-3ubuntu5",
+          "presentationMs": [
+            23533,
+            23533
+          ],
+          "checksPassed": [
+            true,
+            true
+          ],
+          "reportedContainers": [
+            23.5,
+            23.5
+          ],
+          "videoSpans": [
+            23.5,
+            23.5
+          ],
+          "sampleCounts": [
+            705,
+            705
+          ],
+          "composition": [
+            0.999,
+            0.9991
+          ],
+          "motion": [
+            0.9983,
+            0.9983
+          ]
+        }
+      }
+    }
+  },
+  "independentReadback": {
+    "mac": {
+      "ffprobe": "n4.4.1",
+      "presentationMs": [
+        23533,
+        23533
+      ],
+      "checksPassed": [
+        true,
+        true
+      ],
+      "reportedContainers": [
+        23.533333,
+        23.533333
+      ],
+      "videoSpans": [
+        23.5,
+        23.5
+      ],
+      "sampleCounts": [
+        705,
+        705
+      ],
+      "composition": [
+        0.999,
+        0.9991
+      ],
+      "motion": [
+        0.9983,
+        0.9983
+      ]
+    },
+    "linux": {
+      "ffprobe": "6.1.1-3ubuntu5",
+      "presentationMs": [
+        23533,
+        23533
+      ],
+      "checksPassed": [
+        true,
+        true
+      ],
+      "reportedContainers": [
+        23.5,
+        23.5
+      ],
+      "videoSpans": [
+        23.5,
+        23.5
+      ],
+      "sampleCounts": [
+        705,
+        705
+      ],
+      "composition": [
+        0.999,
+        0.9991
+      ],
+      "motion": [
+        0.9983,
+        0.9983
+      ]
+    }
+  }
+}

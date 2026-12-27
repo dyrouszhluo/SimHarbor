@@ -1,6 +1,8 @@
 # Cutleaf 0.2.1 实测报告
 
-本页记录双端版本。后续新增了[鸿蒙编辑器、统一 Worker 调度与三端比较](mobile-workers.md)。
+本页记录双端版本。后续新增了[鸿蒙编辑器、统一 Worker 调度与三端比较](mobile-workers.md)。最新的[三端开发教程](../examples/Cutleaf/SAMPLE.md)可以重放这次从空工程开始的过程，再逐帧复核调色和不同画幅的导出。
+
+要查看当前的双向复剪结果，请看[新一轮实测](../examples/Cutleaf/SAMPLE.md#在另一端接着剪)。下文的 Android 60 fps 属于 0.2.1。新版本按 30 fps 时间网格导出，另有[相册回读的时长差异分析](../examples/Cutleaf/SAMPLE.md#为什么在相册多了-003-秒)。
 
 在同一台 Apple Silicon Mac 上，从空白 SwiftUI 工程完成一个 iOS 视频编辑器，同时为 Android 实现独立客户端。两端使用同一段原创动画和同一个剪辑目标。验证覆盖开发工作区、安装包、调试器、控制台和实际输出的 MP4。
 

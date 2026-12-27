@@ -1,0 +1,1 @@
+{"backend":"jdi-jdwp","state":"stopped","threads":1,"frames":[{"name":"split","file":"Project.java","line":122},{"name":"lambda$toolButton$17"},{"name":"unknown"},{"name":"run"},{"name":"lambda$button$8"},{"name":"onClick"}],"variables":1,"resumed":true,"detached":true,"forwardRemoved":true}

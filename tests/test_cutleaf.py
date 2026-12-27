@@ -3,6 +3,7 @@
 import hashlib
 import os
 import runpy
+import struct
 import sys
 from pathlib import Path
 from unittest.mock import Mock, patch
@@ -197,6 +198,73 @@ class PhotosPickerTests(Case):
         self.assertEqual(self.timecode(11.733333 * 2), "00:23.47")
         self.assertEqual(self.timecode(11.75 * 2), "00:23.50")
 
+    def test_photos_displays_the_movie_edit_even_when_its_last_sample_ends_earlier(self):
+        # The real 353-frame Android splice was slowed to a 706-tick edit by
+        # AVFoundation. Its MP4 has 705 video samples and one 14,120/600 s edit.
+        expected = 2 * 353 / 30
+        media = {"audio": None, "videoStart": 0, "duration": 23.5, "containerDuration": 23.533333}
+        timeline = ios_edits.photo_timeline(media, expected, 14120 / 600)
+        self.assertEqual(self.timecode(timeline), "00:23.53")
+        self.assertEqual(int(timeline * 1000 + 0.5), 23533)
+        self.assertEqual(self.timecode(media["duration"]), "00:23.50")
+        same = {**media, "containerDuration": 23.5}
+        self.assertEqual(ios_edits.photo_timeline(same, 23.5, 23.5), 23.5)
+        self.assertEqual(ios_edits.photo_timeline(same, expected, 14120 / 600), timeline)
+        self.raises("MEDIA_MISMATCH", ios_edits.photo_timeline, same, expected, 23.5)
+        for mutation in (
+            {"duration": 23.466667},
+            {"duration": 23.566667},
+            {"containerDuration": 23.51},
+            {"duration": 23.6, "containerDuration": 23.6},
+            {"audio": "aac"},
+            {"videoStart": 1 / 30},
+        ):
+            with self.subTest(mutation=mutation):
+                self.raises("MEDIA_MISMATCH", ios_edits.photo_timeline, {**media, **mutation}, expected, timeline)
+
+    def test_movie_clock_reads_both_header_versions_and_rejects_conflicting_edits(self):
+        def atom(name, data):
+            return struct.pack(">I4s", len(data) + 8, name) + data
+
+        def video(version=0, *, scale=600, track=14120, edit=14120, start=20, count=1, rate=65536):
+            header = struct.pack(">I", version << 24)
+            times = header + bytes(16 if version else 8)
+            mvhd = atom(b"mvhd", times + struct.pack(">IQ" if version else ">II", scale, 14120))
+            tkhd = atom(b"tkhd", times + bytes(8) + struct.pack(">Q" if version else ">I", track))
+            if edit is not None:
+                data = struct.pack(">IQqI" if version else ">IIiI", count, edit, start, rate)
+                tkhd += atom(b"edts", atom(b"elst", header + data))
+            return atom(b"moov", mvhd + atom(b"trak", tkhd))
+
+        file = self.root / "edited.mp4"
+        for valid in (
+            video(),
+            video(1),
+            video(edit=None),
+            struct.pack(">I4sQ", 1, b"mdat", 20) + b"moov" + video(),
+            video() + struct.pack(">I4s", 0, b"mdat"),
+        ):
+            file.write_bytes(valid)
+            self.assertEqual(ios_edits.presentation(file), 14120 / 600)
+        for invalid in (
+            video(2),
+            video(track=14100),
+            video(edit=14100),
+            video(count=2),
+            video(start=-1),
+            video(rate=0),
+            video(scale=0),
+            video() + video(),
+            atom(b"moof", b"") + video(),
+            video()[:-1],
+            atom(b"moov", struct.pack(">I4s", 32, b"mvhd")) + video(),
+            atom(b"moov", atom(b"mvhd", b"") + atom(b"trak", atom(b"tkhd", b""))),
+            atom(b"free", b"") * 129 + video(),
+            struct.pack(">I4sQ", 1, b"free", 2) + video(),
+        ):
+            file.write_bytes(invalid)
+            self.raises("INVALID_MEDIA", ios_edits.presentation, file)
+
     def test_refuse_ambiguous_or_incomplete_picker(self):
         for nodes in (
             [self.original],
@@ -212,6 +280,13 @@ class PhotosPickerTests(Case):
 
 
 class ProjectTests(Case):
+    def test_seed_and_xcode_run_identical_editor_tests(self):
+        sample = Path(__file__).resolve().parents[1] / "examples/Cutleaf"
+        target = "Tests/CutleafUITests.swift"
+        self.assertEqual((sample / target).read_bytes(), (sample / "ios" / target).read_bytes())
+        project = sample / "ios/Cutleaf.xcodeproj/project.pbxproj"
+        self.assertIn(f"path = {target};", project.read_text())
+
     def test_publish_never_replaces_a_target_created_during_staging(self):
         for kind in ("directory", "file", "dangling", "link"):
             with self.subTest(kind=kind):
@@ -275,6 +350,21 @@ class ProjectTests(Case):
         self.assertEqual(
             (target / "Tests/CutleafUITests.swift").read_bytes(),
             (example / "Tests/CutleafUITests.swift").read_bytes(),
+        )
+        # The task must be solvable without an out-of-scope edit, even when
+        # the reference app gains dependencies such as simulator probes.
+        task = parse_json((target / "Tasks/edit.json").read_bytes())
+        finished = example / "ios"
+        self.assertEqual(task["editable"], ["Sources/App.swift"])
+        self.assertEqual(len(task["creatable"]), 4)
+        source = target / "Sources"
+        for name in task["creatable"]:
+            self.assertFalse((target / name).exists())
+        for name in task["editable"] + task["creatable"]:
+            copy(finished / name, target / name)
+        self.assertEqual(
+            {f.name: f.read_bytes() for f in source.glob("*.swift")},
+            {f.name: f.read_bytes() for f in (finished / "Sources").glob("*.swift")},
         )
 
     def test_interrupted_delivery_can_retry_and_respects_late_destination(self):

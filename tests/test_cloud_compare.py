@@ -166,6 +166,14 @@ class CompareTests(Case):
     def compare(self):
         return viewer.compare(self.client, self.keys[::-1], self.dest)
 
+    def test_include_confirmed_snapshot_resync_without_private_stream_identity(self):
+        raw = self.client.results[self.keys[0]]["report"]["touchrig"]
+        raw.update(resynced=True, processInstance="private-stream-identity")
+        summary = self.compare()
+        self.assertIs(summary["platforms"]["ios"]["snapshotResynced"], True)
+        self.assertNotIn("snapshotResynced", summary["platforms"]["android"])
+        self.assertNotIn("private-stream-identity", Path(summary["report"]).read_text())
+
     def test_standalone_requires_a_real_split_frame_from_every_platform(self):
         def strict():
             return viewer.compare(self.client, self.keys, self.dest, require_split=True)
@@ -203,6 +211,14 @@ class CompareTests(Case):
         self.assertNotIn("<script>alert", html)
         self.assertNotIn("https://", html)
         self.raises("ALREADY_EXISTS", self.compare)
+
+    def test_same_revision_but_different_crop_suites_cannot_be_compared(self):
+        self.client.specs[self.keys[1]]["suite"] = jobs.AMBER_SUITES["1:1"]
+        self.raises("INVALID_ARGUMENT", self.compare)
+        self.client.specs[self.keys[1]]["suite"] = jobs.CROP_SUITES["4:5"]
+        self.raises("INVALID_ARGUMENT", self.compare)
+        self.assertFalse(self.dest.exists())
+        self.assertFalse(self.check.called)
 
     def test_requires_matching_distinct_job_ids_kinds_revision_and_suite(self):
         self.raises("INVALID_ARGUMENT", viewer.compare, self.client, self.keys[:2], self.dest)
@@ -245,6 +261,24 @@ class CompareTests(Case):
         self.check.return_value = {"passed": True, "checks": CHECKS, "media": dict(MEDIA, audioDuration=3.8)}
         self.raises("INVALID_ARGUMENT", self.compare)
         self.assertFalse(self.dest.exists())
+
+    def test_color_requires_cross_device_and_source_agreement_in_each_channel(self):
+        live = self.compare()
+        platforms, pairs = live["platforms"], live["pairs"]
+        for p in platforms.values():
+            p["referenceRgbMae"] = [12, 8, 4]
+        for pair in pairs:
+            pair["frames"].update(meanRgbMae=[10, 1, 3], peakRgbMae=12)
+        self.assertTrue(viewer.agreement(platforms, pairs, color=True)["passed"])
+        for item, error in (
+            (platforms["android"], {"referenceRgbMae": [1, 12.1, 0]}),
+            (pairs[0]["frames"], {"meanRgbMae": [0, 0, 10.1]}),
+            (pairs[1]["frames"], {"peakRgbMae": 12.01}),
+        ):
+            with patch.dict(item, error):
+                result = viewer.agreement(platforms, pairs, color=True)
+                self.assertFalse(result["passed"])
+                self.assertEqual([k for k, v in result["checks"].items() if not v], ["color"])
 
     def test_agreement_requires_all_six_checks_even_when_every_export_is_valid(self):
         live = self.compare()

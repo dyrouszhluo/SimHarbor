@@ -4,6 +4,7 @@ import os
 from argparse import ArgumentParser
 from concurrent.futures import ThreadPoolExecutor
 from threading import Event
+from types import SimpleNamespace
 from unittest.mock import ANY, Mock, patch
 
 from simharbor import cloud_jobs, cloud_runners, workspace_cli, workspace_store
@@ -12,6 +13,33 @@ from tests.base import Case
 
 
 class StageTests(Case):
+    def test_cutleaf_releases_the_preview_before_xctest_takes_over(self):
+        from simharbor import workspace_native as native
+
+        session = Mock()
+        report, files, order = {}, {}, []
+
+        def call(operation):
+            order.append(operation)
+            return {"run": {"build": {"id": "app"}}, "app.terminate": {}, "test": {"tests": {"passedTests": 5}}}[
+                operation
+            ]
+
+        session.call.side_effect = call
+        args = SimpleNamespace(
+            keep=None, profile="xcode", test=True, suite=cloud_jobs.CUTLEAF, debug=True, touchrig=True
+        )
+        config = {"kind": "xcode", "touchrig": ["runtime"]}
+        with (
+            patch("simharbor.workspace.configure", return_value=config),
+            patch("simharbor.session.provision", return_value=session),
+            patch("simharbor.cloud_cutleaf.ios", side_effect=lambda *a, **kw: order.append("collect")),
+        ):
+            native.ios(self.root, {"runId": "a" * 32}, args, report, files)
+        self.assertEqual(order, ["run", "collect", "app.terminate", "test"])
+        self.assertEqual(report["tests"], {"passedTests": 5})
+        self.assertTrue(report["released"])
+
     def test_observed_worker_denial_fences_the_next_device_even_before_heartbeat(self):
         from simharbor import cloud_worker
         from simharbor import workspace_native as native

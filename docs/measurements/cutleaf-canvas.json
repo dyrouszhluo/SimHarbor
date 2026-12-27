@@ -1,0 +1,2358 @@
+{
+  "revision": "3766eabb63f24a2e8dda3d951e3b52f1",
+  "workspace": "cutleaf-preview",
+  "nativeTree": {
+    "files": 136,
+    "sha256": "ac28607ad6b04fc3e50af81c2f2749549f4f69f728ecfe1420899ad152415b22"
+  },
+  "treeScope": [
+    "ios",
+    "android",
+    "harmony",
+    "Tests",
+    "Media"
+  ],
+  "fingerprintCommand": "python3 -m examples.cloud.recheck --sources",
+  "sourceSha256": "6d4818ffa6ce7c38079ebafa3c75915a704c5e5096b40cbbe7ce96976b0be1d5",
+  "scope": "Local Docker coordinator. Three native macOS workers. Temporary iOS, Android and HarmonyOS emulators. The recorded clip uses generated Coast footage and surf audio.",
+  "iosTemplateReplay": {
+    "task": "Tests/ios-task.json",
+    "frozenDigest": "6b0cfe9a2416896cdc80d56c501ce2b6394d8923f17090283293a689d9475be1",
+    "edits": 5,
+    "before": {
+      "status": "failed",
+      "scenario": "timeline",
+      "assertions": 0,
+      "durationMs": 71189,
+      "failure": {
+        "operation": "ui.wait",
+        "expected": {
+          "target": "time.duration"
+        },
+        "step": 1,
+        "code": "ASSERTION_FAILED"
+      }
+    },
+    "after": {
+      "status": "verified",
+      "scenario": "render",
+      "assertions": 30,
+      "durationMs": 161991,
+      "passedScenarios": 6
+    },
+    "delivered": {
+      "source": "d00d97c54573ea125d3aa11e67a6f885dd9a4f5bcda2405833b785352b7999be",
+      "files": 27
+    }
+  },
+  "inspectJobs": {
+    "canvas": [
+      {
+        "workspace": "canvas-ios",
+        "revision": "eeb4ca9e130540749b56ecb366c14d13",
+        "jobId": "83bd5c45814c4a74b9ecd66477e71530",
+        "phase": "completed",
+        "checks": 12,
+        "matched": 12
+      },
+      {
+        "workspace": "canvas-android",
+        "revision": "e2ea4d3fbd224225b7a12e9f8392804f",
+        "jobId": "fa731816225f486fb4b53ac82b45139d",
+        "phase": "completed",
+        "checks": 12,
+        "matched": 12
+      },
+      {
+        "workspace": "canvas-harmony",
+        "revision": "0cceeea7e93f4248ac105dd54665e143",
+        "jobId": "bd2c53ff099942718bfe6652aac10cd6",
+        "phase": "completed",
+        "checks": 10,
+        "matched": 10
+      }
+    ],
+    "display": [
+      {
+        "workspace": "display-ios",
+        "revision": "a68711b98ef146eb91cb381b414571e7",
+        "jobId": "eb39f0f7bec54075ad33ef9c1cb20a95",
+        "phase": "completed",
+        "checks": 10,
+        "matched": 10
+      },
+      {
+        "workspace": "display-android",
+        "revision": "657dbd31e22c4f209b8e15b7f7763847",
+        "jobId": "c16d38e806934929b828d7d08f53c7a8",
+        "phase": "completed",
+        "checks": 13,
+        "matched": 13
+      },
+      {
+        "workspace": "display-harmony",
+        "revision": "598eb3139dda4d87979f5d04843c4f1d",
+        "jobId": "84f355f46951459ab6c2bcd108f67a74",
+        "phase": "completed",
+        "checks": 11,
+        "matched": 11
+      }
+    ],
+    "grade": [
+      {
+        "workspace": "grade-ark",
+        "revision": "663af4f56df545c5b76a1816278ca71d",
+        "jobId": "adfa8c9850c7468db7157c03cb72d6e6",
+        "phase": "completed",
+        "checks": 16,
+        "matched": 16
+      },
+      {
+        "workspace": "grade-android",
+        "revision": "4ca52599daa54dd99c91b2064c8057fd",
+        "jobId": "aa3f8d2bd6594fc18acb14db0ee80c77",
+        "phase": "completed",
+        "checks": 11,
+        "matched": 11
+      },
+      {
+        "workspace": "grade-ios",
+        "revision": "b47daaf801f34c38889f1cd01872634a",
+        "jobId": "020b356e920541949a82ef2bff65520d",
+        "phase": "completed",
+        "checks": 8,
+        "matched": 8
+      },
+      {
+        "workspace": "grade-native",
+        "revision": "a6ec4afd8adb4e9b814a77b905254d5f",
+        "jobId": "e79c41670f1f40fdba4c238c2011a2a5",
+        "phase": "completed",
+        "checks": 12,
+        "matched": 12
+      },
+      {
+        "workspace": "grade-harmony",
+        "revision": "04436ab7540347489bf85e6b26c30cb6",
+        "jobId": "637599b5022e417aa38068490580fa27",
+        "phase": "completed",
+        "checks": 10,
+        "matched": 10
+      }
+    ],
+    "preview": [
+      {
+        "workspace": "preview-cpp",
+        "revision": "6e37eaee084d41e08aeb8fb674791af2",
+        "jobId": "e1f9e1d624da4290859a7e20e362a503",
+        "phase": "completed",
+        "checks": 12,
+        "matched": 12
+      },
+      {
+        "workspace": "preview-ui",
+        "revision": "f5966a2f5667412c83a3ed5fe1be10c6",
+        "jobId": "2086732ff5df4ed3a409a120d25cb831",
+        "phase": "completed",
+        "checks": 14,
+        "matched": 14
+      },
+      {
+        "workspace": "preview-droid",
+        "revision": "1823d9878fd145268156e3e85a3deb0e",
+        "jobId": "944d7b97d6164abf86bc22c9e2f6cfec",
+        "phase": "completed",
+        "checks": 12,
+        "matched": 12
+      }
+    ]
+  },
+  "workspaceMerge": {
+    "target": "cutleaf-canvas",
+    "base": "aa0fd1e6136c433abca4cd0378d81700",
+    "revision": "3d967d3acc794307804164c4c63165e3",
+    "requiredJobs": [
+      "82ab26edd6ad472a8430a6c17a5af52f",
+      "53ea2e2acac142ea877807bb2afff481",
+      "6c13491885bb4f87bf1f3de749f2cf3c",
+      "d926ee3e08ea4abf850872005f01f399",
+      "68f0c653851d44ff98324b9a7be51746",
+      "398ffce68f3e499eba9e7ed3aa564a4d"
+    ],
+    "paths": [
+      "android/app/src/main/java/dev/simharbor/cutleaf/EditorActivity.java",
+      "android/app/src/main/java/dev/simharbor/cutleaf/SdrGrade.java",
+      "android/app/src/test/java/dev/simharbor/cutleaf/SdrGradeTest.java",
+      "harmony/Tests/edits.cpp",
+      "harmony/entry/src/main/cpp/CMakeLists.txt",
+      "harmony/entry/src/main/cpp/binding.cpp",
+      "harmony/entry/src/main/cpp/edits.h",
+      "harmony/entry/src/main/cpp/types/libcutleaf/Index.d.ts",
+      "harmony/entry/src/main/ets/media/Still.ets",
+      "harmony/entry/src/main/ets/pages/Index.ets"
+    ],
+    "checkoutMatchesTestedWorkspace": true,
+    "checkoutFiles": 151
+  },
+  "uiOnly": {
+    "iosReplay": {
+      "workspace": "edit-demo-ios",
+      "revision": "a26ae0e1c63f43f4afbae34f93935380",
+      "batchId": "948ec126673945b393d6208806d322b8",
+      "specs": [
+        "ios-crop.json"
+      ],
+      "platforms": {
+        "ios": {
+          "jobId": "e2b3d722879b4397b68d290e2545c9dc",
+          "phase": "completed",
+          "elapsedMs": 221373,
+          "flow": {
+            "assertions": 7,
+            "steps": 15
+          },
+          "builder": "xcode",
+          "tests": {
+            "failedTests": 0,
+            "passedTests": 5,
+            "skippedTests": 0,
+            "totalTestCount": 5
+          },
+          "released": true,
+          "debug": {
+            "backend": "lldb-dap",
+            "frames": 16,
+            "resumed": true,
+            "detached": true
+          }
+        }
+      }
+    },
+    "crop": {
+      "workspace": "cutleaf-shared",
+      "revision": "62d27509dfad4dd7ac174879ebbc72b3",
+      "batchId": "a9096eb6e0094c749bd887b1ea69e8cd",
+      "specs": [
+        "ios-crop.json",
+        "android-crop.json",
+        "harmony-crop.json"
+      ],
+      "platforms": {
+        "ios": {
+          "jobId": "babfb8b59d594abcacb85413ee78659e",
+          "phase": "completed",
+          "elapsedMs": 214880,
+          "flow": {
+            "assertions": 7,
+            "steps": 15
+          },
+          "builder": "xcode",
+          "tests": {
+            "failedTests": 0,
+            "passedTests": 5,
+            "skippedTests": 0,
+            "totalTestCount": 5
+          },
+          "released": true,
+          "debug": {
+            "backend": "lldb-dap",
+            "frames": 16,
+            "resumed": true,
+            "detached": true
+          }
+        },
+        "android": {
+          "jobId": "80c29f8ae7a0488d917fc35e106f32ce",
+          "phase": "completed",
+          "elapsedMs": 292631,
+          "flow": {
+            "assertions": 7,
+            "steps": 15
+          },
+          "builder": "gradle",
+          "tests": {
+            "errors": 0,
+            "failures": 0,
+            "skipped": 0,
+            "tests": 25
+          },
+          "released": true,
+          "debug": {
+            "backend": "jdi-jdwp",
+            "frames": 8,
+            "resumed": true,
+            "detached": true
+          }
+        },
+        "harmony": {
+          "jobId": "3025923529d64859b42ea225c8f390fb",
+          "phase": "completed",
+          "elapsedMs": 257608,
+          "flow": {
+            "assertions": 7,
+            "steps": 15
+          },
+          "builder": "hvigor",
+          "released": true,
+          "debug": {
+            "backend": "ark-cdp",
+            "frames": 1,
+            "resumed": true,
+            "detached": true
+          }
+        }
+      }
+    },
+    "grade": {
+      "workspace": "cutleaf-shared",
+      "revision": "62d27509dfad4dd7ac174879ebbc72b3",
+      "batchId": "9d7de6fcd1164f75ae527f60aa9b749f",
+      "specs": [
+        "ios-grade.json",
+        "android-grade.json",
+        "harmony-grade.json"
+      ],
+      "platforms": {
+        "ios": {
+          "jobId": "19447bdf207b4374bff73777b448c58f",
+          "phase": "completed",
+          "elapsedMs": 151044,
+          "flow": {
+            "assertions": 9,
+            "steps": 31
+          },
+          "builder": "xcode",
+          "released": true,
+          "debug": {
+            "backend": "lldb-dap",
+            "frames": 16,
+            "resumed": true,
+            "detached": true
+          }
+        },
+        "android": {
+          "jobId": "c3f4cf2d126048cbbeab2ede018b3a88",
+          "phase": "completed",
+          "elapsedMs": 308000,
+          "flow": {
+            "assertions": 9,
+            "steps": 29
+          },
+          "builder": "gradle",
+          "released": true,
+          "debug": {
+            "backend": "jdi-jdwp",
+            "frames": 8,
+            "resumed": true,
+            "detached": true
+          }
+        },
+        "harmony": {
+          "jobId": "51f5ec4d7a404d9e94881486536ab695",
+          "phase": "completed",
+          "elapsedMs": 328152,
+          "flow": {
+            "assertions": 10,
+            "steps": 32
+          },
+          "builder": "hvigor",
+          "released": true,
+          "debug": {
+            "backend": "ark-cdp",
+            "frames": 1,
+            "resumed": true,
+            "detached": true
+          }
+        }
+      }
+    },
+    "pausedPreview": {
+      "workspace": "cutleaf-preview",
+      "revision": "3766eabb63f24a2e8dda3d951e3b52f1",
+      "batchId": "0e14e218cef941ac8f9e6b89963af36c",
+      "specs": [
+        "harmony-still.json",
+        "android-grade.json"
+      ],
+      "platforms": {
+        "android": {
+          "jobId": "53ea2e2acac142ea877807bb2afff481",
+          "phase": "completed",
+          "elapsedMs": 361475,
+          "flow": {
+            "assertions": 9,
+            "steps": 29
+          },
+          "builder": "gradle",
+          "released": true,
+          "debug": {
+            "backend": "jdi-jdwp",
+            "frames": 8,
+            "resumed": true,
+            "detached": true
+          }
+        },
+        "harmony": {
+          "jobId": "6c13491885bb4f87bf1f3de749f2cf3c",
+          "phase": "completed",
+          "elapsedMs": 241420,
+          "flow": {
+            "assertions": 11,
+            "steps": 30
+          },
+          "builder": "hvigor",
+          "released": true,
+          "debug": {
+            "backend": "ark-cdp",
+            "frames": 1,
+            "resumed": true,
+            "detached": true
+          }
+        }
+      }
+    }
+  },
+  "incompleteBatches": [
+    {
+      "batchId": "befb03160b2f4e41a215618c2c8816b3",
+      "revision": "3766eabb63f24a2e8dda3d951e3b52f1",
+      "crop": "9:16",
+      "look": "Mono",
+      "deviceLimit": 2,
+      "platforms": {
+        "ios": {
+          "jobId": "dc9e73b1e5284c14a4f70f744825ec2f",
+          "phase": "blocked",
+          "stage": "export",
+          "error": "STREAM_UNAVAILABLE"
+        },
+        "android": {
+          "jobId": "4c33670fab4f4906abe87e6a7729a676",
+          "phase": "verified",
+          "released": true
+        },
+        "harmony": {
+          "jobId": "3c6e20b7bc4b410ab590088e443532dd",
+          "phase": "verified",
+          "released": true
+        }
+      }
+    },
+    {
+      "batchId": "d911297243544a8b8f76a0fc023daa64",
+      "revision": "3766eabb63f24a2e8dda3d951e3b52f1",
+      "crop": "9:16",
+      "look": "Mono",
+      "deviceLimit": 2,
+      "platforms": {
+        "ios": {
+          "jobId": "7df4da171f3c40c59ef9b42552970612",
+          "phase": "blocked",
+          "stage": "debug",
+          "error": "SDK_UNAVAILABLE"
+        },
+        "android": {
+          "jobId": "eeed69e3de734c15940b72ac6c443e48",
+          "phase": "verified",
+          "released": true
+        },
+        "harmony": {
+          "jobId": "a7542f711b2c4222b888aa213fec9c6a",
+          "phase": "verified",
+          "released": true
+        }
+      }
+    }
+  ],
+  "limits": {
+    "framesPerMovie": 113,
+    "minLumaCorrelation": 0.98,
+    "maxLumaMae": 10,
+    "maxPtsDeltaMs": 1,
+    "maxAbsAudioLagMs": 50,
+    "maxMeanRgbMae": 10,
+    "maxPeakRgbMae": 12,
+    "maxReferenceRgbMae": 12
+  },
+  "mediaRuns": {
+    "amber": {
+      "batchId": "50600d7c2128427fb468a97c05e916ec",
+      "crop": "4:5",
+      "look": "Amber",
+      "agreement": {
+        "passed": true,
+        "checks": {
+          "preview": true,
+          "cadence": true,
+          "timing": true,
+          "picture": true,
+          "level": true,
+          "sound": true,
+          "color": true
+        }
+      },
+      "deviceLimit": 2,
+      "commonJobSeconds": 284.812,
+      "platforms": {
+        "ios": {
+          "phase": "verified",
+          "released": true,
+          "deviceWaitSec": 0,
+          "jobId": "d926ee3e08ea4abf850872005f01f399",
+          "builder": "xcode",
+          "attempt": 1,
+          "tests": {
+            "failedTests": 0,
+            "passedTests": 5,
+            "skippedTests": 0,
+            "totalTestCount": 5
+          },
+          "elapsedMs": 284788,
+          "flow": {
+            "steps": 40,
+            "assertions": 16
+          },
+          "debug": {
+            "backend": "lldb-dap",
+            "detached": true,
+            "frames": 24,
+            "resumed": true,
+            "top": {
+              "name": "split",
+              "file": "Editor.swift",
+              "line": 331
+            },
+            "variables": 5
+          },
+          "state": {
+            "brightness": 10,
+            "contrast": -10,
+            "cropRatioMilli": 800,
+            "durationMs": 3750,
+            "filter": "Amber",
+            "mono": false,
+            "parts": 2,
+            "saturation": 20,
+            "speedPercent": 200,
+            "square": false
+          },
+          "sha256": "faa8caf22fea752b13e5c5609c821651b273d92973beb8fd95d562123d4ad8f3",
+          "sound": {
+            "audioLagMs": 0,
+            "envelopeCorrelation": 0.9939,
+            "leadingSilenceMs": 1,
+            "longestSilenceMs": 1
+          },
+          "speedMs": 4571,
+          "referenceRgbMae": [
+            4.833896,
+            5.115922,
+            1.694469
+          ],
+          "sdkSnapshot": {
+            "seq": 19,
+            "fresh": true,
+            "waitMs": 499
+          },
+          "checksPassed": 11,
+          "monitor": {
+            "sourceChroma": 80.854,
+            "timelineChroma": 51.14,
+            "sourceRange": 192,
+            "timelineRange": 148,
+            "clipChroma": [
+              31.989,
+              47.218
+            ],
+            "sourceRedBlue": [
+              -18.75,
+              17.906,
+              -14.878
+            ],
+            "timelineRedBlue": [
+              30.189,
+              23.915,
+              32.213
+            ],
+            "filmstrip": true,
+            "passed": true
+          },
+          "frames": {
+            "count": 113,
+            "maxGridDeltaMs": 0.0
+          },
+          "media": {
+            "width": 576,
+            "height": 720,
+            "duration": 3.75,
+            "frameRate": "30/1",
+            "audioDuration": 3.748345,
+            "containerDuration": 3.75,
+            "audio": "aac",
+            "video": "h264"
+          },
+          "movieBytes": 2055520
+        },
+        "android": {
+          "phase": "verified",
+          "released": true,
+          "deviceWaitSec": 195.065,
+          "jobId": "68f0c653851d44ff98324b9a7be51746",
+          "builder": "gradle",
+          "attempt": 1,
+          "tests": {
+            "errors": 0,
+            "failures": 0,
+            "skipped": 0,
+            "tests": 27
+          },
+          "elapsedMs": 437701,
+          "flow": {
+            "steps": 37,
+            "assertions": 15
+          },
+          "debug": {
+            "backend": "jdi-jdwp",
+            "detached": true,
+            "frames": 6,
+            "resumed": true,
+            "top": {
+              "name": "split",
+              "file": "Project.java",
+              "line": 122
+            },
+            "variables": 1
+          },
+          "state": {
+            "brightness": 10,
+            "contrast": -10,
+            "cropRatioMilli": 800,
+            "durationMs": 3750,
+            "filter": "Amber",
+            "mono": false,
+            "parts": 2,
+            "saturation": 20,
+            "speedPercent": 200,
+            "square": false
+          },
+          "sha256": "95825fe9b0e658d17322f0215c2fa137d3731e75796e7269ef46b17239698e50",
+          "sound": {
+            "audioLagMs": 0,
+            "envelopeCorrelation": 0.9938,
+            "leadingSilenceMs": 0,
+            "longestSilenceMs": 6
+          },
+          "speedMs": 4571,
+          "referenceRgbMae": [
+            2.56938,
+            1.595437,
+            2.236128
+          ],
+          "sdkSnapshot": {
+            "seq": 18,
+            "fresh": true,
+            "waitMs": 51
+          },
+          "checksPassed": 11,
+          "monitor": {
+            "sourceChroma": 80.418,
+            "timelineChroma": 50.324,
+            "sourceRange": 198,
+            "timelineRange": 151,
+            "clipChroma": [
+              28.208,
+              44.308
+            ],
+            "sourceRedBlue": [
+              -19.688,
+              -12.803,
+              -44.757
+            ],
+            "timelineRedBlue": [
+              28.535,
+              12.104,
+              19.0
+            ],
+            "filmstrip": true,
+            "passed": true
+          },
+          "frames": {
+            "count": 113,
+            "maxGridDeltaMs": 0.0
+          },
+          "media": {
+            "width": 576,
+            "height": 720,
+            "duration": 3.75,
+            "frameRate": "452/15",
+            "audioDuration": 3.75,
+            "containerDuration": 3.75,
+            "audio": "aac",
+            "video": "h264"
+          },
+          "movieBytes": 1210536
+        },
+        "harmony": {
+          "phase": "verified",
+          "released": true,
+          "deviceWaitSec": 0,
+          "jobId": "398ffce68f3e499eba9e7ed3aa564a4d",
+          "builder": "hvigor",
+          "attempt": 1,
+          "elapsedMs": 350893,
+          "flow": {
+            "steps": 41,
+            "assertions": 17
+          },
+          "debug": {
+            "backend": "ark-cdp",
+            "detached": true,
+            "frames": 5,
+            "resumed": true,
+            "top": {
+              "name": "split",
+              "file": "Project.ets",
+              "line": 104
+            },
+            "variables": 1
+          },
+          "state": {
+            "brightness": 10,
+            "contrast": -10,
+            "cropRatioMilli": 800,
+            "durationMs": 3750,
+            "filter": "Amber",
+            "mono": false,
+            "parts": 2,
+            "saturation": 20,
+            "speedPercent": 200,
+            "square": false
+          },
+          "sha256": "10f7cd21cb65bc8b3863963e3c30626cfc6e8dacdf5176214ac35281e705f866",
+          "sound": {
+            "audioLagMs": 0,
+            "envelopeCorrelation": 0.9936,
+            "leadingSilenceMs": 10,
+            "longestSilenceMs": 10
+          },
+          "speedMs": 4571,
+          "referenceRgbMae": [
+            3.307107,
+            2.12864,
+            1.45115
+          ],
+          "checksPassed": 11,
+          "monitor": {
+            "sourceChroma": 86.073,
+            "timelineChroma": 51.227,
+            "sourceRange": 195,
+            "timelineRange": 150,
+            "clipChroma": [
+              48.499,
+              69.687
+            ],
+            "sourceRedBlue": [
+              -23.31,
+              -4.061,
+              -39.201
+            ],
+            "timelineRedBlue": [
+              26.58,
+              38.535,
+              49.341
+            ],
+            "filmstrip": true,
+            "passed": true
+          },
+          "frames": {
+            "count": 113,
+            "maxGridDeltaMs": 0.0
+          },
+          "media": {
+            "width": 576,
+            "height": 720,
+            "duration": 3.75,
+            "frameRate": "452/15",
+            "audioDuration": 3.75,
+            "containerDuration": 3.75,
+            "audio": "aac",
+            "video": "h264"
+          },
+          "movieBytes": 1462093
+        }
+      },
+      "pairs": [
+        {
+          "left": "ios",
+          "right": "android",
+          "videoDeltaMs": 0.0,
+          "audioDeltaMs": 1.65,
+          "rmsDeltaDb": 0.14,
+          "compared": 113,
+          "maxPtsDeltaMs": 0.0,
+          "meanLumaMae": 3.7466,
+          "peakLumaMae": 3.859509,
+          "minLumaCorrelation": 0.994918,
+          "meanRgbMae": [
+            3.7155,
+            4.2181,
+            1.4656
+          ],
+          "peakRgbMae": 4.383301
+        },
+        {
+          "left": "ios",
+          "right": "harmony",
+          "videoDeltaMs": 0.0,
+          "audioDeltaMs": 1.65,
+          "rmsDeltaDb": 0.11,
+          "compared": 113,
+          "maxPtsDeltaMs": 0.0,
+          "meanLumaMae": 2.945,
+          "peakLumaMae": 3.020626,
+          "minLumaCorrelation": 0.997261,
+          "meanRgbMae": [
+            2.682,
+            3.4169,
+            1.5309
+          ],
+          "peakRgbMae": 3.490234
+        },
+        {
+          "left": "android",
+          "right": "harmony",
+          "videoDeltaMs": 0.0,
+          "audioDeltaMs": 0.0,
+          "rmsDeltaDb": 0.03,
+          "compared": 113,
+          "maxPtsDeltaMs": 0.0,
+          "meanLumaMae": 1.2526,
+          "peakLumaMae": 1.308462,
+          "minLumaCorrelation": 0.999117,
+          "meanRgbMae": [
+            1.7772,
+            1.3647,
+            2.2174
+          ],
+          "peakRgbMae": 2.731689
+        }
+      ],
+      "steps": 118,
+      "assertions": 48,
+      "recording": "examples/cloud/replay/index.html"
+    },
+    "16:9": {
+      "batchId": "661497e875e543b79c64f3399f6e5194",
+      "crop": "16:9",
+      "look": "Mono",
+      "agreement": {
+        "passed": true,
+        "checks": {
+          "preview": true,
+          "cadence": true,
+          "timing": true,
+          "picture": true,
+          "level": true,
+          "sound": true
+        }
+      },
+      "deviceLimit": 1,
+      "commonJobSeconds": 241.433,
+      "platforms": {
+        "ios": {
+          "phase": "verified",
+          "released": true,
+          "deviceWaitSec": 0,
+          "jobId": "3fe4a506664f400e83c149d06918377d",
+          "builder": "xcode",
+          "attempt": 1,
+          "tests": {
+            "failedTests": 0,
+            "passedTests": 5,
+            "skippedTests": 0,
+            "totalTestCount": 5
+          },
+          "elapsedMs": 241149,
+          "flow": {
+            "steps": 31,
+            "assertions": 13
+          },
+          "debug": {
+            "backend": "lldb-dap",
+            "detached": true,
+            "frames": 24,
+            "resumed": true,
+            "top": {
+              "name": "split",
+              "file": "Editor.swift",
+              "line": 331
+            },
+            "variables": 5
+          },
+          "state": {
+            "cropRatioMilli": 1778,
+            "durationMs": 3750,
+            "mono": true,
+            "parts": 2,
+            "speedPercent": 200,
+            "square": false
+          },
+          "sha256": "7fccd6beaf7c0b70e87993110355855308967fcd22c6a4c73ca9b2364c31f8d9",
+          "sound": {
+            "audioLagMs": 0,
+            "envelopeCorrelation": 0.9939,
+            "leadingSilenceMs": 1,
+            "longestSilenceMs": 1
+          },
+          "speedMs": 4571,
+          "sdkSnapshot": {
+            "seq": 14,
+            "fresh": true,
+            "waitMs": 438
+          },
+          "checksPassed": 11,
+          "monitor": {
+            "sourceChroma": 80.854,
+            "timelineChroma": 0.0,
+            "sourceRange": 192,
+            "timelineRange": 252,
+            "clipChroma": [
+              2.0,
+              0.0
+            ],
+            "filmstrip": true,
+            "passed": true
+          },
+          "frames": {
+            "count": 113,
+            "maxGridDeltaMs": 0.0
+          },
+          "media": {
+            "width": 1280,
+            "height": 720,
+            "duration": 3.75,
+            "frameRate": "30/1",
+            "audioDuration": 3.748345,
+            "containerDuration": 3.75,
+            "audio": "aac",
+            "video": "h264"
+          },
+          "movieBytes": 4589478
+        },
+        "android": {
+          "phase": "verified",
+          "released": true,
+          "deviceWaitSec": 167.078,
+          "jobId": "683e6e8175324ee98ed22f051599eb8b",
+          "builder": "gradle",
+          "attempt": 1,
+          "tests": {
+            "errors": 0,
+            "failures": 0,
+            "skipped": 0,
+            "tests": 27
+          },
+          "elapsedMs": 370629,
+          "flow": {
+            "steps": 30,
+            "assertions": 12
+          },
+          "debug": {
+            "backend": "jdi-jdwp",
+            "detached": true,
+            "frames": 6,
+            "resumed": true,
+            "top": {
+              "name": "split",
+              "file": "Project.java",
+              "line": 122
+            },
+            "variables": 1
+          },
+          "state": {
+            "cropRatioMilli": 1778,
+            "durationMs": 3750,
+            "mono": true,
+            "parts": 2,
+            "speedPercent": 200,
+            "square": false
+          },
+          "sha256": "ddbdec0e27b5d8cc482e8b56c5b2728410f4079524073d769dc74d1796c8d8b2",
+          "sound": {
+            "audioLagMs": 0,
+            "envelopeCorrelation": 0.9938,
+            "leadingSilenceMs": 0,
+            "longestSilenceMs": 6
+          },
+          "speedMs": 4571,
+          "sdkSnapshot": {
+            "seq": 13,
+            "fresh": true,
+            "waitMs": 40
+          },
+          "checksPassed": 11,
+          "monitor": {
+            "sourceChroma": 80.418,
+            "timelineChroma": 0.0,
+            "sourceRange": 198,
+            "timelineRange": 255,
+            "clipChroma": [
+              4.808,
+              0.0
+            ],
+            "filmstrip": true,
+            "passed": true
+          },
+          "frames": {
+            "count": 113,
+            "maxGridDeltaMs": 0.0
+          },
+          "media": {
+            "width": 1280,
+            "height": 720,
+            "duration": 3.75,
+            "frameRate": "452/15",
+            "audioDuration": 3.75,
+            "containerDuration": 3.75,
+            "audio": "aac",
+            "video": "h264"
+          },
+          "movieBytes": 2144595
+        },
+        "harmony": {
+          "phase": "verified",
+          "released": true,
+          "deviceWaitSec": 337.263,
+          "jobId": "ab1c7165af8a4d7dae529d8309a82ab9",
+          "builder": "hvigor",
+          "attempt": 1,
+          "elapsedMs": 573932,
+          "flow": {
+            "steps": 31,
+            "assertions": 13
+          },
+          "debug": {
+            "backend": "ark-cdp",
+            "detached": true,
+            "frames": 5,
+            "resumed": true,
+            "top": {
+              "name": "split",
+              "file": "Project.ets",
+              "line": 104
+            },
+            "variables": 1
+          },
+          "state": {
+            "cropRatioMilli": 1778,
+            "durationMs": 3750,
+            "mono": true,
+            "parts": 2,
+            "speedPercent": 200,
+            "square": false
+          },
+          "sha256": "b1a7f3bf35a772dbd3f863bc68e62184a3041f16f0dffdb319803fc0d6d16531",
+          "sound": {
+            "audioLagMs": 0,
+            "envelopeCorrelation": 0.9936,
+            "leadingSilenceMs": 10,
+            "longestSilenceMs": 10
+          },
+          "speedMs": 4571,
+          "checksPassed": 11,
+          "monitor": {
+            "sourceChroma": 86.073,
+            "timelineChroma": 0.0,
+            "sourceRange": 195,
+            "timelineRange": 252,
+            "clipChroma": [
+              2.728,
+              0.0
+            ],
+            "filmstrip": true,
+            "passed": true
+          },
+          "frames": {
+            "count": 113,
+            "maxGridDeltaMs": 0.0
+          },
+          "media": {
+            "width": 1280,
+            "height": 720,
+            "duration": 3.75,
+            "frameRate": "452/15",
+            "audioDuration": 3.75,
+            "containerDuration": 3.75,
+            "audio": "aac",
+            "video": "h264"
+          },
+          "movieBytes": 1753521
+        }
+      },
+      "pairs": [
+        {
+          "left": "ios",
+          "right": "android",
+          "videoDeltaMs": 0.0,
+          "audioDeltaMs": 1.65,
+          "rmsDeltaDb": 0.14,
+          "compared": 113,
+          "maxPtsDeltaMs": 0.0,
+          "meanLumaMae": 5.309,
+          "peakLumaMae": 5.482666,
+          "minLumaCorrelation": 0.996984
+        },
+        {
+          "left": "ios",
+          "right": "harmony",
+          "videoDeltaMs": 0.0,
+          "audioDeltaMs": 1.65,
+          "rmsDeltaDb": 0.11,
+          "compared": 113,
+          "maxPtsDeltaMs": 0.0,
+          "meanLumaMae": 0.3602,
+          "peakLumaMae": 0.547607,
+          "minLumaCorrelation": 0.99991
+        },
+        {
+          "left": "android",
+          "right": "harmony",
+          "videoDeltaMs": 0.0,
+          "audioDeltaMs": 0.0,
+          "rmsDeltaDb": 0.03,
+          "compared": 113,
+          "maxPtsDeltaMs": 0.0,
+          "meanLumaMae": 5.2208,
+          "peakLumaMae": 5.490723,
+          "minLumaCorrelation": 0.997052
+        }
+      ],
+      "steps": 92,
+      "assertions": 38
+    },
+    "4:3": {
+      "batchId": "d6221f32ae2d43a5bfcbdf0af84b6449",
+      "crop": "4:3",
+      "look": "Mono",
+      "agreement": {
+        "passed": true,
+        "checks": {
+          "preview": true,
+          "cadence": true,
+          "timing": true,
+          "picture": true,
+          "level": true,
+          "sound": true
+        }
+      },
+      "deviceLimit": 1,
+      "commonJobSeconds": 237.211,
+      "platforms": {
+        "ios": {
+          "phase": "verified",
+          "released": true,
+          "deviceWaitSec": 0,
+          "jobId": "5ad26aa76ee849ea92baaa7153545558",
+          "builder": "xcode",
+          "attempt": 1,
+          "tests": {
+            "failedTests": 0,
+            "passedTests": 5,
+            "skippedTests": 0,
+            "totalTestCount": 5
+          },
+          "elapsedMs": 237152,
+          "flow": {
+            "steps": 31,
+            "assertions": 13
+          },
+          "debug": {
+            "backend": "lldb-dap",
+            "detached": true,
+            "frames": 24,
+            "resumed": true,
+            "top": {
+              "name": "split",
+              "file": "Editor.swift",
+              "line": 331
+            },
+            "variables": 5
+          },
+          "state": {
+            "cropRatioMilli": 1333,
+            "durationMs": 3750,
+            "mono": true,
+            "parts": 2,
+            "speedPercent": 200,
+            "square": false
+          },
+          "sha256": "5592b32c79dfccd744d6094ea891fedc6d6c97db508db3c124b469d493be60cb",
+          "sound": {
+            "audioLagMs": 0,
+            "envelopeCorrelation": 0.9939,
+            "leadingSilenceMs": 1,
+            "longestSilenceMs": 1
+          },
+          "speedMs": 4571,
+          "sdkSnapshot": {
+            "seq": 15,
+            "fresh": true,
+            "waitMs": 427
+          },
+          "checksPassed": 11,
+          "monitor": {
+            "sourceChroma": 80.854,
+            "timelineChroma": 0.0,
+            "sourceRange": 192,
+            "timelineRange": 251,
+            "clipChroma": [
+              2.0,
+              0.0
+            ],
+            "filmstrip": true,
+            "passed": true
+          },
+          "frames": {
+            "count": 113,
+            "maxGridDeltaMs": 0.0
+          },
+          "media": {
+            "width": 960,
+            "height": 720,
+            "duration": 3.75,
+            "frameRate": "30/1",
+            "audioDuration": 3.748345,
+            "containerDuration": 3.75,
+            "audio": "aac",
+            "video": "h264"
+          },
+          "movieBytes": 3247152
+        },
+        "android": {
+          "phase": "verified",
+          "released": true,
+          "deviceWaitSec": 165.396,
+          "jobId": "1e47832adc6d45e3809f65e9c510771b",
+          "builder": "gradle",
+          "attempt": 1,
+          "tests": {
+            "errors": 0,
+            "failures": 0,
+            "skipped": 0,
+            "tests": 27
+          },
+          "elapsedMs": 360909,
+          "flow": {
+            "steps": 30,
+            "assertions": 12
+          },
+          "debug": {
+            "backend": "jdi-jdwp",
+            "detached": true,
+            "frames": 6,
+            "resumed": true,
+            "top": {
+              "name": "split",
+              "file": "Project.java",
+              "line": 122
+            },
+            "variables": 1
+          },
+          "state": {
+            "cropRatioMilli": 1333,
+            "durationMs": 3750,
+            "mono": true,
+            "parts": 2,
+            "speedPercent": 200,
+            "square": false
+          },
+          "sha256": "4302614dd3a2921c63c4e86d590a6e5b6c670f078ca30268dc4fcc99d2ac8083",
+          "sound": {
+            "audioLagMs": 0,
+            "envelopeCorrelation": 0.9938,
+            "leadingSilenceMs": 0,
+            "longestSilenceMs": 6
+          },
+          "speedMs": 4571,
+          "sdkSnapshot": {
+            "seq": 14,
+            "fresh": true,
+            "waitMs": 54
+          },
+          "checksPassed": 11,
+          "monitor": {
+            "sourceChroma": 80.418,
+            "timelineChroma": 0.0,
+            "sourceRange": 198,
+            "timelineRange": 255,
+            "clipChroma": [
+              4.808,
+              0.0
+            ],
+            "filmstrip": true,
+            "passed": true
+          },
+          "frames": {
+            "count": 113,
+            "maxGridDeltaMs": 0.0
+          },
+          "media": {
+            "width": 960,
+            "height": 720,
+            "duration": 3.75,
+            "frameRate": "452/15",
+            "audioDuration": 3.75,
+            "containerDuration": 3.75,
+            "audio": "aac",
+            "video": "h264"
+          },
+          "movieBytes": 1746491
+        },
+        "harmony": {
+          "phase": "verified",
+          "released": true,
+          "deviceWaitSec": 331.902,
+          "jobId": "359afc9502e94613ab8c144721311f34",
+          "builder": "hvigor",
+          "attempt": 1,
+          "elapsedMs": 557577,
+          "flow": {
+            "steps": 31,
+            "assertions": 13
+          },
+          "debug": {
+            "backend": "ark-cdp",
+            "detached": true,
+            "frames": 5,
+            "resumed": true,
+            "top": {
+              "name": "split",
+              "file": "Project.ets",
+              "line": 104
+            },
+            "variables": 1
+          },
+          "state": {
+            "cropRatioMilli": 1333,
+            "durationMs": 3750,
+            "mono": true,
+            "parts": 2,
+            "speedPercent": 200,
+            "square": false
+          },
+          "sha256": "df6d49c70de4bf3f055f22d4b0e4ee6d59f85035401ad623ca071a170185ceca",
+          "sound": {
+            "audioLagMs": 0,
+            "envelopeCorrelation": 0.9936,
+            "leadingSilenceMs": 10,
+            "longestSilenceMs": 10
+          },
+          "speedMs": 4571,
+          "checksPassed": 11,
+          "monitor": {
+            "sourceChroma": 86.073,
+            "timelineChroma": 0.0,
+            "sourceRange": 195,
+            "timelineRange": 253,
+            "clipChroma": [
+              2.728,
+              0.0
+            ],
+            "filmstrip": true,
+            "passed": true
+          },
+          "frames": {
+            "count": 113,
+            "maxGridDeltaMs": 0.0
+          },
+          "media": {
+            "width": 960,
+            "height": 720,
+            "duration": 3.75,
+            "frameRate": "452/15",
+            "audioDuration": 3.75,
+            "containerDuration": 3.75,
+            "audio": "aac",
+            "video": "h264"
+          },
+          "movieBytes": 1687256
+        }
+      },
+      "pairs": [
+        {
+          "left": "ios",
+          "right": "android",
+          "videoDeltaMs": 0.0,
+          "audioDeltaMs": 1.65,
+          "rmsDeltaDb": 0.14,
+          "compared": 113,
+          "maxPtsDeltaMs": 0.0,
+          "meanLumaMae": 5.3817,
+          "peakLumaMae": 5.545898,
+          "minLumaCorrelation": 0.99587
+        },
+        {
+          "left": "ios",
+          "right": "harmony",
+          "videoDeltaMs": 0.0,
+          "audioDeltaMs": 1.65,
+          "rmsDeltaDb": 0.11,
+          "compared": 113,
+          "maxPtsDeltaMs": 0.0,
+          "meanLumaMae": 0.3772,
+          "peakLumaMae": 0.52832,
+          "minLumaCorrelation": 0.999901
+        },
+        {
+          "left": "android",
+          "right": "harmony",
+          "videoDeltaMs": 0.0,
+          "audioDeltaMs": 0.0,
+          "rmsDeltaDb": 0.03,
+          "compared": 113,
+          "maxPtsDeltaMs": 0.0,
+          "meanLumaMae": 5.2858,
+          "peakLumaMae": 5.569092,
+          "minLumaCorrelation": 0.995976
+        }
+      ],
+      "steps": 92,
+      "assertions": 38
+    },
+    "1:1": {
+      "batchId": "ff1ccbd842754ee78ebf0479bf5ac57f",
+      "crop": "1:1",
+      "look": "Mono",
+      "agreement": {
+        "passed": true,
+        "checks": {
+          "preview": true,
+          "cadence": true,
+          "timing": true,
+          "picture": true,
+          "level": true,
+          "sound": true
+        }
+      },
+      "deviceLimit": 1,
+      "commonJobSeconds": 236.27,
+      "platforms": {
+        "ios": {
+          "phase": "verified",
+          "released": true,
+          "deviceWaitSec": 0,
+          "jobId": "5e44f863aa884eeda8226136a8ba876d",
+          "builder": "xcode",
+          "attempt": 1,
+          "tests": {
+            "failedTests": 0,
+            "passedTests": 5,
+            "skippedTests": 0,
+            "totalTestCount": 5
+          },
+          "elapsedMs": 235910,
+          "flow": {
+            "steps": 31,
+            "assertions": 13
+          },
+          "debug": {
+            "backend": "lldb-dap",
+            "detached": true,
+            "frames": 24,
+            "resumed": true,
+            "top": {
+              "name": "split",
+              "file": "Editor.swift",
+              "line": 331
+            },
+            "variables": 5
+          },
+          "state": {
+            "durationMs": 3750,
+            "mono": true,
+            "parts": 2,
+            "speedPercent": 200,
+            "square": true
+          },
+          "sha256": "8922e59f84cc49877e43939f7fbca5ca6da447cb428441f10a2636b46ddbe599",
+          "sound": {
+            "audioLagMs": 0,
+            "envelopeCorrelation": 0.9939,
+            "leadingSilenceMs": 1,
+            "longestSilenceMs": 1
+          },
+          "speedMs": 4571,
+          "sdkSnapshot": {
+            "seq": 15,
+            "fresh": true,
+            "waitMs": 394
+          },
+          "checksPassed": 11,
+          "monitor": {
+            "sourceChroma": 80.854,
+            "timelineChroma": 0.0,
+            "sourceRange": 192,
+            "timelineRange": 251,
+            "clipChroma": [
+              2.0,
+              0.0
+            ],
+            "filmstrip": true,
+            "passed": true
+          },
+          "frames": {
+            "count": 113,
+            "maxGridDeltaMs": 0.0
+          },
+          "media": {
+            "width": 720,
+            "height": 720,
+            "duration": 3.75,
+            "frameRate": "30/1",
+            "audioDuration": 3.748345,
+            "containerDuration": 3.75,
+            "audio": "aac",
+            "video": "h264"
+          },
+          "movieBytes": 2509689
+        },
+        "android": {
+          "phase": "verified",
+          "released": true,
+          "deviceWaitSec": 353.903,
+          "jobId": "3280301313164826a0854d88a98a641c",
+          "builder": "gradle",
+          "attempt": 1,
+          "tests": {
+            "errors": 0,
+            "failures": 0,
+            "skipped": 0,
+            "tests": 27
+          },
+          "elapsedMs": 550041,
+          "flow": {
+            "steps": 30,
+            "assertions": 12
+          },
+          "debug": {
+            "backend": "jdi-jdwp",
+            "detached": true,
+            "frames": 6,
+            "resumed": true,
+            "top": {
+              "name": "split",
+              "file": "Project.java",
+              "line": 122
+            },
+            "variables": 1
+          },
+          "state": {
+            "durationMs": 3750,
+            "mono": true,
+            "parts": 2,
+            "speedPercent": 200,
+            "square": true
+          },
+          "sha256": "5c97193c2fda26948374dd4760590eb38b33e0dce54391fa964d60574bd73193",
+          "sound": {
+            "audioLagMs": 0,
+            "envelopeCorrelation": 0.9938,
+            "leadingSilenceMs": 0,
+            "longestSilenceMs": 6
+          },
+          "speedMs": 4571,
+          "sdkSnapshot": {
+            "seq": 14,
+            "fresh": true,
+            "waitMs": 38
+          },
+          "checksPassed": 11,
+          "monitor": {
+            "sourceChroma": 80.418,
+            "timelineChroma": 0.0,
+            "sourceRange": 198,
+            "timelineRange": 255,
+            "clipChroma": [
+              4.808,
+              0.0
+            ],
+            "filmstrip": true,
+            "passed": true
+          },
+          "frames": {
+            "count": 113,
+            "maxGridDeltaMs": 0.0
+          },
+          "media": {
+            "width": 720,
+            "height": 720,
+            "duration": 3.75,
+            "frameRate": "452/15",
+            "audioDuration": 3.75,
+            "containerDuration": 3.75,
+            "audio": "aac",
+            "video": "h264"
+          },
+          "movieBytes": 1429149
+        },
+        "harmony": {
+          "phase": "verified",
+          "released": true,
+          "deviceWaitSec": 207.695,
+          "jobId": "c58854279eaf448d93a66db9265a8061",
+          "builder": "hvigor",
+          "attempt": 1,
+          "elapsedMs": 428943,
+          "flow": {
+            "steps": 31,
+            "assertions": 13
+          },
+          "debug": {
+            "backend": "ark-cdp",
+            "detached": true,
+            "frames": 5,
+            "resumed": true,
+            "top": {
+              "name": "split",
+              "file": "Project.ets",
+              "line": 104
+            },
+            "variables": 1
+          },
+          "state": {
+            "durationMs": 3750,
+            "mono": true,
+            "parts": 2,
+            "speedPercent": 200,
+            "square": true
+          },
+          "sha256": "ebc5b2e32a8d5031c38995a32cf564d7c79cd6feac6a8a6541ca4093a3c990f4",
+          "sound": {
+            "audioLagMs": 0,
+            "envelopeCorrelation": 0.9936,
+            "leadingSilenceMs": 10,
+            "longestSilenceMs": 10
+          },
+          "speedMs": 4571,
+          "checksPassed": 11,
+          "monitor": {
+            "sourceChroma": 86.073,
+            "timelineChroma": 0.0,
+            "sourceRange": 195,
+            "timelineRange": 253,
+            "clipChroma": [
+              2.728,
+              0.0
+            ],
+            "filmstrip": true,
+            "passed": true
+          },
+          "frames": {
+            "count": 113,
+            "maxGridDeltaMs": 0.0
+          },
+          "media": {
+            "width": 720,
+            "height": 720,
+            "duration": 3.75,
+            "frameRate": "452/15",
+            "audioDuration": 3.75,
+            "containerDuration": 3.75,
+            "audio": "aac",
+            "video": "h264"
+          },
+          "movieBytes": 1696282
+        }
+      },
+      "pairs": [
+        {
+          "left": "ios",
+          "right": "android",
+          "videoDeltaMs": 0.0,
+          "audioDeltaMs": 1.65,
+          "rmsDeltaDb": 0.14,
+          "compared": 113,
+          "maxPtsDeltaMs": 0.0,
+          "meanLumaMae": 5.3397,
+          "peakLumaMae": 5.56543,
+          "minLumaCorrelation": 0.995046
+        },
+        {
+          "left": "ios",
+          "right": "harmony",
+          "videoDeltaMs": 0.0,
+          "audioDeltaMs": 1.65,
+          "rmsDeltaDb": 0.11,
+          "compared": 113,
+          "maxPtsDeltaMs": 0.0,
+          "meanLumaMae": 0.3612,
+          "peakLumaMae": 0.563965,
+          "minLumaCorrelation": 0.999885
+        },
+        {
+          "left": "android",
+          "right": "harmony",
+          "videoDeltaMs": 0.0,
+          "audioDeltaMs": 0.0,
+          "rmsDeltaDb": 0.03,
+          "compared": 113,
+          "maxPtsDeltaMs": 0.0,
+          "meanLumaMae": 5.2265,
+          "peakLumaMae": 5.560059,
+          "minLumaCorrelation": 0.9952
+        }
+      ],
+      "steps": 92,
+      "assertions": 38
+    },
+    "4:5": {
+      "batchId": "5dbf453b01804ad0a422464388c5b6f6",
+      "crop": "4:5",
+      "look": "Mono",
+      "agreement": {
+        "passed": true,
+        "checks": {
+          "preview": true,
+          "cadence": true,
+          "timing": true,
+          "picture": true,
+          "level": true,
+          "sound": true
+        }
+      },
+      "deviceLimit": 1,
+      "commonJobSeconds": 243.63,
+      "platforms": {
+        "ios": {
+          "phase": "verified",
+          "released": true,
+          "deviceWaitSec": 0,
+          "jobId": "d3bcd973f0b648b1a7d900dbebb3ba52",
+          "builder": "xcode",
+          "attempt": 1,
+          "tests": {
+            "failedTests": 0,
+            "passedTests": 5,
+            "skippedTests": 0,
+            "totalTestCount": 5
+          },
+          "elapsedMs": 243385,
+          "flow": {
+            "steps": 31,
+            "assertions": 13
+          },
+          "debug": {
+            "backend": "lldb-dap",
+            "detached": true,
+            "frames": 24,
+            "resumed": true,
+            "top": {
+              "name": "split",
+              "file": "Editor.swift",
+              "line": 331
+            },
+            "variables": 5
+          },
+          "state": {
+            "cropRatioMilli": 800,
+            "durationMs": 3750,
+            "mono": true,
+            "parts": 2,
+            "speedPercent": 200,
+            "square": false
+          },
+          "sha256": "6f7611a2b9873dc5b3374ba12894f12846eb1d268ee362bdc7d50acd85188668",
+          "sound": {
+            "audioLagMs": 0,
+            "envelopeCorrelation": 0.9939,
+            "leadingSilenceMs": 1,
+            "longestSilenceMs": 1
+          },
+          "speedMs": 4571,
+          "sdkSnapshot": {
+            "seq": 14,
+            "fresh": true,
+            "waitMs": 458
+          },
+          "checksPassed": 11,
+          "monitor": {
+            "sourceChroma": 80.854,
+            "timelineChroma": 0.0,
+            "sourceRange": 192,
+            "timelineRange": 251,
+            "clipChroma": [
+              2.0,
+              0.0
+            ],
+            "filmstrip": true,
+            "passed": true
+          },
+          "frames": {
+            "count": 113,
+            "maxGridDeltaMs": 0.0
+          },
+          "media": {
+            "width": 576,
+            "height": 720,
+            "duration": 3.75,
+            "frameRate": "30/1",
+            "audioDuration": 3.748345,
+            "containerDuration": 3.75,
+            "audio": "aac",
+            "video": "h264"
+          },
+          "movieBytes": 2095149
+        },
+        "android": {
+          "phase": "verified",
+          "released": true,
+          "deviceWaitSec": 168.086,
+          "jobId": "7ab806180e0649348bd97f19a46883cd",
+          "builder": "gradle",
+          "attempt": 1,
+          "tests": {
+            "errors": 0,
+            "failures": 0,
+            "skipped": 0,
+            "tests": 27
+          },
+          "elapsedMs": 366353,
+          "flow": {
+            "steps": 30,
+            "assertions": 12
+          },
+          "debug": {
+            "backend": "jdi-jdwp",
+            "detached": true,
+            "frames": 6,
+            "resumed": true,
+            "top": {
+              "name": "split",
+              "file": "Project.java",
+              "line": 122
+            },
+            "variables": 1
+          },
+          "state": {
+            "cropRatioMilli": 800,
+            "durationMs": 3750,
+            "mono": true,
+            "parts": 2,
+            "speedPercent": 200,
+            "square": false
+          },
+          "sha256": "97922ea542681db66942bfebd11aad29e4ad357041b7d6479c6b09eeb7ff32f1",
+          "sound": {
+            "audioLagMs": 0,
+            "envelopeCorrelation": 0.9938,
+            "leadingSilenceMs": 0,
+            "longestSilenceMs": 6
+          },
+          "speedMs": 4571,
+          "sdkSnapshot": {
+            "seq": 14,
+            "fresh": true,
+            "waitMs": 52
+          },
+          "checksPassed": 11,
+          "monitor": {
+            "sourceChroma": 80.418,
+            "timelineChroma": 0.0,
+            "sourceRange": 198,
+            "timelineRange": 255,
+            "clipChroma": [
+              4.808,
+              0.0
+            ],
+            "filmstrip": true,
+            "passed": true
+          },
+          "frames": {
+            "count": 113,
+            "maxGridDeltaMs": 0.0
+          },
+          "media": {
+            "width": 576,
+            "height": 720,
+            "duration": 3.75,
+            "frameRate": "452/15",
+            "audioDuration": 3.75,
+            "containerDuration": 3.75,
+            "audio": "aac",
+            "video": "h264"
+          },
+          "movieBytes": 1230682
+        },
+        "harmony": {
+          "phase": "verified",
+          "released": true,
+          "deviceWaitSec": 335.907,
+          "jobId": "f918b47a00184186909dea26ca90db15",
+          "builder": "hvigor",
+          "attempt": 1,
+          "elapsedMs": 568893,
+          "flow": {
+            "steps": 31,
+            "assertions": 13
+          },
+          "debug": {
+            "backend": "ark-cdp",
+            "detached": true,
+            "frames": 5,
+            "resumed": true,
+            "top": {
+              "name": "split",
+              "file": "Project.ets",
+              "line": 104
+            },
+            "variables": 1
+          },
+          "state": {
+            "cropRatioMilli": 800,
+            "durationMs": 3750,
+            "mono": true,
+            "parts": 2,
+            "speedPercent": 200,
+            "square": false
+          },
+          "sha256": "dc92559ffb4b722a217b78237f18d72b1b6fab4b66a1d129b478f2da2584da07",
+          "sound": {
+            "audioLagMs": 0,
+            "envelopeCorrelation": 0.9936,
+            "leadingSilenceMs": 10,
+            "longestSilenceMs": 10
+          },
+          "speedMs": 4571,
+          "checksPassed": 11,
+          "monitor": {
+            "sourceChroma": 86.073,
+            "timelineChroma": 0.0,
+            "sourceRange": 195,
+            "timelineRange": 253,
+            "clipChroma": [
+              2.728,
+              0.0
+            ],
+            "filmstrip": true,
+            "passed": true
+          },
+          "frames": {
+            "count": 113,
+            "maxGridDeltaMs": 0.0
+          },
+          "media": {
+            "width": 576,
+            "height": 720,
+            "duration": 3.75,
+            "frameRate": "452/15",
+            "audioDuration": 3.75,
+            "containerDuration": 3.75,
+            "audio": "aac",
+            "video": "h264"
+          },
+          "movieBytes": 1611332
+        }
+      },
+      "pairs": [
+        {
+          "left": "ios",
+          "right": "android",
+          "videoDeltaMs": 0.0,
+          "audioDeltaMs": 1.65,
+          "rmsDeltaDb": 0.14,
+          "compared": 113,
+          "maxPtsDeltaMs": 0.0,
+          "meanLumaMae": 5.3157,
+          "peakLumaMae": 5.546875,
+          "minLumaCorrelation": 0.994911
+        },
+        {
+          "left": "ios",
+          "right": "harmony",
+          "videoDeltaMs": 0.0,
+          "audioDeltaMs": 1.65,
+          "rmsDeltaDb": 0.11,
+          "compared": 113,
+          "maxPtsDeltaMs": 0.0,
+          "meanLumaMae": 0.3512,
+          "peakLumaMae": 0.532715,
+          "minLumaCorrelation": 0.999885
+        },
+        {
+          "left": "android",
+          "right": "harmony",
+          "videoDeltaMs": 0.0,
+          "audioDeltaMs": 0.0,
+          "rmsDeltaDb": 0.03,
+          "compared": 113,
+          "maxPtsDeltaMs": 0.0,
+          "meanLumaMae": 5.2219,
+          "peakLumaMae": 5.506348,
+          "minLumaCorrelation": 0.995077
+        }
+      ],
+      "steps": 92,
+      "assertions": 38
+    },
+    "9:16": {
+      "batchId": "f7325c19098642d8a168bf91a59c872e",
+      "crop": "9:16",
+      "look": "Mono",
+      "agreement": {
+        "passed": true,
+        "checks": {
+          "preview": true,
+          "cadence": true,
+          "timing": true,
+          "picture": true,
+          "level": true,
+          "sound": true
+        }
+      },
+      "deviceLimit": 1,
+      "commonJobSeconds": 248.794,
+      "platforms": {
+        "ios": {
+          "phase": "verified",
+          "released": true,
+          "deviceWaitSec": 0,
+          "jobId": "b5e8996967c4437d9c3c7e86069e9bef",
+          "builder": "xcode",
+          "attempt": 1,
+          "tests": {
+            "failedTests": 0,
+            "passedTests": 5,
+            "skippedTests": 0,
+            "totalTestCount": 5
+          },
+          "elapsedMs": 248732,
+          "flow": {
+            "steps": 31,
+            "assertions": 13
+          },
+          "debug": {
+            "backend": "lldb-dap",
+            "detached": true,
+            "frames": 24,
+            "resumed": true,
+            "top": {
+              "name": "split",
+              "file": "Editor.swift",
+              "line": 331
+            },
+            "variables": 5
+          },
+          "state": {
+            "cropRatioMilli": 563,
+            "durationMs": 3750,
+            "mono": true,
+            "parts": 2,
+            "speedPercent": 200,
+            "square": false
+          },
+          "sha256": "c766607711236bd9f99291f983c7fe79ec9f66cd8ea7a2cbb0772e69e4798c68",
+          "sound": {
+            "audioLagMs": 0,
+            "envelopeCorrelation": 0.9939,
+            "leadingSilenceMs": 1,
+            "longestSilenceMs": 1
+          },
+          "speedMs": 4571,
+          "sdkSnapshot": {
+            "seq": 15,
+            "fresh": true,
+            "waitMs": 430
+          },
+          "checksPassed": 11,
+          "monitor": {
+            "sourceChroma": 80.854,
+            "timelineChroma": 0.0,
+            "sourceRange": 192,
+            "timelineRange": 255,
+            "clipChroma": [
+              2.0,
+              0.0
+            ],
+            "filmstrip": true,
+            "passed": true
+          },
+          "frames": {
+            "count": 113,
+            "maxGridDeltaMs": 0.0
+          },
+          "media": {
+            "width": 720,
+            "height": 1280,
+            "duration": 3.75,
+            "frameRate": "30/1",
+            "audioDuration": 3.748345,
+            "containerDuration": 3.75,
+            "audio": "aac",
+            "video": "h264"
+          },
+          "movieBytes": 2825968
+        },
+        "android": {
+          "phase": "verified",
+          "released": true,
+          "deviceWaitSec": 376.943,
+          "jobId": "689442678a74460d9689c0134336bf95",
+          "builder": "gradle",
+          "attempt": 1,
+          "tests": {
+            "errors": 0,
+            "failures": 0,
+            "skipped": 0,
+            "tests": 27
+          },
+          "elapsedMs": 574793,
+          "flow": {
+            "steps": 30,
+            "assertions": 12
+          },
+          "debug": {
+            "backend": "jdi-jdwp",
+            "detached": true,
+            "frames": 6,
+            "resumed": true,
+            "top": {
+              "name": "split",
+              "file": "Project.java",
+              "line": 122
+            },
+            "variables": 1
+          },
+          "state": {
+            "cropRatioMilli": 563,
+            "durationMs": 3750,
+            "mono": true,
+            "parts": 2,
+            "speedPercent": 200,
+            "square": false
+          },
+          "sha256": "1f4bcfa0b43e3762493960182ba313300493b8077b0c67fc89ba0c7a02665db4",
+          "sound": {
+            "audioLagMs": 0,
+            "envelopeCorrelation": 0.9938,
+            "leadingSilenceMs": 0,
+            "longestSilenceMs": 6
+          },
+          "speedMs": 4571,
+          "sdkSnapshot": {
+            "seq": 14,
+            "fresh": true,
+            "waitMs": 30
+          },
+          "checksPassed": 11,
+          "monitor": {
+            "sourceChroma": 80.418,
+            "timelineChroma": 0.0,
+            "sourceRange": 198,
+            "timelineRange": 255,
+            "clipChroma": [
+              4.808,
+              0.0
+            ],
+            "filmstrip": true,
+            "passed": true
+          },
+          "frames": {
+            "count": 113,
+            "maxGridDeltaMs": 0.0
+          },
+          "media": {
+            "width": 720,
+            "height": 1280,
+            "duration": 3.75,
+            "frameRate": "452/15",
+            "audioDuration": 3.75,
+            "containerDuration": 3.75,
+            "audio": "aac",
+            "video": "h264"
+          },
+          "movieBytes": 2158190
+        },
+        "harmony": {
+          "phase": "verified",
+          "released": true,
+          "deviceWaitSec": 218.643,
+          "jobId": "eef495074fbb4011979a814edeb92aee",
+          "builder": "hvigor",
+          "attempt": 1,
+          "elapsedMs": 450748,
+          "flow": {
+            "steps": 31,
+            "assertions": 13
+          },
+          "debug": {
+            "backend": "ark-cdp",
+            "detached": true,
+            "frames": 5,
+            "resumed": true,
+            "top": {
+              "name": "split",
+              "file": "Project.ets",
+              "line": 104
+            },
+            "variables": 1
+          },
+          "state": {
+            "cropRatioMilli": 563,
+            "durationMs": 3750,
+            "mono": true,
+            "parts": 2,
+            "speedPercent": 200,
+            "square": false
+          },
+          "sha256": "822571dc50c204f7e078b7c0d5a3a5676c57546fdb53a4605ee7ff271886b0b0",
+          "sound": {
+            "audioLagMs": 0,
+            "envelopeCorrelation": 0.9936,
+            "leadingSilenceMs": 10,
+            "longestSilenceMs": 10
+          },
+          "speedMs": 4571,
+          "checksPassed": 11,
+          "monitor": {
+            "sourceChroma": 86.073,
+            "timelineChroma": 0.0,
+            "sourceRange": 195,
+            "timelineRange": 255,
+            "clipChroma": [
+              2.728,
+              0.0
+            ],
+            "filmstrip": true,
+            "passed": true
+          },
+          "frames": {
+            "count": 113,
+            "maxGridDeltaMs": 0.0
+          },
+          "media": {
+            "width": 720,
+            "height": 1280,
+            "duration": 3.75,
+            "frameRate": "452/15",
+            "audioDuration": 3.75,
+            "containerDuration": 3.75,
+            "audio": "aac",
+            "video": "h264"
+          },
+          "movieBytes": 1618570
+        }
+      },
+      "pairs": [
+        {
+          "left": "ios",
+          "right": "android",
+          "videoDeltaMs": 0.0,
+          "audioDeltaMs": 1.65,
+          "rmsDeltaDb": 0.14,
+          "compared": 113,
+          "maxPtsDeltaMs": 0.0,
+          "meanLumaMae": 5.2474,
+          "peakLumaMae": 5.556641,
+          "minLumaCorrelation": 0.994689
+        },
+        {
+          "left": "ios",
+          "right": "harmony",
+          "videoDeltaMs": 0.0,
+          "audioDeltaMs": 1.65,
+          "rmsDeltaDb": 0.11,
+          "compared": 113,
+          "maxPtsDeltaMs": 0.0,
+          "meanLumaMae": 0.2968,
+          "peakLumaMae": 0.574951,
+          "minLumaCorrelation": 0.999847
+        },
+        {
+          "left": "android",
+          "right": "harmony",
+          "videoDeltaMs": 0.0,
+          "audioDeltaMs": 0.0,
+          "rmsDeltaDb": 0.03,
+          "compared": 113,
+          "maxPtsDeltaMs": 0.0,
+          "meanLumaMae": 5.1688,
+          "peakLumaMae": 5.42627,
+          "minLumaCorrelation": 0.994888
+        }
+      ],
+      "steps": 92,
+      "assertions": 38
+    }
+  },
+  "dockerRecovery": {
+    "scope": "Local restore to a new Docker volume on the same engine. Counts include earlier development runs in the isolated lab.",
+    "backupBytes": 153115212,
+    "backupDigestVerified": true,
+    "counts": {
+      "objects": 505,
+      "revisions": 72,
+      "merge_parents": 27,
+      "branches": 44,
+      "runs": 101,
+      "cloud_workers": 72,
+      "cloud_jobs": 101,
+      "cloud_events": 1010
+    },
+    "requeued": 0,
+    "blockedOnRestore": 0,
+    "inspectionWorkers": 0,
+    "mode": "collect",
+    "batches": 5,
+    "jobsWithIdenticalEventHistories": 15,
+    "identicalReportFiles": 118,
+    "manifestEncoding": "SHA-256 of the sorted JSON object mapping relative POSIX file paths to lowercase SHA-256, UTF-8 with no whitespace.",
+    "reportTreeSha256": "9ce1ee6365bba91495df237f3fe2d5485e4b9556ff357ff3a6f49c24229216ea"
+  },
+  "offlineRecheck": {
+    "os": "Ubuntu 24.04",
+    "ffmpeg": "6.1.1",
+    "network": false,
+    "recordedRevision": "3766eabb63f24a2e8dda3d951e3b52f1",
+    "verifiedArtifacts": 108,
+    "decodedFrames": 2034,
+    "exports": {
+      "amber": {
+        "minLumaCorrelation": 0.994918,
+        "peakLumaMae": 3.859509,
+        "maxAudioLagMs": 0,
+        "peakRgbMae": 4.383301,
+        "passed": true
+      },
+      "16:9": {
+        "minLumaCorrelation": 0.996984,
+        "peakLumaMae": 5.490723,
+        "maxAudioLagMs": 0,
+        "passed": true
+      },
+      "4:3": {
+        "minLumaCorrelation": 0.99587,
+        "peakLumaMae": 5.569092,
+        "maxAudioLagMs": 0,
+        "passed": true
+      },
+      "1:1": {
+        "minLumaCorrelation": 0.995046,
+        "peakLumaMae": 5.56543,
+        "maxAudioLagMs": 0,
+        "passed": true
+      },
+      "4:5": {
+        "minLumaCorrelation": 0.994911,
+        "peakLumaMae": 5.546875,
+        "maxAudioLagMs": 0,
+        "passed": true
+      },
+      "9:16": {
+        "minLumaCorrelation": 0.994689,
+        "peakLumaMae": 5.556641,
+        "maxAudioLagMs": 0,
+        "passed": true
+      }
+    }
+  }
+}

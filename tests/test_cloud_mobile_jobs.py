@@ -167,12 +167,89 @@ class MobileJobTests(Case):
         self.assertEqual(jobs.validate(dict(suite("android"), module="app")), jobs.validate(suite("android")))
         self.raises("INVALID_ARGUMENT", jobs.validate, dict(suite("android"), module="mobile"))
 
+    def test_extra_color_observations_must_agree_even_for_square_exports(self):
+        for kind in PLATFORMS:
+            _, files = receipt(kind)
+            observed = parse_json(files["state.json"] if kind == "harmony" else files["touchrig.json"])
+            state = observed if kind == "harmony" else observed["storage"]
+            legacy = jobs.check_state(kind, state)
+            state.update(contrast=0, saturation=0, filter="Mono", cropRatioMilli=1000)
+            self.assertEqual(jobs.check_state(kind, state), legacy)
+            for changed in ({"filter": "Fade"}, {"contrast": False}, {"saturation": 20}, {"cropRatioMilli": 800}):
+                self.raises("INVALID_ARGUMENT", jobs.check_state, kind, {**state, **changed})
+
+    def test_color_suite_requires_actual_amber_levels_and_color_media(self):
+        for kind in PLATFORMS:
+            name = jobs.AMBER_SUITES["1:1"]
+            spec = jobs.validate(dict(suite(kind), suite=name))
+            report, files = receipt(kind)
+            key = "state.json" if kind == "harmony" else "touchrig.json"
+            original = parse_json(files[key])
+            state = original if kind == "harmony" else original["storage"]
+            if kind != "android":
+                state["mono"] = 0 if kind == "ios" else False
+            state.update(filter="Amber", brightness=10, contrast=-10, saturation=20, cropRatioMilli=1000)
+            if kind != "harmony":
+                report["touchrig"]["fields"] = sorted(state)
+            files[key] = data(original)
+            accepted = report["acceptance"]
+            accepted.update(suite=name, state=jobs.check_state(kind, state, name))
+            self.raises("INVALID_ARGUMENT", jobs.validate_result, spec, report, files)
+            accepted["checks"]["color"] = accepted["checks"].pop("monochrome")
+            jobs.validate_result(spec, report, files)
+            for field in ("filter", "brightness", "contrast", "saturation", "cropRatioMilli"):
+                with patch.dict(state, {field: 0}):
+                    self.raises("INVALID_ARGUMENT", jobs.check_state, kind, state, name)
+                with patch.dict(state):
+                    del state[field]
+                    self.raises("INVALID_ARGUMENT", jobs.check_state, kind, state, name)
+
+    def test_canvas_preset_is_bound_to_observation_and_exact_output_dimensions(self):
+        for kind in PLATFORMS:
+            for ratio, width, height, milli in (
+                ("4:3", 960, 720, 1333),
+                ("4:5", 576, 720, 800),
+                ("9:16", 720, 1280, 563),
+                ("16:9", 1280, 720, 1778),
+            ):
+                with self.subTest(kind=kind, ratio=ratio):
+                    name = jobs.CROP_SUITES[ratio]
+                    spec = jobs.validate(dict(suite(kind), suite=name))
+                    report, files = receipt(kind)
+                    accepted = report["acceptance"]
+                    accepted["suite"] = name
+                    accepted["state"].update(square=False, cropRatioMilli=milli)
+                    accepted["media"].update(width=width, height=height)
+                    key = "state.json" if kind == "harmony" else "touchrig.json"
+                    original = parse_json(files[key])
+                    storage = original if kind == "harmony" else original["storage"]
+                    storage.update(square=0 if kind == "ios" else False, cropRatioMilli=milli)
+                    if kind != "harmony":
+                        report["touchrig"]["fields"] = sorted(storage)
+                    files[key] = data(original)
+                    jobs.validate_result(spec, report, files)
+                    self.raises(
+                        "INVALID_ARGUMENT", jobs.validate_result, jobs.validate(suite(kind)), report, files
+                    )
+                    for invalid in (width + 1, width / 2, float(width)):
+                        accepted["media"]["width"] = invalid
+                        self.raises("INVALID_ARGUMENT", jobs.validate_result, spec, report, files)
+                    accepted["media"]["width"] = width
+                    accepted["media"]["height"] = height - 1
+                    self.raises("INVALID_ARGUMENT", jobs.validate_result, spec, report, files)
+                    accepted["media"]["height"] = height
+                    for invalid in (1000, 562, None, True, float(milli)):
+                        storage["cropRatioMilli"] = invalid
+                        files[key] = data(original)
+                        self.raises("INVALID_ARGUMENT", jobs.validate_result, spec, report, files)
+
     def test_only_native_jobs_can_request_a_fixed_probe_and_suite(self):
         for kind in PLATFORMS:
             spec = suite(kind)
             self.assertTrue(jobs.validate(spec)["debug"])
             changes = [
                 {"suite": "custom"},
+                {"suite": ["cutleaf-v1"]},
                 {"steps": STEPS},
                 {"subdir": "other"},
                 {"package": "dev.other.app"},

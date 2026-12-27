@@ -101,7 +101,11 @@ def wait_for(state, op, args):
             ][:14]
             expected = {k: v for k, v in args.items() if k != "timeoutMs"}
         else:
-            data = runtime.sdk(state, "runtime", paused=lambda: require_running(debug(state)))
+            # RuntimeKit may need a fresh main-thread heartbeat after LLDB
+            # resumes. Let the read use the caller's remaining budget instead
+            # of failing at the SDK's default five seconds during that wait.
+            remaining = max(0.001, min(60, deadline - time.monotonic()))
+            data = runtime.sdk(state, "runtime", timeout=remaining, paused=lambda: require_running(debug(state)))
             expected = args["where"]
             actual = {k: read_path(data, k) for k in expected}
             if all(type(actual[k]) is type(v) and actual[k] == v for k, v in expected.items()):

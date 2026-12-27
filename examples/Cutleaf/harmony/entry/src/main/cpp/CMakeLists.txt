@@ -13,6 +13,8 @@ add_library(cutleaf SHARED binding.cpp export.cpp minih264.c "${AVC_HEADER}")
 target_include_directories(cutleaf PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")
 target_compile_features(cutleaf PRIVATE cxx_std_17)
 target_compile_options(cutleaf PRIVATE -fexceptions -Wall -Wextra)
+# The pixel loops also run on software-only emulators during debug exports.
+set_source_files_properties(binding.cpp export.cpp PROPERTIES COMPILE_OPTIONS "-O3")
 set_source_files_properties(minih264.c PROPERTIES COMPILE_OPTIONS "-O3;-fno-strict-aliasing")
 target_link_libraries(cutleaf PRIVATE
     libace_napi.z.so libhilog_ndk.z.so

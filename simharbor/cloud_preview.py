@@ -20,7 +20,7 @@ def _sample(path):
 
 
 def _region(width, height, rgb, xs, ys):
-    chroma, light = [], []
+    chroma, light, balance = [], [], []
     for j in ys:
         y = j * height // 1000
         for i in xs:
@@ -29,21 +29,38 @@ def _region(width, height, rgb, xs, ys):
             pixel = rgb[offset : offset + 3]
             chroma.append(max(pixel) - min(pixel))
             light.append(sum(pixel) // 3)
-    return round(sum(chroma) / len(chroma), 3), max(light) - min(light)
+            balance.append(pixel[0] - pixel[2])
+    return round(sum(chroma) / len(chroma), 3), max(light) - min(light), round(sum(balance) / len(balance), 3)
 
 
-def analyze(directory):
-    (color, before), *original = _sample(directory / "screen.png")
-    (mono, after), *clips = _sample(directory / "timeline.png")
+def analyze(directory, *, mono=True):
+    (color, before, cool), *original = _sample(directory / "screen.png")
+    (graded, after, warm), *clips = _sample(directory / "timeline.png")
     # Dimmed clips are composited onto a blue-grey panel, adding up to
     # five levels of chroma on the emulators even for fully grey pixels.
-    filmstrip = all(c >= 20 and m <= 8 and min(a, b) >= 32 for (c, a), (m, b) in zip(original, clips))
+    # An unfiltered Coast frame is colorful too. Amber must warm the
+    # monitor. A dimmed thumbnail can already contain the red lighthouse,
+    # so allow a substantial loss of chroma instead of a second red shift.
+    monitor = graded <= 5 if mono else graded >= 8 and warm >= 8 and warm - cool >= 12
+    filmstrip = all(
+        c >= 20 and min(a, b) >= 32 and (m <= 8 if mono else m >= 8 and y >= 8 and (y - x >= 8 or c - m >= 12))
+        for (c, a, x), (m, b, y) in zip(original, clips)
+    )
+    balance = (
+        {}
+        if mono
+        else {
+            "sourceRedBlue": [cool, *(p[2] for p in original)],
+            "timelineRedBlue": [warm, *(p[2] for p in clips)],
+        }
+    )
     return {
         "sourceChroma": color,
-        "timelineChroma": mono,
+        "timelineChroma": graded,
         "sourceRange": before,
         "timelineRange": after,
-        "clipChroma": [c for c, _ in clips],
+        "clipChroma": [p[0] for p in clips],
+        **balance,
         "filmstrip": filmstrip,
-        "passed": color >= 20 and mono <= 5 and min(before, after) >= 32 and filmstrip,
+        "passed": color >= 20 and monitor and min(before, after) >= 32 and filmstrip,
     }

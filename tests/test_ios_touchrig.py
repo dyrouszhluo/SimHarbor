@@ -191,6 +191,43 @@ class IOSStreamTests(Case):
             with self.assertRaises(OSError):
                 socket.create_connection(("127.0.0.1", endpoint), 1)
 
+    def test_current_state_after_history_rollover_requires_exact_cursor_confirmation(self):
+        from simharbor import workspace_native
+
+        runtime.launch(self.state)
+        self.connect()
+        for i in range(2, 69):
+            update = snapshot("detail")
+            update["storage"]["count"] = i
+            self.send(type="state", seq=i, snapshot=update)
+        wait_for(lambda: self.broker.touchrig.stream.status()["seq"] == 68)
+
+        def read():
+            return self.call("stream", operation="snapshot")
+
+        def changes(cursor):
+            return self.call("stream", operation="changes", **cursor)
+
+        self.assertTrue(read()["gap"])
+        self.assertTrue(changes({"after": 1, "processInstance": INSTANCE})["gap"])
+        self.raises("STREAM_UNAVAILABLE", workspace_native.observe, {}, {}, read)
+        report, files = {}, {}
+        workspace_native.observe(report, files, read, changes=changes)
+        self.assertTrue(report["touchrig"]["resynced"])
+        self.assertEqual(report["touchrig"]["seq"], 68)
+        self.assertEqual(json.loads(files["touchrig.json"])["storage"], {"count": 68})
+        self.assertTrue(changes({"after": 1, "processInstance": INSTANCE})["gap"])
+
+    def test_expired_resume_wait_has_specific_diagnostics(self):
+        runtime.launch(self.state)
+        launch = self.broker.touchrig
+        with patch.object(launch.stream, "status", return_value={"state": "stale", "staleReason": "resuming"}):
+            with self.assertRaisesRegex(Failure, "after debugger resume"):
+                launch.ready(0)
+        with patch.object(launch.stream, "status", return_value={"state": "disconnected"}):
+            with self.assertRaisesRegex(Failure, "did not reconnect"):
+                launch.ready(0)
+
     def test_runtime_actions_and_persisted_timeline(self):
         runtime.launch(self.state)
         self.connect()

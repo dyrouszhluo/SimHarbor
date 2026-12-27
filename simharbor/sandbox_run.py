@@ -29,6 +29,8 @@ def register(actions):
     run.add_argument("--expect", help="require the SHA-256 from sandbox check before uploading a local project")
     case = actions.add_parser("cutleaf", help="Verify Cutleaf on three native devices and compare exports")
     case.add_argument("--profile", choices=("xcode", "bazel"), default="xcode", help="iOS builder")
+    case.add_argument("--crop", choices=tuple(cloud_jobs.CROP_SUITES), default="1:1", help="Coast center crop")
+    case.add_argument("--look", choices=tuple(cloud_jobs.LOOKS), default="mono", help="Cutleaf grading recipe")
     for parser in (run, case):
         parser.add_argument("--offline", action="store_true", help="require a prepared Android Maven snapshot")
         parser.add_argument("--workspace", help="use an existing Workspace together with --at")
@@ -65,7 +67,7 @@ def _specs(args):
     if args.action == "cutleaf":
         bundle = "dev.simharbor.cutleaf"
         return {
-            k: dict(kind=k, subdir=k, suite=cloud_jobs.CUTLEAF, debug=True, **fields)
+            k: dict(kind=k, subdir=k, suite=cloud_jobs.LOOKS[args.look][args.crop], debug=True, **fields)
             for k, fields in (
                 # Cutleaf declares its XCTest target in the Xcode project only.
                 ("ios", {"profile": args.profile, "touchrig": True, "test": args.profile == "xcode"}),

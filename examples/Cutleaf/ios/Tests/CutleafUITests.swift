@@ -47,6 +47,78 @@ final class CutleafUITests: XCTestCase {
         expectDuration("00:08.00")
     }
 
+    private func assertExportDimensions(_ expected: String, in app: XCUIApplication,
+                                        file: StaticString = #filePath, line: UInt = #line) {
+        let summary = app.staticTexts["export.summary"]
+        guard summary.waitForExistence(timeout: 5) else {
+            XCTFail("Missing export.summary for \(expected)", file: file, line: line)
+            return
+        }
+        let label = summary.label
+        let fields = label.components(separatedBy: "·")
+        guard fields.count == 3 else {
+            XCTFail("Unexpected export summary: \(label)", file: file, line: line)
+            return
+        }
+        XCTAssertEqual(fields[1].trimmingCharacters(in: .whitespacesAndNewlines), expected,
+                       "Observed export summary: \(label)", file: file, line: line)
+    }
+
+    func testClassicCropUndoRedoAndExport() {
+        let app = editor()
+        let elements = app.descendants(matching: .any)
+
+        func expectSelected(_ option: XCUIElement) {
+            let predicate = NSPredicate(format: "selected == true")
+            let update = XCTNSPredicateExpectation(predicate: predicate, object: option)
+            XCTAssertEqual(XCTWaiter.wait(for: [update], timeout: 5), .completed, option.identifier)
+        }
+
+        elements["tool.crop"].tap()
+        for id in ["original", "landscape", "square", "portrait", "feed", "classic"] {
+            let option = elements["crop." + id]
+            let ready = NSPredicate(format: "exists == true AND hittable == true")
+            let update = XCTNSPredicateExpectation(predicate: ready, object: option)
+            XCTAssertEqual(XCTWaiter.wait(for: [update], timeout: 5), .completed, id)
+        }
+
+        let feed = elements["crop.feed"]
+        let classic = elements["crop.classic"]
+        feed.tap()
+        expectSelected(feed)
+        classic.tap()
+        expectSelected(classic)
+        elements["edit.undo"].tap()
+        expectSelected(feed)
+        elements["edit.redo"].tap()
+        expectSelected(classic)
+
+        elements["edit.export"].tap()
+        let done = elements["export.done"]
+        XCTAssertTrue(done.waitForExistence(timeout: 50))
+        assertExportDimensions("960 × 720", in: app)
+        done.tap()
+        XCTAssertTrue(elements["player.play"].waitForExistence(timeout: 7))
+    }
+
+    func testPortraitHDExport() {
+        let app = editor()
+        let elements = app.descendants(matching: .any)
+        elements["tool.crop"].tap()
+        let portrait = elements["crop.portrait"]
+        XCTAssertTrue(portrait.waitForExistence(timeout: 5) && portrait.isHittable)
+        portrait.tap()
+        let selected = XCTNSPredicateExpectation(predicate: NSPredicate(format: "selected == true"), object: portrait)
+        XCTAssertEqual(XCTWaiter.wait(for: [selected], timeout: 5), .completed)
+
+        elements["edit.export"].tap()
+        let done = elements["export.done"]
+        XCTAssertTrue(done.waitForExistence(timeout: 50))
+        assertExportDimensions("720 × 1280", in: app)
+        done.tap()
+        XCTAssertTrue(elements["player.play"].waitForExistence(timeout: 7))
+    }
+
     func testSquareExport() {
         let app = editor()
         let elements = app.descendants(matching: .any)

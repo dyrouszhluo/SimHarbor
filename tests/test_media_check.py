@@ -54,6 +54,20 @@ class MediaTests(Case):
             self.raises("INVALID_ARGUMENT", media.check, "film", ratio="0:0")
             self.raises("INVALID_ARGUMENT", media.check, "film", audio=True, silent=True)
 
+    def test_packet_span_and_container_edit_must_each_match_their_reference(self):
+        info = {**self.info, "duration": 23.5, "containerDuration": 23.533333, "audio": None}
+        with patch.object(media, "probe", return_value=info), patch.object(media, "frames", return_value=movie()):
+            options = {"duration": 23.5, "container_duration": 23.533333, "tolerance": 0.01}
+            self.assertTrue(media.check("silent", **options)["passed"])
+            self.assertFalse(media.check("silent", duration=23.5, tolerance=0.01)["checks"]["duration"])
+            self.assertFalse(media.check("silent", duration=23.533333, tolerance=0.01)["checks"]["duration"])
+            self.assertFalse(media.check("silent", **{**options, "duration": 23.533333})["checks"]["duration"])
+            self.assertFalse(
+                media.check("silent", **{**options, "container_duration": 23.5})["checks"]["duration"]
+            )
+            self.raises("INVALID_ARGUMENT", media.check, "silent", container_duration=23.5)
+            self.raises("INVALID_ARGUMENT", media.check, "silent", duration=23.5, container_duration=float("nan"))
+
     def test_display_dimensions_follow_rotation(self):
         track = {"codec_type": "video", "codec_name": "h264", "duration": "3.75", "width": 1280, "height": 720}
         for extra in ({"tags": {"rotate": "90"}}, {"side_data_list": [{"rotation": -90}]}):

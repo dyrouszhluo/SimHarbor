@@ -91,6 +91,41 @@ public class ProjectTest {
         assertEquals(before, after.trim(true, -500));
     }
 
+    @Test public void canvasSizesPreserveTrimmedSourceAndTiming() {
+        Project trimmed = sample.trim(true, 500).trim(false, -1000).seek(2750).speed(1.25f);
+        assertCanvas(trimmed, Project.Ratio.WIDE, 1280, 720);
+        assertCanvas(trimmed, Project.Ratio.SQUARE, 720, 720);
+        assertCanvas(trimmed, Project.Ratio.PORTRAIT, 720, 1280);
+        assertCanvas(trimmed, Project.Ratio.CLASSIC, 960, 720);
+        assertCanvas(trimmed, Project.Ratio.FEED, 576, 720);
+    }
+
+    private void assertCanvas(Project original, Project.Ratio ratio, int width, int height) {
+        Project cropped = original.crop(ratio);
+        assertEquals(ratio, cropped.ratio());
+        assertEquals(width, cropped.ratio().width);
+        assertEquals(height, cropped.ratio().height);
+        assertEquals(original.clips(), cropped.clips());
+        assertEquals(original.cursor(), cropped.cursor());
+        assertEquals(original.speed(), cropped.speed(), 0f);
+        assertEquals("00:05.20", cropped.time(cropped.duration()));
+        assertEquals("00:02.20", cropped.time(cropped.cursor()));
+    }
+
+    @Test public void feedCropPreservesEditsAndRoundTripsToClassic() {
+        Project classic = sample.split().seek(5250).speed(1.25f).mute()
+                .filter(Project.Filter.Vivid).crop(Project.Ratio.CLASSIC);
+        Project feed = classic.crop(Project.Ratio.FEED);
+        assertEquals("4:5", feed.ratio().label);
+        assertEquals(576, feed.ratio().width);
+        assertEquals(720, feed.ratio().height);
+        assertEquals("4:3", classic.ratio().label);
+        assertEquals(960, classic.ratio().width);
+        assertEquals(720, classic.ratio().height);
+        assertEquals(classic, feed.crop(Project.Ratio.CLASSIC));
+        assertEquals(Project.Ratio.FEED, feed.trim(false, -500).ratio());
+    }
+
     @Test public void appendedClipsRetainGlobalEdits() {
         Project base = sample.crop(Project.Ratio.PORTRAIT).filter(Project.Filter.Fade).speed(.5f);
         Project.Source source = new Project.Source("content://media/video/5", "Portrait", 1100, false);

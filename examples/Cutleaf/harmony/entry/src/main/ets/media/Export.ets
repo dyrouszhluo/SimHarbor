@@ -13,6 +13,8 @@ export interface ExportPlan {
   filter: string;
   brightness: number;
   muted: boolean;
+  contrast: number;
+  saturation: number;
 }
 
 export async function render(context: common.UIAbilityContext, plan: ExportPlan): Promise<string> {
@@ -24,7 +26,7 @@ export async function render(context: common.UIAbilityContext, plan: ExportPlan)
   const source = await context.resourceManager.getRawFd('Coast.mp4');
   try {
     await cutleaf.render(source.fd, source.offset, source.length, output, ranges,
-      plan.crop, plan.filter, plan.brightness, plan.muted);
+      plan.crop, plan.filter, plan.brightness, plan.muted, plan.contrast, plan.saturation);
     return output;
   } finally {
     // A descriptor cleanup failure must not hide the actual render result.

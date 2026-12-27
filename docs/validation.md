@@ -2,7 +2,11 @@
 
 ## 三端原生 Worker 验收
 
-2026-12-27，iOS、Android 和 HarmonyOS 在同一个批次中编译并运行 Cutleaf。三端都在处理分割动作时停在源码断点，导出方形视频后重新解码。详见[操作、未通过的轮次和最终差异](mobile-workers.md)及[测量摘要](measurements/mobile-workers.json)。下文保留早期双端实验当时的范围和结论。
+最新的 [Cutleaf 实例](../examples/Cutleaf/SAMPLE.md#这一次实际跑出了什么)按画幅和滤镜区分批次，保留[每个作业的检查结果和失败记录](measurements/cutleaf-canvas.json)。可先[离线复核三个平台的彩色成片](../examples/Cutleaf/SAMPLE.md#不启动模拟器先看一次验收)，也可以用同一版源码[重跑五种画幅](../examples/Cutleaf/SAMPLE.md#一次复测五种画幅)。
+
+首次三端联调时，iOS、Android 和 HarmonyOS 在同一个批次中编译并运行 Cutleaf。三端都在处理分割动作时停在源码断点，导出方形视频后重新解码。详见[操作、未通过的轮次和最终差异](mobile-workers.md)及[测量摘要](measurements/mobile-workers.json)。下文保留早期双端实验当时的范围和结论。
+
+[双向复剪](../examples/Cutleaf/SAMPLE.md#在另一端接着剪)单独检查 iOS 和 Android 的系统选择器、追加片段、取消导出和相册回读。[本轮记录](measurements/cutleaf-exchange.json)保留了每次交接的文件摘要、播放时间和视频流时长。两套解码器读取同一文件的对照结果见 `independentReadback`。
 
 ## 多个 Agent 协作开发 Cutleaf
 

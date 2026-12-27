@@ -31,6 +31,8 @@ make test
 
 ## Cutleaf 回归
 
+没有设备时，先在仓库根目录运行 `python3 -m examples.cloud.recheck`，核对[彩色录制样例](examples/cloud/replay/index.html)。有 FFmpeg 和 ffprobe 时加 `--decode`。本机有 Chrome 并将 `NODE_PATH` 指到装有 `playwright-core` 的 `node_modules` 目录时，还可以用 `node --test tests/web-cutleaf.mjs` 检查逐帧定位、音轨切换、截图和窄屏布局。回放通过只能说明录制文件符合预期。改动剪辑或渲染逻辑后请按[三端示例](examples/Cutleaf/SAMPLE.md)重新运行原生应用。
+
 需有 [Android 工具链](docs/android.md)、模拟器运行时和本地 FFmpeg。使用临时数据根以免覆盖正在编辑的时间线。Gradle 会在受信任的 Android 工程内写入构建缓存。
 
 ```sh

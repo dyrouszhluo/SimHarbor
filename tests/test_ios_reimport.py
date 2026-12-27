@@ -1,5 +1,6 @@
 """Exercise the Photos round trip without a simulator or an external decoder."""
 
+import struct
 import tempfile
 import unittest
 from pathlib import Path
@@ -56,17 +57,39 @@ class PhotosReimportTests(unittest.TestCase):
             side_effect=lambda box, name, path: {"sha256": "new" if path == self.readback else "old"}
         )
         self.saved = 23.5
+        self.source_duration = 11.75
+        self.timeline = None
+        self.readback_timeline = None
+        self.estimate = None
         self.actual = {}
         self.decoded = frames()
 
     def exercise(self):
+        # Supply actual ISO BMFF clocks. The host still gets the independent
+        # sample and format duration that each version of ffprobe would see.
+        def atom(name, body):
+            return struct.pack(">I4s", len(body) + 8, name) + body
+
+        def headers(seconds):
+            ticks = round(seconds * 600)
+            movie = atom(b"mvhd", bytes(12) + struct.pack(">II", 600, ticks))
+            track = atom(b"tkhd", bytes(20) + struct.pack(">I", ticks))
+            edit = atom(b"elst", struct.pack(">IIIiI", 0, 1, ticks, 20, 65536))
+            return atom(b"moov", movie + atom(b"trak", track + atom(b"edts", edit)))
+
+        self.rendered.write_bytes(headers(self.timeline or self.saved))
+        self.readback.write_bytes(
+            headers(self.readback_timeline or self.timeline or self.actual.get("duration", self.saved))
+        )
+
         def probe(path):
-            duration = 11.75 if path == self.movie else self.saved
+            duration = self.source_duration if path == self.movie else self.saved
             return {
                 "video": "h264",
+                "videoStart": 0,
                 "audio": None,
                 "duration": duration,
-                "containerDuration": duration,
+                "containerDuration": duration if path == self.movie else self.estimate or duration,
                 "width": 720,
                 "height": 1280 if path == self.movie else 900,
                 **(self.actual if path == self.readback else {}),
@@ -83,7 +106,7 @@ class PhotosReimportTests(unittest.TestCase):
             patch.object(media_check, "probe", side_effect=probe),
             patch.object(media_check, "frames", side_effect=decode) as samples,
         ):
-            result = ios_edits.exercise(self.box, self.movie, self.folder, 11.75)
+            result = ios_edits.exercise(self.box, self.movie, self.folder, self.source_duration)
         samples.assert_called_with(self.rendered, self.saved, crop=(4, 5), start=0)
         return result
 
@@ -99,6 +122,7 @@ class PhotosReimportTests(unittest.TestCase):
             result["reimport"],
             {
                 "durationMs": 23500,
+                "presentationDuration": 23.5,
                 "speedPercent": 100,
                 "parts": 1,
                 "sha256": "new",
@@ -106,6 +130,42 @@ class PhotosReimportTests(unittest.TestCase):
                 "media": report["media"],
             },
         )
+
+    def test_photos_tracks_the_edit_while_the_decoder_checks_the_samples(self):
+        self.timeline = 14120 / 600
+        self.source_duration = 353 / 30
+        for self.estimate in (23.533333, 23.5):
+            with self.subTest(format_duration=self.estimate):
+                self.box.call.reset_mock()
+                result = self.exercise()
+                self.assertEqual(result["reimport"]["media"]["duration"], 23.5)
+                self.assertEqual(result["reimport"]["durationMs"], 23533)
+                self.assertEqual(result["reimport"]["presentationDuration"], self.timeline)
+                self.assertTrue(result["reimport"]["checks"]["presentation"])
+                self.box.call.assert_any_call(
+                    "ui.wait", {"target": "time.duration", "timeoutMs": 30000, "label": "00:23.53"}
+                )
+                self.box.call.assert_any_call(
+                    "runtime.wait",
+                    {
+                        "where": {"storage.parts": 1, "storage.durationMs": 23533, "storage.speedPercent": 100},
+                        "timeoutMs": 15000,
+                    },
+                )
+
+    def test_wrong_readback_edit_leaves_a_failed_receipt_even_if_ffprobe_matches(self):
+        self.timeline = 14120 / 600
+        self.source_duration = 353 / 30
+        self.readback_timeline = 23.5
+        with self.assertRaises(Failure) as exc:
+            self.exercise()
+        self.assertEqual(exc.exception.code, "MEDIA_MISMATCH")
+        report = parse_json(self.report.read_bytes())
+        self.assertFalse(report["passed"])
+        self.assertFalse(report["checks"]["presentation"])
+        self.assertTrue(report["checks"]["duration"])
+        self.assertEqual(report["clockError"]["presentationDuration"], 23.5)
+        self.assertEqual(exc.exception.details, report)
 
     def test_stale_or_missing_document_never_reaches_decoder(self):
         for prefix in ([], [None, self.old, self.old]):

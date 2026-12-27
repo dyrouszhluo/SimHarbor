@@ -119,7 +119,7 @@ def collect(client, batch_id: str, out: Path) -> dict:
 
         require(
             set(specs) == set(cloud_jobs.MOBILE)
-            and all(s.get("suite") == cloud_jobs.CUTLEAF and s.get("debug") for s in specs.values()),
+            and all(s.get("suite") in cloud_jobs.CROPS and s.get("debug") for s in specs.values()),
             "three verified Cutleaf jobs with split debugging",
         )
         out.parent.mkdir(parents=True, exist_ok=True)

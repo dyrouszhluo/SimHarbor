@@ -1,0 +1,25 @@
+{
+  "kind": "android",
+  "subdir": "android",
+  "package": "dev.simharbor.cutleaf",
+  "touchrig": true,
+  "test": true,
+  "debug": true,
+  "steps": [
+    {"op":"ui.wait","args":{"target":"player_total","label":"00:08.00","timeoutMs":15000}},
+    {"op":"ui.tap","args":{"target":"tool_crop"}},
+    {"op":"ui.wait","args":{"target":"crop_portrait","timeoutMs":15000}},
+    {"op":"ui.tap","args":{"target":"crop_portrait"}},
+    {"op":"ui.wait","args":{"target":"crop_wide","timeoutMs":15000}},
+    {"op":"ui.tap","args":{"target":"crop_wide"}},
+    {"op":"ui.wait","args":{"target":"crop_square","timeoutMs":15000}},
+    {"op":"ui.tap","args":{"target":"crop_square"}},
+    {"op":"ui.wait","args":{"target":"crop_classic","timeoutMs":15000}},
+    {"op":"ui.tap","args":{"target":"crop_classic"}},
+    {"op":"ui.wait","args":{"target":"crop_feed","timeoutMs":15000}},
+    {"op":"ui.tap","args":{"target":"crop_feed"}},
+    {"op":"ui.tap","args":{"target":"edit_undo"}},
+    {"op":"ui.tap","args":{"target":"edit_redo"}},
+    {"op":"ui.wait","args":{"target":"player_total","label":"00:08.00","timeoutMs":15000}}
+  ]
+}

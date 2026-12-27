@@ -1,0 +1,34 @@
+*{box-sizing:border-box}
+:root{color-scheme:dark;--lime:#d4f962;--text:#f2f5f1;--muted:#acb5b5;--line:#31373a}
+body{background:#101214;color:var(--text);font:15px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;margin:0 auto;max-width:1440px;padding:0 clamp(16px,4vw,64px) 56px}
+p,h1,dl,dd{margin:0}
+a{color:inherit;text-decoration:none}
+header,header p,.strip strong{display:flex;align-items:center;justify-content:space-between}
+header{padding:22px 0;border-bottom:1px solid var(--line);gap:14px;flex-wrap:wrap}
+header p{gap:10px;font-size:18px;font-weight:670;letter-spacing:-.04em}
+header i{width:20px;height:20px;border-radius:11px 0;background:linear-gradient(135deg,var(--lime) 44%,transparent 45% 53%,var(--lime) 54%)}
+header span,small,section p,footer{color:var(--muted)}
+header a,em,strong span{color:var(--lime);font-size:13px;font-style:normal;font-weight:600}
+header a:hover{text-decoration:underline}
+section{padding:42px 0 32px}
+h1{font-size:clamp(26px,4vw,46px);font-weight:650;letter-spacing:-.05em}
+section p{margin:8px 0 16px}
+small{display:inline-block;overflow-wrap:anywhere}
+code{font-family:ui-monospace,monospace;margin-left:6px}
+.strip{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px}
+.strip a{padding:16px;background:#1c1f22;border:1px solid var(--line);border-radius:16px;min-width:0}
+.strip a:is(:focus-visible,:hover){border-color:var(--lime);background:#222721}
+.strip a div{margin:16px 0;display:grid;place-items:center;background:#090b0c;border-radius:10px;overflow:hidden;height:clamp(200px,20vw,295px)}
+video{width:100%;height:100%;min-height:0;object-fit:contain;pointer-events:none}
+.strip strong{font:600 23px/1.2 ui-monospace,monospace}
+.strip b{font:500 15px/1.25 ui-monospace,monospace}
+dl{display:grid;grid-template-columns:auto auto;gap:4px;margin:16px 0;font-size:12px;align-items:baseline}
+dt{color:var(--muted)}
+dd{text-align:right;font-variant-numeric:tabular-nums}
+em{display:block;padding-top:13px;border-top:1px solid var(--line)}
+footer{padding-top:28px;font-size:13px;max-width:83ch}
+footer p+p{margin-top:8px}
+footer strong{color:var(--text)}
+@media(max-width:1140px){.strip{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:720px){.strip{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:448px){.strip{grid-template-columns:1fr}header{padding:15px 0}section{padding:28px 0 22px}header p{font-size:16px}.strip a div{height:242px}dl{font-size:14px}}

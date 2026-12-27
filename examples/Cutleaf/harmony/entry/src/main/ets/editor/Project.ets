@@ -31,6 +31,8 @@ export class Project {
   crop: string = '16:9';
   filter: string = 'Original';
   brightness: number = 0;
+  contrast: number = 0;
+  saturation: number = 0;
   muted: boolean = false;
 
   copy(): Project {
@@ -42,6 +44,8 @@ export class Project {
     next.crop = this.crop;
     next.filter = this.filter;
     next.brightness = this.brightness;
+    next.contrast = this.contrast;
+    next.saturation = this.saturation;
     next.muted = this.muted;
     return next;
   }

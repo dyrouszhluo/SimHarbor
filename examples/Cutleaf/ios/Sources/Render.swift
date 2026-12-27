@@ -90,7 +90,7 @@ struct Footage {
 }
 
 enum Aspect: String, CaseIterable {
-    case original = "Original", landscape = "16:9", square = "1:1", portrait = "9:16", feed = "4:5"
+    case original = "Original", landscape = "16:9", square = "1:1", portrait = "9:16", classic = "4:3", feed = "4:5"
 
     var identifier: String {
         switch self {
@@ -99,6 +99,7 @@ enum Aspect: String, CaseIterable {
         case .square: "square"
         case .portrait: "portrait"
         case .feed: "feed"
+        case .classic: "classic"
         }
     }
 
@@ -111,8 +112,13 @@ enum Aspect: String, CaseIterable {
         case .square: ratio = 1
         case .portrait: ratio = 9 / 16
         case .feed: ratio = 4 / 5
+        case .classic: ratio = 4 / 3
         }
         let height = min(size.height, size.width / ratio)
+        // Use a standard portrait canvas for HD crops, keeping smaller clips at native scale.
+        if self == .portrait, height >= 720, height < 1280 {
+            return CGSize(width: 720, height: 1280)
+        }
         let scale = min(1, 1920 / (height * max(1, ratio)))
         func even(_ value: CGFloat) -> CGFloat { max(2, (value * scale / 2).rounded() * 2) }
         return CGSize(width: even(height * ratio), height: even(height))

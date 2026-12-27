@@ -110,7 +110,7 @@ class LLDBTests(unittest.TestCase):
         self.assertTrue(result["detached"])
         self.assertEqual(self.actions[-4:], ["continue", "runtime.wait", "detach", "app.status"])
         self.assertIn(
-            call("runtime.wait", {"where": {"storage.parts": 2}, "timeoutMs": 15000}),
+            call("runtime.wait", {"where": {"storage.parts": 2}, "timeoutMs": 30000}),
             self.session.call.call_args_list,
         )
 

@@ -25,9 +25,10 @@ def preflight(root):
         raise Failure("TOOL_MISSING", "The native suite requires FFmpeg and ffprobe.", 3)
 
 
-def scenario(kind):
+def scenario(kind, suite=cloud_jobs.CUTLEAF):
     """Map the same edit to each native set of stable accessibility identifiers."""
     ios = kind == "ios"
+    crop = cloud_jobs.CROPS[suite]
     duration = "time.duration" if ios else "player_total"
 
     def tap(name):
@@ -43,12 +44,34 @@ def scenario(kind):
         where = {"storage." + k: v for k, v in values.items()}
         return {"op": "runtime.wait", "args": {"where": where, "timeoutMs": 15000}}
 
-    def brightness(value):
+    def adjustment(name, value):
         if ios:
-            return storage(brightness=value)
-        label = "+10" if kind == "harmony" and value else str(value)
-        return wait("adjust_brightness_value", label)
+            return storage(**{name: value})
+        label = f"+{value}" if kind == "harmony" and value > 0 else str(value)
+        return wait(f"adjust_{name}_value", label)
 
+    def tab(name):
+        if kind == "android":  # All three rows are always visible.
+            return []
+        return [tap("adjust." + name + ("" if ios else ".tab"))]
+
+    grade = (
+        [tap("edit.undo"), adjustment("brightness", 0)]
+        if crop.mono
+        else [
+            *tab("contrast"),
+            tap("adjust.contrast.minus"),
+            adjustment("contrast", -10),
+            *tab("saturation"),
+            tap("adjust.saturation.plus"),
+            tap("adjust.saturation.plus"),
+            adjustment("saturation", 20),
+            tap("edit.undo"),
+            adjustment("saturation", 10),
+            tap("edit.redo"),
+            adjustment("saturation", 20),
+        ]
+    )
     speed = [wait(duration, "00:08.00"), tap("tool.speed")]
     for rate, clock in (("0.75", "00:10.67"), ("1.25", "00:06.40"), ("1.75", "00:04.57")):
         speed.extend((tap("speed." + (rate if ios else rate.replace(".", "")) + "x"), wait(duration, clock)))
@@ -61,19 +84,22 @@ def scenario(kind):
         tap("trim.end.minus"),
         wait(duration, "00:07.50"),
         tap("tool.crop"),
-        tap("crop.square"),
+        tap("crop." + crop.control(kind)),
         tap("tool.filter"),
-        tap("filter.mono"),
+        tap("filter." + crop.look.lower()),
         tap("tool.adjust"),
         tap("adjust.brightness.plus"),
-        brightness(10),
-        tap("edit.undo"),
-        brightness(0),
+        adjustment("brightness", 10),
+        *grade,
         tap("tool.speed"),
         tap("speed.2x"),
         wait(duration, "00:03.75"),
         wait("time.current" if ios else "player_time", "00:02.00"),
     ]
+    if kind == "harmony" and not crop.mono:
+        # An AVPlayer frame with live filters may be visible while the
+        # independent paused-frame renderer processes the last edit.
+        timeline.append(wait("player_graded_still"))
     export = [tap("edit.export"), wait("export.done" if ios else "export_done")]
     if ios:
         export.append(storage(exports=1))
@@ -82,7 +108,9 @@ def scenario(kind):
     return (("speed", speed), ("timeline", timeline), ("export", export))
 
 
-def _exercise(kind, report, files, *, drive, capture, state, pull, fresh, debug_split=None):
+def _exercise(
+    kind, report, files, *, drive, capture, state, pull, fresh, debug_split=None, suite=cloud_jobs.CUTLEAF
+):
     flow = {"steps": 0, "assertions": 0}
     speed_ms = None
 
@@ -100,7 +128,7 @@ def _exercise(kind, report, files, *, drive, capture, state, pull, fresh, debug_
         flow["steps"] += len(result["steps"])
         flow["assertions"] += result["assertions"]
 
-    for phase, steps in scenario(kind):
+    for phase, steps in scenario(kind, suite):
         with stage(phase):
             if phase == "export" and not fresh():
                 raise Failure("STALE_MOVIE", "Expected a clean export destination on a new phone.", 1)
@@ -125,32 +153,41 @@ def _exercise(kind, report, files, *, drive, capture, state, pull, fresh, debug_
             files["screen.png" if phase == "speed" else phase + ".png"] = capture()
     with stage("export"):
         final = state("export")
-        normalized = cloud_jobs.check_state(kind, final)
+        normalized = cloud_jobs.check_state(kind, final, suite)
     with stage("media"), tempfile.TemporaryDirectory(prefix="cutleaf-video-") as temp:
         path = Path(temp) / MOVIE
         pull(path)
         require(path.is_file() and not path.is_symlink() and 0 < path.stat().st_size <= 24 << 20, "exported MP4")
+        crop = cloud_jobs.CROPS[suite]
         measured = media_check.check(
             path,
             duration=3.75,
-            ratio="1:1",
+            ratio=crop.ratio,
             audio=True,
-            mono=True,
+            mono=crop.mono,
+            color=not crop.mono,
             motion=True,
             reference=SAMPLE,
             speed=2,
             tolerance=0.08,
         )
-        if not measured["passed"]:
+        size = (measured["media"]["width"], measured["media"]["height"])
+        expected = (crop.width, crop.height)
+        if not measured["passed"] or size != expected:
             raise Failure(
-                "MEDIA_MISMATCH", "The decoded export does not match the edit.", 1, checks=measured["checks"]
+                "MEDIA_MISMATCH",
+                "The decoded export does not match the edit.",
+                1,
+                checks={**measured["checks"], "dimensions": size == expected},
+                expectedSize=list(expected),
+                actualSize=list(size),
             )
         files[MOVIE] = path.read_bytes()
         report.update(
             phase="verified",
             flow=flow,
             acceptance={
-                "suite": cloud_jobs.CUTLEAF,
+                "suite": suite,
                 "sourceSha256": hashlib.sha256(SAMPLE.read_bytes()).hexdigest(),
                 "sha256": hashlib.sha256(files[MOVIE]).hexdigest(),
                 "state": normalized,
@@ -161,11 +198,11 @@ def _exercise(kind, report, files, *, drive, capture, state, pull, fresh, debug_
         )
 
 
-def _touchrig(report, files, read, phase):
+def _touchrig(report, files, read, phase, *, changes):
     # The UI and the SDK stream have independent clocks. Poll state without repeating input.
     deadline = time.monotonic() + 15
     while True:
-        observe(report, files, read)
+        observe(report, files, read, timeout=max(0, deadline - time.monotonic()), changes=changes)
         storage = parse_json(files["touchrig.json"])["storage"]
         if phase == "speed" and storage.get("speedPercent") == 175:
             return storage
@@ -176,7 +213,7 @@ def _touchrig(report, files, read, phase):
         time.sleep(0.2)
 
 
-def ios(session, report, files, *, debug=False):
+def ios(session, report, files, *, debug=False, suite=cloud_jobs.CUTLEAF):
     from examples.Cutleaf.tools.acceptance import ios_stamp
 
     from . import delivery
@@ -184,20 +221,24 @@ def ios(session, report, files, *, debug=False):
     def read():
         return session.call("touchrig.stream", {"operation": "snapshot"})
 
+    def changes(cursor):
+        return session.call("touchrig.stream", {"operation": "changes", **cursor})
+
     _exercise(
         "ios",
         report,
         files,
         drive=lambda steps: session.call("flow", {"steps": steps}),
         capture=lambda: Path(session.call("screenshot")["path"]).read_bytes(),
-        state=lambda phase: _touchrig(report, files, read, phase),
+        state=lambda phase: _touchrig(report, files, read, phase, changes=changes),
         pull=lambda path: delivery.pull(session, MOVIE, path),
         fresh=lambda: ios_stamp(session) is None,
         debug_split=(lambda: cloud_debug.ios(session, split=True)) if debug else None,
+        suite=suite,
     )
 
 
-def android_run(device, report, files, *, debug=False):
+def android_run(device, report, files, *, debug=False, suite=cloud_jobs.CUTLEAF):
     from examples.Cutleaf.tools.acceptance import android_stamp
 
     from . import android, android_touchrig
@@ -205,20 +246,24 @@ def android_run(device, report, files, *, debug=False):
     def read():
         return android_touchrig.execute(device, "stream.snapshot", {})
 
+    def changes(cursor):
+        return android_touchrig.execute(device, "stream.changes", cursor)
+
     _exercise(
         "android",
         report,
         files,
         drive=lambda steps: android.run_steps(device, steps),
         capture=lambda: android.screen(device),
-        state=lambda phase: _touchrig(report, files, read, phase),
+        state=lambda phase: _touchrig(report, files, read, phase, changes=changes),
         pull=lambda path: android.artifact(device, path, MOVIE),
         fresh=lambda: not android_stamp(device),
         debug_split=(lambda: cloud_debug.android_split(device)) if debug else None,
+        suite=suite,
     )
 
 
-def harmony(device, report, files, drive, *, debug_split=None):
+def harmony(device, report, files, drive, *, debug_split=None, suite=cloud_jobs.CUTLEAF):
     def read():
         raw = device._command("shell", "-b", device.bundle, "cat", ARK_FILES + "cutleaf-state.json")
         require(0 < len(raw) <= 4096, "bounded debug state")
@@ -253,6 +298,7 @@ def harmony(device, report, files, drive, *, debug_split=None):
         files,
         drive=drive,
         debug_split=debug_split,
+        suite=suite,
         capture=lambda: device.screen()[0],
         state=state,
         pull=lambda path: device._command("file", "recv", "-b", device.bundle, ARK_FILES + MOVIE, path),

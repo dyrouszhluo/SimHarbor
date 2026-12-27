@@ -22,7 +22,8 @@ record Project(List<Clip> clips, int selected, long cursor, Ratio ratio, Look lo
 
     enum Ratio {
         WIDE("16:9", 1280, 720), SQUARE("1:1", 720, 720),
-        PORTRAIT("9:16", 720, 1280), CLASSIC("4:3", 960, 720);
+        PORTRAIT("9:16", 720, 1280), CLASSIC("4:3", 960, 720),
+        FEED("4:5", 576, 720);
         final String label;
         final int width, height;
         Ratio(String label, int width, int height) {

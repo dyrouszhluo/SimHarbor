@@ -211,7 +211,14 @@ def _mobile(device, spec, report, files, source, built):
     if spec.get("suite"):
         from . import cloud_cutleaf
 
-        cloud_cutleaf.harmony(device, report, files, lambda steps: _drive(device, steps), debug_split=debug_split)
+        cloud_cutleaf.harmony(
+            device,
+            report,
+            files,
+            lambda steps: _drive(device, steps),
+            debug_split=debug_split,
+            suite=spec["suite"],
+        )
     else:
         if spec.get("steps"):
             with stage("flow"):

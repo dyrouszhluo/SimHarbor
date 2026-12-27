@@ -735,7 +735,9 @@
           [
             'pair',
             '双端成片对比',
-            'iOS 30 fps · Android 60 fps',
+            config.averageFps?.ios && config.averageFps?.android
+              ? `平均帧率 · iOS ${config.averageFps.ios.toFixed(2)} · Android ${config.averageFps.android.toFixed(2)} fps`
+              : '1∶1 · 2 倍速 · 同步播放',
             '在第 4 秒分割，剪去最后半秒，居中裁方、加黑白滤镜并调到 2 倍速。两端成片都长 3.75 秒。拖动进度条同步查看，声音取自 iOS。',
           ],
           [

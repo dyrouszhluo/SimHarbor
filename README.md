@@ -8,7 +8,11 @@
 
 [English](README.en.md) · [快速上手](#快速上手) · [Agent 工作流](docs/agent.md) · [LLDB 与协议](docs/protocol.md) · [Limrun 能力对照](docs/limrun.md) · [架构](docs/architecture.md) · [实测](docs/validation.md) · [安全边界](SECURITY.md)
 
-![Cutleaf 在三台临时设备上完成相同剪辑，时间线均为 3.75 秒](docs/images/native-editors.png)
+![Cutleaf 的 iOS、Android 和 HarmonyOS 编辑器均选中 4:5 画幅](docs/images/cutleaf-canvas.png)
+
+**[跟着案例做一个三端剪辑 App](examples/Cutleaf/SAMPLE.md)**。从一份 8 秒短片开始，把画幅、滤镜和变速分给多个 Agent 开发。教程演示如何授权源码、审查合并、在 `split` 停下来读变量，再对比三个真实 MP4。还可以重放一次 Android 偏色问题的检查，看看为什么只对亮度会漏掉这个错误。
+
+**[先看三条真实成片](examples/Cutleaf/SAMPLE.md#不启动模拟器先看一次验收)**。克隆后打开 [examples/cloud/replay/index.html](examples/cloud/replay/index.html)，同步播放、单独听一条音轨，或从 RGB 曲线跳到差异最大的帧。在仓库根目录运行 `python3 -m examples.cloud.recheck` 就能核对录制文件。安装 FFmpeg 后加 `--decode` 重算画面和声音指标。
 
 ## 独立运行
 
@@ -51,6 +55,8 @@ digest="$(python3 -c 'import json,sys; print(json.load(sys.stdin)["data"]["diges
 打开 `cutleaf-review/index.html` 同步看成片、切换音轨或逐帧查看。每次运行请选择新目录。即使三端都导出成功，比较超出容差时 `cutleaf` 也会返回非零退出码。用完后单独运行 `./scripts/sandbox down`，保留工作区数据卷和引擎。[三端实测与差异](docs/mobile-workers.md) · [独立安装和停机](docs/standalone.md) · [多 Agent 分支协作](docs/cloud.md)
 
 当 Mac 已经在运行其他模拟器时，可以给 `run` 或 `cutleaf` 加上 `--device-limit 2`。内存紧张时改用 `--device-limit 1`。三个 Worker 仍可并行准备源码和构建，设备按空位启动。`status --recent 1` 会区分等候设备名额、等候冷启动和实际运行。
+
+`cutleaf` 默认将样片裁成 1:1 并转成黑白。加 `--crop 4:5 --look amber` 可检查调色和 RGB 差异。要用同一版本轮流检查 16:9、4:3、1:1、4:5、9:16，可直接运行[五画幅示例](examples/Cutleaf/SAMPLE.md#一次复测五种画幅)。它会生成可离线播放的对照页，支持用已有的批次编号恢复。把完整目录复制到另一台电脑后，还可以[离线复核 15 条成片](examples/Cutleaf/SAMPLE.md#把结果带到另一台电脑)。
 
 ## 让自绘控件跟上系统动画
 
@@ -163,7 +169,7 @@ echo "$demo/index.html"
 
 ## 在双端控制台手动剪辑
 
-[Cutleaf](examples/Cutleaf/README.md) 使用 SwiftUI、AVFoundation 和 AndroidX Media3。内置 8 秒原创短片，可以直接分割、修剪、裁画幅、调色、变速和导出。宿主能把导出的视频与原片逐帧抽样比对。[观看 46 秒双端录屏](docs/images/cutleaf.mp4) · [查看实测和改进记录](docs/cutleaf.md) · [查看验收界面](docs/images/cutleaf-acceptance.png)
+[Cutleaf](examples/Cutleaf/README.md) 有 SwiftUI、Android View 和 ArkUI 三个原生实现。内置 8 秒原创短片，可以直接分割、修剪、裁画幅、调色、变速和导出。宿主能把导出的视频与原片对照并逐帧比较三端成片。下面的双端交互控制台用于 iOS 和 Android。鸿蒙和另外两端一起用 [Worker 流程](examples/Cutleaf/SAMPLE.md)验收。[观看 46 秒双端录屏](docs/images/cutleaf.mp4) · [查看实测和改进记录](docs/cutleaf.md) · [查看验收界面](docs/images/cutleaf-acceptance.png)
 
 ```sh
 ./harbor doctor

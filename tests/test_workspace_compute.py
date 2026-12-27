@@ -109,6 +109,69 @@ class ComputeTests(Case):
         ):
             self.raises("STREAM_UNAVAILABLE", workspace_native.observe, {}, {}, lambda s=state: s, timeout=0)
 
+    def test_only_an_explicit_current_state_reader_can_confirm_a_snapshot_after_a_gap(self):
+        instance = "a" * 32
+        live = {
+            "processInstance": instance,
+            "state": "connected",
+            "connected": True,
+            "freshness": "fresh",
+            "seq": 65,
+        }
+        snapshot = dict(live, gap=True, snapshot={"storage": {"exports": 1}})
+        page = dict(live, gap=False, events=[], nextCursor=65)
+        changes = Mock(return_value=page)
+        report, artifacts = {}, {}
+        workspace_native.observe(report, artifacts, lambda: snapshot, changes=changes)
+        changes.assert_called_once_with({"processInstance": instance, "after": 65, "timeoutMs": 0})
+        self.assertTrue(report["touchrig"]["resynced"])
+        self.assertEqual(report["touchrig"]["seq"], 65)
+        self.assertNotIn(instance, json.dumps(report))
+        self.assertEqual(json.loads(artifacts["touchrig.json"])["storage"], {"exports": 1})
+        for mutation in (
+            {"processInstance": "b" * 32},
+            {"connected": False},
+            {"state": "paused"},
+            {"freshness": "stale"},
+            {"gap": True},
+            {"seq": 66},
+            {"nextCursor": 66},
+            {"events": [{"seq": 66}]},
+        ):
+            with self.subTest(mutation=mutation):
+                changes.return_value = {**page, **mutation}
+                outputs = {}
+                self.raises(
+                    "STREAM_UNAVAILABLE",
+                    workspace_native.observe,
+                    {},
+                    outputs,
+                    lambda: snapshot,
+                    timeout=0,
+                    changes=changes,
+                )
+                self.assertFalse(outputs)
+
+        changes.reset_mock()
+        for broken in (
+            {"state": "paused"},
+            {"connected": False},
+            {"freshness": "stale"},
+            {"snapshot": None},
+            {"processInstance": None},
+            {"seq": 0},
+        ):
+            self.raises(
+                "STREAM_UNAVAILABLE",
+                workspace_native.observe,
+                {},
+                {},
+                lambda b=broken: {**snapshot, **b},
+                timeout=0,
+                changes=changes,
+            )
+        changes.assert_not_called()
+
     def retained(self):
         key, rev = self.branch.begin("ios")
         self.branch.finish(key, {"phase": "completed", "released": False}, {})

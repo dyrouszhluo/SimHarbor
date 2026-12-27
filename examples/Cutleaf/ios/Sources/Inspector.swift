@@ -48,18 +48,21 @@ struct Inspector: View {
                         trimPoint(leading: false, compact: compact)
                     }
                 case .crop:
-                    HStack(spacing: 7) {
+                    let twoRows = proxy.size.width < 336
+                    let columns = Array(repeating: GridItem(.flexible(), spacing: 4), count: twoRows ? 3 : 6)
+                    LazyVGrid(columns: columns, spacing: 4) {
                         ForEach(Aspect.allCases, id: \.self) { aspect in
                             let size = aspect.output(for: editor.source?.size ?? editor.size)
                             let ratio = size.width / size.height
                             let selected = editor.project.aspect == aspect
-                            choice(title: aspect.rawValue, id: "crop." + aspect.identifier, active: selected) {
+                            choice(title: aspect.rawValue, id: "crop." + aspect.identifier,
+                                   active: selected, compact: twoRows, horizontalInset: 3) {
                                 editor.change { $0.aspect = aspect }
                             } image: {
                                 RoundedRectangle(cornerRadius: 3)
                                     .stroke(lineWidth: 2)
-                                    .frame(width: min(28, ratio * 26), height: min(26, 28 / ratio))
-                                    .frame(height: 28)
+                                    .aspectRatio(ratio, contentMode: .fit)
+                                    .frame(width: twoRows ? 18 : 28, height: twoRows ? 15 : 26)
                             }
                         }
                     }
@@ -127,15 +130,18 @@ struct Inspector: View {
         }
     }
 
-    private func choice<Content: View>(title: String, id: String, active: Bool, action: @escaping () -> Void,
+    private func choice<Content: View>(title: String, id: String, active: Bool,
+                                       compact: Bool = false, horizontalInset: CGFloat = 6, action: @escaping () -> Void,
                                        @ViewBuilder image: () -> Content) -> some View {
         Button(action: action) {
-            VStack(spacing: 7) {
+            VStack(spacing: compact ? 3 : 7) {
                 image()
                 Text(title).font(.system(size: 12, weight: .medium)).lineLimit(1).minimumScaleFactor(0.7)
             }
             .frame(maxWidth: .infinity)
-            .padding(6)
+            .padding(.horizontal, horizontalInset)
+            .padding(.vertical, compact ? 0 : 6)
+            .frame(height: compact ? 44 : nil)
             .foregroundStyle(active ? Color.lime : .white)
             .background(Color.raised, in: RoundedRectangle(cornerRadius: 10))
             .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(active ? Color.lime : .clear, lineWidth: 1.5))
@@ -201,6 +207,7 @@ struct Inspector: View {
                 }
                 Text(String(format: "%+d", value))
                     .font(.system(size: 14, weight: .medium, design: .monospaced)).frame(width: 41)
+                    .accessibilityIdentifier(prefix + ".value")
             }
         }
     }
@@ -263,8 +270,9 @@ struct ExportView: View {
                     .clipShape(RoundedRectangle(cornerRadius: 14))
                     .onAppear { preview.replaceCurrentItem(with: AVPlayerItem(url: file)) }
                     .onDisappear { preview.pause() }
-                Text("Cutleaf.mp4   ·   \(Int(editor.size.width)) × \(Int(editor.size.height))   ·   \(timecode(editor.project.duration))")
+                Text(verbatim: "Cutleaf.mp4   ·   \(Int(editor.size.width)) × \(Int(editor.size.height))   ·   \(timecode(editor.project.duration))")
                     .foregroundStyle(Color.mist).font(.footnote.monospacedDigit())
+                    .accessibilityIdentifier("export.summary")
                 HStack {
                     ShareLink(item: file) {
                         Label("Share", systemImage: "square.and.arrow.up").frame(maxWidth: .infinity)

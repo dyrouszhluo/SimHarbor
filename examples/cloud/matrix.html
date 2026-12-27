@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; media-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Cutleaf · 五种画幅的三端实测</title>
+  <link rel="stylesheet" href="matrix.css">
+</head>
+<body>
+  <header><p><i></i> Cutleaf <span> / </span> SimHarbor</p><a href="matrix.json">查看批次清单 ↗</a></header>
+  <main>
+    <section>
+      <h1>同一条时间线，五种画幅</h1>
+      <p>以 iOS 导出的第 2 秒为预览。选择画幅，同步查看 iOS、Android 和 HarmonyOS 的成片、编辑界面和断点。</p>
+      <small>{{status}} <code>{{revision}}</code></small>
+    </section>
+    <div class="strip">{{cards}}</div>
+    <footer>
+      <p><strong>15 条视频均在容差内通过</strong>　每条 3.75 秒，共解码 1,695 帧。实际播放时长以单项报告为准。</p>
+      <p>每张卡取三组两两比较中最差的单帧亮度相关系数、最大单帧亮度平均绝对误差和最大时间戳差。
+        音频偏移取三条成片相对变速参考音频的最大绝对值。亮度范围为 0 到 255。</p>
+      <p>合格线为亮度相关 ≥ 0.98，亮度误差 ≤ 10，时间戳差 ≤ 1 ms，音频偏移 ≤ 50 ms。更多画面与声音检查见各画幅的三端报告。</p>
+    </footer>
+  </main>
+</body>
+</html>

@@ -118,12 +118,21 @@ final class Editor: ObservableObject {
             "durationMs": { Int(($0.project.duration * 1000).rounded()) },
             "speedPercent": { Int(($0.project.speed * 100).rounded()) },
             "square": { $0.project.aspect == .square ? 1 : 0 },
+            "cropRatioMilli": { editor in
+                let size = editor.size
+                return Int((1000 * size.width / size.height).rounded())
+            },
             "mono": { $0.project.grade.look == .mono ? 1 : 0 },
             "brightness": { $0.project.grade.brightness },
+            "contrast": { $0.project.grade.contrast },
+            "saturation": { $0.project.grade.saturation },
             "exports": { $0.exports }
         ]
         for (key, read) in fields {
             runtime.observeStorage(key, as: .integer) { [weak self] in self.map { .integer(read($0)) } }
+        }
+        runtime.observeStorage("filter", as: .symbol(Set(Look.allCases.map(\.rawValue)))) { [weak self] in
+            self.map { .symbol($0.project.grade.look.rawValue) }
         }
         motionLab?.register(in: runtime)
         runtime.registerReset { [weak self] in

@@ -150,7 +150,9 @@ class NativeRunTests(unittest.TestCase):
 
     def test_only_xcode_profile_has_cutleaf_xctests(self):
         for profile in ("xcode", "bazel"):
-            specs = sandbox_run._specs(Mock(action="cutleaf", profile=profile, offline=False))
+            specs = sandbox_run._specs(
+                Mock(action="cutleaf", profile=profile, offline=False, crop="1:1", look="mono")
+            )
             self.assertEqual(specs["ios"]["test"], profile == "xcode")
             self.assertTrue(specs["ios"]["debug"])
             self.assertTrue(specs["android"]["test"])
@@ -213,6 +215,26 @@ class NativeRunTests(unittest.TestCase):
             with self.assertRaises(SystemExit), redirect_stderr(io.StringIO()):
                 sandbox.main(["cutleaf", "--out", str(self.out), "--device-limit", "0"])
 
+    def test_crop_is_pinned_on_every_platform_and_the_default_keeps_legacy_job_ids(self):
+        with patch.object(sandbox_run, "main", return_value=0) as main:
+            for crop, suite in (
+                ("1:1", "cutleaf-v1"),
+                ("4:5", "cutleaf-feed-v1"),
+                ("4:3", "cutleaf-classic-v1"),
+                ("16:9", "cutleaf-wide-v1"),
+                ("9:16", "cutleaf-portrait-v1"),
+            ):
+                for args in [[], ["--crop", crop]] if crop == "1:1" else [["--crop", crop]]:
+                    sandbox.main(["cutleaf", "--out", str(self.out), *args])
+                    specs = sandbox_run._specs(main.call_args.args[0])
+                    self.assertEqual(set(specs), {"ios", "android", "harmony"})
+                    self.assertEqual({s["suite"] for s in specs.values()}, {suite})
+                sandbox.main(["cutleaf", "--out", str(self.out), "--look", "amber", "--crop", crop])
+                specs = sandbox_run._specs(main.call_args.args[0])
+                self.assertEqual({s["suite"] for s in specs.values()}, {cloud_jobs.AMBER_SUITES[crop]})
+            with self.assertRaises(SystemExit), redirect_stderr(io.StringIO()):
+                sandbox.main(["cutleaf", "--out", str(self.out), "--crop", "5:4"])
+
     def test_distinct_native_workers_share_exact_revision_and_one_failure_cannot_mask_others(self):
         tasks = {}
         client = Mock()
@@ -246,7 +268,7 @@ class NativeRunTests(unittest.TestCase):
             barrier.wait()
             seen.append((job["name"], job["revision"], job["kind"]))
 
-        specs = sandbox_run._specs(Mock(action="cutleaf", profile="xcode", offline=True))
+        specs = sandbox_run._specs(Mock(action="cutleaf", profile="xcode", offline=True, crop="1:1", look="mono"))
         with patch.object(sandbox_run, "_work", side_effect=work), redirect_stderr(io.StringIO()):
             with self.assertRaises(Failure) as raised:
                 sandbox_run._batch(client, "sample", REV, specs, {})

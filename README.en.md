@@ -6,7 +6,13 @@
 
 Give coding agents scoped branches of one application. Review their changes, then build a single revision on disposable devices and inspect the results offline. Docker stores source snapshots and schedules work. Native jobs use SDKs and simulators on a trusted Mac. The standalone entry point needs no cloud account, model key, agent GUI or sibling repository.
 
-![Three native Cutleaf editors with matching timeline positions](docs/images/native-editors.png)
+![Cutleaf on iOS, Android and HarmonyOS with the same 4:5 crop selected](docs/images/cutleaf-canvas.png)
+
+**[Build a three-platform video editor with AI agents](examples/Cutleaf/SAMPLE.md)** (Chinese). Start with an eight-second clip, give each agent a branch and explicit file permissions, review the edits and require checks before merging. The sample breaks inside `split` on all three devices, retrieves three MP4s and compares their frames and audio. The [native sources](examples/Cutleaf) and [replayable job specs](examples/cloud) ship here. No model account is required to run the example.
+
+Open [examples/cloud/replay/index.html](examples/cloud/replay/index.html) from a local checkout to compare three recorded edits. Play one soundtrack at a time or jump to the frame with the largest color difference. Run `python3 -m examples.cloud.recheck` to check 18 files against the saved report. With FFmpeg and ffprobe, add `--decode` to measure all frames and audio again. This check uses the recording and launches no devices.
+
+The default `sandbox cutleaf` edit uses a 1:1 crop and Mono. Add `--crop 4:5 --look amber` to check brightness, contrast, saturation and per-channel color differences. The [five-crop walkthrough](examples/Cutleaf/SAMPLE.md#一次复测五种画幅) pins one source revision, runs the same edit in 16:9, 4:3, 1:1, 4:5 and 9:16 and builds an offline gallery. Copy the complete gallery directory to another computer with the same checkout and run `python3 -m examples.cloud.recheck --matrix DIR --decode` to remeasure all 15 exports. The built-in clip works on all three platforms. Importing other footage is available on iOS and Android.
 
 ## Standalone quick start
 
@@ -89,7 +95,7 @@ With Xcode, the [Android toolchain](docs/android.md) and FFmpeg available, run `
 
 ## Edit and verify a video on both platforms
 
-[Cutleaf](examples/Cutleaf/README.md) is a native SwiftUI / AVFoundation and Java / Media3 sample. Import a video or split the included 8-second film. Trim a clip, change the aspect ratio, filter, brightness and speed, then export an MP4. [Watch the 46-second side-by-side recording](docs/images/cutleaf.mp4). The [verification report](docs/cutleaf.md) covers the outputs, two debugger sessions and the Bazel cache experiment.
+[Cutleaf](examples/Cutleaf/README.md) uses SwiftUI and AVFoundation, Java and Media3, and ArkUI and Media Kit. Split the eight-second sample, trim a clip, change the aspect ratio, filter, brightness and speed, then export an MP4. See the [three-platform results](docs/measurements/cutleaf-canvas.json). The [46-second recording](docs/images/cutleaf.mp4) and [earlier verification report](docs/cutleaf.md) cover the iOS and Android console, two debugger sessions and the Bazel cache experiment.
 
 ```sh
 ./harbor doctor

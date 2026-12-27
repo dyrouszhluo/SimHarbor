@@ -1,0 +1,25 @@
+{
+  "kind": "ios",
+  "subdir": "ios",
+  "profile": "xcode",
+  "test": true,
+  "touchrig": true,
+  "debug": true,
+  "steps": [
+    {"op":"ui.wait","args":{"target":"time.duration","label":"00:08.00","timeoutMs":15000}},
+    {"op":"ui.tap","args":{"target":"tool.crop"}},
+    {"op":"ui.wait","args":{"target":"crop.portrait","timeoutMs":15000}},
+    {"op":"ui.tap","args":{"target":"crop.portrait"}},
+    {"op":"ui.wait","args":{"target":"crop.landscape","timeoutMs":15000}},
+    {"op":"ui.tap","args":{"target":"crop.landscape"}},
+    {"op":"ui.wait","args":{"target":"crop.square","timeoutMs":15000}},
+    {"op":"ui.tap","args":{"target":"crop.square"}},
+    {"op":"ui.wait","args":{"target":"crop.classic","timeoutMs":15000}},
+    {"op":"ui.tap","args":{"target":"crop.classic"}},
+    {"op":"ui.wait","args":{"target":"crop.feed","timeoutMs":15000}},
+    {"op":"ui.tap","args":{"target":"crop.feed"}},
+    {"op":"ui.tap","args":{"target":"edit.undo"}},
+    {"op":"ui.tap","args":{"target":"edit.redo"}},
+    {"op":"ui.wait","args":{"target":"time.duration","label":"00:08.00","timeoutMs":15000}}
+  ]
+}

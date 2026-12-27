@@ -5,6 +5,7 @@ import { media } from '@kit.MediaKit';
 import { Project, Clip, timecode } from '../editor/Project';
 import { publish } from '../editor/DebugState';
 import { render, ExportPlan, Segment } from '../media/Export';
+import { StillPreview } from '../media/Still';
 import { filmstrip, stageSource, SPEEDS, Speed } from '../media/Preview';
 
 const INK = '#101214';
@@ -35,11 +36,45 @@ const CROPS: Crop[] = [
   { id: 'crop_wide', label: '16:9', ratio: 16 / 9 },
   { id: 'crop_square', label: '1:1', ratio: 1 },
   { id: 'crop_portrait', label: '9:16', ratio: 9 / 16 },
-  { id: 'crop_classic', label: '4:3', ratio: 4 / 3 }
+  { id: 'crop_classic', label: '4:3', ratio: 4 / 3 },
+  { id: 'crop_feed', label: '4:5', ratio: 4 / 5 }
 ];
 
-function saturation(filter: string): number {
-  return filter === 'Mono' ? 0 : filter === 'Vivid' ? 1.45 : 1;
+const FILTERS: string[] = ['Original', 'Mono', 'Vivid', 'Amber', 'Fade'];
+
+function saturation(filter: string, amount: number): number {
+  const base = filter === 'Vivid' ? 1.55 : filter === 'Amber' ? 0.55 : filter === 'Fade' ? 0.7 : 1;
+  return filter === 'Mono' ? 0 : base * (1 + amount / 100);
+}
+
+function contrast(filter: string, amount: number): number {
+  const base = filter === 'Mono' ? 1.22 : filter === 'Vivid' ? 1.1 : filter === 'Fade' ? 0.78 : 1;
+  return base * (1 + amount / 125);
+}
+
+// Mono thumbnails already use a grayscale pixel matrix. Preserve their neutral contrast.
+function imageContrast(filter: string, amount: number): number {
+  return filter === 'Mono' ? 1 + amount / 125 : contrast(filter, amount);
+}
+
+function imageTint(filter: string, amount: number): ColorFilter {
+  if (filter === 'Mono') {
+    return MONO_TINT;
+  }
+  if (filter === 'Original' && amount === 0) {
+    return WHITE_TINT;
+  }
+  const s = saturation(filter, amount);
+  const tint = filter === 'Amber' ? 0.3 : 0;
+  const r = 0.2126 * (1 - s);
+  const g = 0.7152 * (1 - s);
+  const b = 0.0722 * (1 - s);
+  return new ColorFilter([
+    (r + s) * (1 + tint), g * (1 + tint), b * (1 + tint), 0, 0,
+    r, g + s, b, 0, 0,
+    r * (1 - tint), g * (1 - tint), (b + s) * (1 - tint), 0, 0,
+    0, 0, 0, 1, 0
+  ]);
 }
 
 @Entry
@@ -50,6 +85,7 @@ struct Index {
   @State private past: Project[] = [];
   @State private future: Project[] = [];
   @State private tool: string = 'trim';
+  @State private adjustment: string = 'Brightness';
   @State private widthVp: number = 390;
   @State private heightVp: number = 780;
   @State private trackWidth: number = 330;
@@ -79,6 +115,29 @@ struct Index {
   private playRequested: boolean = false;
   private loadingTimer: number = -1;
   private scrubStart: number = 0;
+  private scrubbing: boolean = false;
+  private hidden: boolean = false;
+  private stillPreview?: StillPreview;
+  @State private still: image.PixelMap | undefined = undefined;
+
+  private refreshStill(): void {
+    const idle = this.ready && !this.playing && !this.playRequested && !this.scrubbing &&
+      !this.hidden && !this.disposed && this.screen === 'editor';
+    this.stillPreview?.update(idle ? this.project : undefined);
+  }
+
+  private showStill(frame: image.PixelMap | undefined): void {
+    const previous = this.still;
+    this.still = frame;
+    if (previous) {
+      previous.release().catch(() => console.warn('Cutleaf: still release failed'));
+    }
+  }
+
+  private finishScrub(): void {
+    this.scrubbing = false;
+    this.refreshStill();
+  }
 
   private record(sample: boolean = false): void {
     const now = Date.now();
@@ -90,6 +149,8 @@ struct Index {
       seq: ++this.seq, durationMs: this.project.durationMs, positionMs: this.project.positionMs,
       speedPercent: Math.round(this.project.speed * 100), parts: this.project.clips.length,
       selected: this.project.selected, square: this.project.crop === '1:1', mono: this.project.filter === 'Mono',
+      cropRatioMilli: Math.round(1000 * this.ratio()),
+      filter: this.project.filter, contrast: this.project.contrast, saturation: this.project.saturation,
       brightness: this.project.brightness, muted: this.project.muted, playing: this.playing, ready: this.ready,
       exports: this.exports, screen: this.screen, tool: this.tool,
       previewPlaying: this.previewPlaying, previewReady: this.previewReady, previewPositionMs: this.previewPosition
@@ -100,8 +161,15 @@ struct Index {
     this.record();
   }
 
+  onPageShow(): void {
+    this.hidden = false;
+    this.refreshStill();
+  }
+
   onPageHide(): void {
+    this.hidden = true;
     this.pause();
+    this.finishScrub();
     if (this.previewPlaying) {
       this.togglePreview();
     }
@@ -129,6 +197,9 @@ struct Index {
 
   private async releaseSource(): Promise<void> {
     clearTimeout(this.loadingTimer);
+    this.stillPreview?.dispose();
+    this.stillPreview = undefined;
+    this.showStill(undefined);
     const player = this.player;
     const source = this.source;
     this.player = undefined;
@@ -178,6 +249,7 @@ struct Index {
         await player.release();
         return;
       }
+      this.stillPreview = new StillPreview(path, (frame: image.PixelMap | undefined) => this.showStill(frame));
       this.player = player;
       player.on('error', (error) => {
         if (this.player === player) {
@@ -207,6 +279,7 @@ struct Index {
           if (state === 'completed') {
             this.project.seek(this.project.length);
           }
+          this.refreshStill();
           this.record();
         }
       });
@@ -214,6 +287,7 @@ struct Index {
         if (!this.ready && this.player === player) {
           clearTimeout(this.loadingTimer);
           this.ready = true;
+          this.refreshStill();
           this.record();
         }
       });
@@ -275,6 +349,7 @@ struct Index {
   private toggle(): void {
     if (this.playing || this.playRequested) {
       this.pause();
+      this.refreshStill();
       this.record();
     } else if (this.ready && this.player) {
       if (this.project.position >= this.project.length - 33) {
@@ -282,6 +357,7 @@ struct Index {
       }
       const player = this.player;
       this.playRequested = true;
+      this.refreshStill();
       player.play().catch(() => {
         if (this.player === player) {
           this.playbackFailed('Cannot start playback.');
@@ -299,6 +375,7 @@ struct Index {
       if (edit.selected === edit.clips.length - 1) {
         this.pause();
         edit.cursor = edit.clip.end;
+        this.refreshStill();
         this.record();
         return;
       }
@@ -318,6 +395,7 @@ struct Index {
   private seek(position: number): void {
     this.pause();
     this.project.seek(position);
+    this.refreshStill();
     if (this.ready) {
       this.player?.seek(Math.min(this.project.cursor, this.project.clip.end - 1), media.SeekMode.SEEK_CLOSEST);
     }
@@ -340,6 +418,7 @@ struct Index {
     const previous = this.project;
     this.project = next;
     this.syncPlayer(previous);
+    this.refreshStill();
     this.record();
   }
 
@@ -370,10 +449,27 @@ struct Index {
     }
   }
 
-  private adjust(value: number): void {
-    if (value !== this.project.brightness) {
-      this.commit((next: Project) => next.brightness = value);
+  private amount(): number {
+    if (this.adjustment === 'Contrast') {
+      return this.project.contrast;
     }
+    return this.adjustment === 'Saturation' ? this.project.saturation : this.project.brightness;
+  }
+
+  private adjust(value: number): void {
+    const amount = Math.max(-100, Math.min(100, Math.round(value / 10) * 10));
+    if (amount === this.amount()) {
+      return;
+    }
+    this.commit((next: Project) => {
+      if (this.adjustment === 'Contrast') {
+        next.contrast = amount;
+      } else if (this.adjustment === 'Saturation') {
+        next.saturation = amount;
+      } else {
+        next.brightness = amount;
+      }
+    });
   }
 
   private async exportMovie(): Promise<void> {
@@ -382,13 +478,14 @@ struct Index {
     }
     this.pause();
     this.screen = 'export';
+    this.refreshStill();
     this.record();
     const plan: ExportPlan = {
       clips: this.project.clips.map((clip: Clip): Segment => {
         return { start: clip.start / 1000, end: clip.end / 1000, speed: this.project.speed };
       }),
       crop: this.project.crop, filter: this.project.filter, brightness: this.project.brightness / 100,
-      muted: this.project.muted
+      muted: this.project.muted, contrast: this.project.contrast / 100, saturation: this.project.saturation / 100
     };
     let output: string;
     try {
@@ -520,6 +617,7 @@ struct Index {
       return;
     }
     this.screen = 'editor';
+    this.refreshStill();
     this.releasePreview();
     this.record();
   }
@@ -591,15 +689,21 @@ struct Index {
           .onLoad(() => this.loadSource())
         if (this.project.brightness !== 0) {
           Row().width('100%').height('100%').backgroundColor(Color.White)
-            .opacity(Math.abs(this.project.brightness) / 100).blendMode(BlendMode.PLUS)
+            .opacity(Math.abs(this.project.brightness) / 250).blendMode(BlendMode.PLUS)
         }
       }
       .width(this.imageHeight() * this.ratio()).height(this.imageHeight())
       .clip(true).blendMode(BlendMode.SRC_OVER, BlendApplyType.OFFSCREEN)
       .grayscale(this.project.filter === 'Mono' ? 1 : 0)
-      .saturate(this.project.filter === 'Vivid' ? 1.55 : 1)
-      .contrast(this.project.filter === 'Mono' ? 1.22 : this.project.filter === 'Vivid' ? 1.1 : 1)
+      .saturate(this.project.filter === 'Mono' ? 1 : saturation(this.project.filter, this.project.saturation))
+      .contrast(contrast(this.project.filter, this.project.contrast))
       .invert(this.project.brightness < 0 ? 1 : 0)
+      .sepia(this.project.filter === 'Amber' ? 0.65 : 0)
+      if (this.still && !this.playing) {
+        Image(this.still).id('player_graded_still').accessibilityText('Graded paused frame')
+          .width(this.imageHeight() * this.ratio()).height(this.imageHeight())
+          .objectFit(ImageFit.Cover).clip(true).hitTestBehavior(HitTestMode.None)
+      }
       if (this.sourceError !== '') {
         Column({ space: 10 }) {
           Text(this.sourceError).id('player_error').fontColor(WHITE).fontSize(14)
@@ -685,8 +789,8 @@ struct Index {
         ForEach(this.tiles(index), (slot: number) => {
           Image(this.tile(index, slot, this.tiles(index).length)).objectFit(ImageFit.Cover)
             .layoutWeight(1).height('100%')
-            .colorFilter(this.project.filter === 'Mono' ? MONO_TINT : WHITE_TINT)
-            .saturate(this.project.filter === 'Vivid' ? 1.45 : 1)
+            .colorFilter(imageTint(this.project.filter, this.project.saturation))
+            .contrast(imageContrast(this.project.filter, this.project.contrast))
             .brightness(1 + this.project.brightness / 100)
         })
       }
@@ -713,10 +817,16 @@ struct Index {
       y: 0
     })
     .gesture(PanGesture({ direction: PanDirection.Horizontal, distance: 2 })
-      .onActionStart(() => this.pause())
+      .onActionStart(() => {
+        this.scrubbing = true;
+        this.pause();
+        this.refreshStill();
+      })
       .onActionEnd((event: GestureEvent) => {
         this.trim(leading, Math.round(event.offsetX / this.trackWidth * this.project.length));
-      }))
+        this.finishScrub();
+      })
+      .onActionCancel(() => this.finishScrub()))
   }
 
   @Builder
@@ -739,12 +849,19 @@ struct Index {
           ForEach(this.project.clips, (_clip: Clip, index: number) => {
             this.clipStrip(index)
           }, (clip: Clip, index: number) => index + ':' + clip.start + ':' + clip.end + ':' +
-            this.project.filter + ':' + this.project.brightness)
+            this.project.filter + ':' + this.project.brightness + ':' + this.project.contrast + ':' + this.project.saturation)
         }.width('100%').height(this.stripHeight())
         .gesture(PanGesture({ direction: PanDirection.Horizontal, distance: 5 })
-          .onActionStart(() => this.scrubStart = this.project.position)
+          .onActionStart(() => {
+            this.scrubbing = true;
+            this.scrubStart = this.project.position;
+            this.pause();
+            this.refreshStill();
+          })
           .onActionUpdate((event: GestureEvent) =>
-            this.seek(this.scrubStart + event.offsetX * this.project.length / this.trackWidth)))
+            this.seek(this.scrubStart + event.offsetX * this.project.length / this.trackWidth))
+          .onActionEnd(() => this.finishScrub())
+          .onActionCancel(() => this.finishScrub()))
         if (this.tool === 'trim' && this.trackWidth * this.project.clip.length / this.project.length > 36) {
           this.handle(true)
           this.handle(false)
@@ -840,26 +957,41 @@ struct Index {
   }
 
   @Builder
-  private adjustPanel() {
-    Row() {
-      Text('Brightness').fontColor(WHITE).fontSize(15).fontWeight(FontWeight.Medium)
-      Blank()
-      Text((this.project.brightness > 0 ? '+' : '') + this.project.brightness)
-        .id('adjust_brightness_value').fontColor(LIME).fontFamily('monospace').fontSize(14)
-    }.width('100%')
+  private adjustmentRow(id: string, minus: string, plus: string, valueId: string) {
     Row({ space: 5 }) {
-      this.choice('adjust_brightness_minus', '−', () => false, () => this.project.brightness > -100,
-        () => this.adjust(this.project.brightness - 10))
-      Slider({ value: this.project.brightness, min: -100, max: 100, step: 10 })
-        .id('adjust_brightness').layoutWeight(5).selectedColor(LIME).blockColor(WHITE).trackColor('#43484F')
+      this.choice(minus, '−', () => false, () => this.amount() > -100,
+        () => this.adjust(this.amount() - 10))
+      Slider({ value: this.amount(), min: -100, max: 100, step: 10 })
+        .id(id).layoutWeight(4).selectedColor(LIME).blockColor(WHITE).trackColor('#43484F')
         .onChange((value: number, mode: SliderChangeMode) => {
           if (mode === SliderChangeMode.End || mode === SliderChangeMode.Click) {
             this.adjust(value);
           }
         })
-      this.choice('adjust_brightness_plus', '+', () => false, () => this.project.brightness < 100,
-        () => this.adjust(this.project.brightness + 10))
+      this.choice(plus, '+', () => false, () => this.amount() < 100,
+        () => this.adjust(this.amount() + 10))
+      Text((this.amount() > 0 ? '+' : '') + this.amount())
+        .id(valueId).fontColor(LIME).fontFamily('monospace').fontSize(14).width(41).textAlign(TextAlign.End)
     }.width('100%')
+  }
+
+  @Builder
+  private adjustPanel() {
+    Row({ space: 5 }) {
+      this.choice('adjust_brightness_tab', 'Brightness', () => this.adjustment === 'Brightness', () => true,
+        () => this.adjustment = 'Brightness')
+      this.choice('adjust_contrast_tab', 'Contrast', () => this.adjustment === 'Contrast', () => true,
+        () => this.adjustment = 'Contrast')
+      this.choice('adjust_saturation_tab', 'Saturation', () => this.adjustment === 'Saturation', () => true,
+        () => this.adjustment = 'Saturation')
+    }.width('100%')
+    if (this.adjustment === 'Contrast') {
+      this.adjustmentRow('adjust_contrast', 'adjust_contrast_minus', 'adjust_contrast_plus', 'adjust_contrast_value')
+    } else if (this.adjustment === 'Saturation') {
+      this.adjustmentRow('adjust_saturation', 'adjust_saturation_minus', 'adjust_saturation_plus', 'adjust_saturation_value')
+    } else {
+      this.adjustmentRow('adjust_brightness', 'adjust_brightness_minus', 'adjust_brightness_plus', 'adjust_brightness_value')
+    }
   }
 
   @Builder
@@ -886,9 +1018,9 @@ struct Index {
                 Text(crop.label).fontSize(13).fontColor(this.project.crop === crop.label ? LIME : WHITE)
               }
             }
-            .id(crop.id).accessibilityText(crop.label).layoutWeight(1).height(75)
+            .id(crop.id).accessibilityText(crop.label).layoutWeight(1).height(75).padding(0)
             .backgroundColor(RAISED).borderRadius(10)
-            .border({ width: 1.5, color: this.project.crop === crop.label ? LIME : Color.Transparent })
+            .border({ width: 1.5, color: this.project.crop === crop.label ? LIME : Color.Transparent, radius: 10 })
             .onClick(() => {
               if (crop.label !== this.project.crop) {
                 this.commit((next: Project) => next.crop = crop.label);
@@ -900,19 +1032,23 @@ struct Index {
         }.width('100%')
       } else {
         Row({ space: 7 }) {
-          ForEach(['Original', 'Mono', 'Vivid'], (name: string) => {
+          ForEach(FILTERS, (name: string) => {
             Button({ type: ButtonType.Normal }) {
               Column({ space: 5 }) {
                 if (this.frames.length > 0) {
                   Image(this.frames[Math.floor(this.frames.length / 2)]).height(45).width('100%')
-                    .saturate(saturation(name)).objectFit(ImageFit.Cover).borderRadius(6)
+                    .colorFilter(imageTint(name, this.project.saturation))
+                    .contrast(imageContrast(name, this.project.contrast))
+                    .brightness(1 + this.project.brightness / 100)
+                    .objectFit(ImageFit.Cover).borderRadius(6)
                 }
-                Text(name).fontSize(13).fontColor(this.project.filter === name ? LIME : WHITE)
-              }.padding(5)
+                Text(name).maxLines(1).minFontSize(10).maxFontSize(13)
+                  .fontColor(this.project.filter === name ? LIME : WHITE)
+              }.padding(4)
             }
-            .id('filter_' + name.toLowerCase()).accessibilityText(name).layoutWeight(1).height(80)
+            .id('filter_' + name.toLowerCase()).accessibilityText(name).layoutWeight(1).height(80).padding(0)
             .backgroundColor(RAISED).borderRadius(10)
-            .border({ width: 1.5, color: this.project.filter === name ? LIME : Color.Transparent })
+            .border({ width: 1.5, color: this.project.filter === name ? LIME : Color.Transparent, radius: 10 })
             .onClick(() => {
               if (this.project.filter !== name) {
                 this.commit((next: Project) => next.filter = name);

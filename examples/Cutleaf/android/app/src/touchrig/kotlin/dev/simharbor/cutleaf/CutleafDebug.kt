@@ -31,8 +31,18 @@ internal class CutleafDebug : Application(), EditorActivity.ObserverFactory {
         kit.observeStorage("square", RuntimeField.BooleanField) {
             RuntimeValue.BooleanValue(project().ratio() == Project.Ratio.SQUARE)
         }
+        kit.observeStorage("cropRatioMilli", RuntimeField.IntField) {
+            val ratio = project().ratio()
+            RuntimeValue.IntValue((1000.0 * ratio.width / ratio.height).roundToInt())
+        }
         kit.observeStorage("brightness", RuntimeField.IntField) {
             RuntimeValue.IntValue(project().look().brightness())
+        }
+        kit.observeStorage("contrast", RuntimeField.IntField) {
+            RuntimeValue.IntValue(project().look().contrast())
+        }
+        kit.observeStorage("saturation", RuntimeField.IntField) {
+            RuntimeValue.IntValue(project().look().saturation())
         }
         kit.registerLog("editor.changed")
         kit.registerAction("mute", mapOf("value" to setOf("on", "off"))) { args ->

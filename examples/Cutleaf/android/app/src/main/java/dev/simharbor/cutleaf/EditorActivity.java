@@ -14,6 +14,7 @@ import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.InsetDrawable;
 import android.graphics.drawable.RippleDrawable;
 import android.net.Uri;
 import android.os.Build;
@@ -22,6 +23,8 @@ import android.os.Handler;
 import android.os.Looper;
 import android.text.TextUtils;
 import android.util.Log;
+import android.util.LruCache;
+import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.TextureView;
 import android.view.WindowManager;
@@ -297,25 +300,27 @@ public final class EditorActivity extends Activity {
         }
         Paint paint = new Paint(Paint.FILTER_BITMAP_FLAG);
         Look look = project.look();
-        boolean mono = false;
+        var format = player.getVideoFormat();
+        boolean hdr = format != null && ColorInfo.isTransferHdr(format.colorInfo);
+        boolean linear = false;
         if (Build.VERSION.SDK_INT >= 33) {
-            var format = player.getVideoFormat();
-            mono = look.filter() == Filter.Mono && format != null && !ColorInfo.isTransferHdr(format.colorInfo);
-            surface.setRenderEffect(mono ? Mono.preview(look.matrix()) : null);
+            linear = !look.equals(Look.DEFAULT) && format != null && !hdr;
+            surface.setRenderEffect(linear ? SdrGrade.preview(look.matrix()) : null);
         }
-        if (!mono) paint.setColorFilter(previewFilter(look));
+        if (!linear) paint.setColorFilter(hdr
+                ? new ColorMatrixColorFilter(SdrGrade.directMatrix(look.matrix())) : previewFilter(look));
         surface.setLayerPaint(paint);
     }
 
-    static ColorMatrixColorFilter previewFilter(Look look) {
-        float[] rgba = look.matrix();
-        float[] colors = new float[20];
-        for (int row = 0; row < 3; row++) {
-            for (int col = 0; col < 3; col++) colors[row * 5 + col] = rgba[col * 4 + row];
-            colors[row * 5 + 4] = rgba[12 + row] * 255;
+    // Reuse the current five tiles and the previous set across panel rebuilds and undo.
+    private static final LruCache<Look, ColorMatrixColorFilter> previewFilters = new LruCache<>(10) {
+        @Override protected ColorMatrixColorFilter create(Look look) {
+            return new ColorMatrixColorFilter(SdrGrade.previewMatrix(look));
         }
-        colors[18] = 1;
-        return new ColorMatrixColorFilter(colors);
+    };
+
+    static ColorMatrixColorFilter previewFilter(Look look) {
+        return previewFilters.get(look);
     }
 
     private void position() {
@@ -594,7 +599,7 @@ public final class EditorActivity extends Activity {
             fill(v, active ? 0xff2a3221 : Color.TRANSPARENT);
         }
         panel.removeAllViews();
-        int inset = dp(tool == R.id.tool_speed ? 8 : 14);
+        int inset = dp(tool == R.id.tool_speed || tool == R.id.tool_crop ? 8 : 14);
         panel.setPadding(inset, dp(10), inset, dp(12));
         if (tool == R.id.tool_trim) {
             LinearLayout controls = row(false);
@@ -603,11 +608,16 @@ public final class EditorActivity extends Activity {
             space(controls, 12, 1);
             trimControls(controls, false);
         } else if (tool == R.id.tool_crop) {
-            heading("Canvas", "Center crop");
-            LinearLayout buttons = buttons(62);
-            int[] ids = {R.id.crop_wide, R.id.crop_square, R.id.crop_portrait, R.id.crop_classic};
-            for (Ratio r : Ratio.values()) choice(buttons, ids[r.ordinal()], r.label,
-                    project.ratio() == r, () -> edit(project.crop(r)));
+            Configuration config = getResources().getConfiguration();
+            // Five 48dp targets, four 3dp gaps and 48dp of page and panel padding.
+            boolean twoRows = config.screenWidthDp < 300 || config.fontScale > 1.25f;
+            LinearLayout crops = buttons(twoRows ? 54 : 96);
+            cropChoice(crops, R.id.crop_wide, Ratio.WIDE, twoRows);
+            cropChoice(crops, R.id.crop_square, Ratio.SQUARE, twoRows);
+            cropChoice(crops, R.id.crop_portrait, Ratio.PORTRAIT, twoRows);
+            if (twoRows) crops = buttons(54);
+            cropChoice(crops, R.id.crop_classic, Ratio.CLASSIC, twoRows);
+            cropChoice(crops, R.id.crop_feed, Ratio.FEED, twoRows);
         } else if (tool == R.id.tool_filter) {
             LinearLayout buttons = row(false);
             add(panel, buttons, MATCH_PARENT, 96, 0);
@@ -672,16 +682,45 @@ public final class EditorActivity extends Activity {
         return buttons;
     }
 
+    private void cropChoice(LinearLayout row, int id, Ratio ratio, boolean compact) {
+        boolean active = project.ratio() == ratio;
+        TextView card = choice(row, id, ratio.label, active, () -> edit(project.crop(ratio)));
+        if (active) {
+            GradientDrawable border = shape(FILL, 12);
+            border.setStroke(dp(1.5f), LIME);
+            card.setBackground(new RippleDrawable(ColorStateList.valueOf(0x33555555),
+                    border, shape(WHITE, 12)));
+            card.setTextColor(LIME);
+        }
+
+        // Fit each outline into the same 24 × 18dp box to align the labels.
+        int w = dp(24), h = dp(18);
+        float scale = Math.min((float) w / ratio.width, (float) h / ratio.height);
+        int dx = w - Math.round(scale * ratio.width);
+        int dy = h - Math.round(scale * ratio.height);
+        GradientDrawable outline = shape(Color.TRANSPARENT, 3);
+        outline.setStroke(dp(2), active ? LIME : WHITE);
+        Drawable icon = new InsetDrawable(outline, dx / 2, dy / 2, dx - dx / 2, dy - dy / 2);
+        icon.setBounds(0, 0, w, h);
+        card.setCompoundDrawables(null, icon, null, null);
+        if (!compact) card.getLayoutParams().height = dp(68);
+        card.setPadding(0, dp(compact ? 4 : 11), 0, dp(compact ? 2 : 8));
+        card.setCompoundDrawablePadding(dp(compact ? 3 : 6));
+        card.setHorizontallyScrolling(false);
+        card.setAutoSizeTextTypeUniformWithConfiguration(9, 13, 1, TypedValue.COMPLEX_UNIT_SP);
+    }
+
     private void speedChoice(LinearLayout row, int id, String title, float speed) {
         choice(row, id, title, project.speed() == speed, () -> edit(project.speed(speed)));
     }
 
-    private void choice(LinearLayout row, int id, String title, boolean active, Runnable click) {
-        if (row.getChildCount() > 0) space(row, tool == R.id.tool_speed ? 3 : 5, 1);
+    private TextView choice(LinearLayout row, int id, String title, boolean active, Runnable click) {
+        if (row.getChildCount() > 0) space(row, 3, 1);
         TextView v = button(id, title, active ? LIME : FILL, click);
         v.setTextSize(13);
         v.setSelected(active);
-        add(row, v, 0, tool == R.id.tool_speed ? 48 : 42, 1);
+        add(row, v, 0, 48, 1);
+        return v;
     }
 
     private void trimControls(LinearLayout controls, boolean head) {
@@ -726,7 +765,12 @@ public final class EditorActivity extends Activity {
         add(group, glyph(plus, "Increase " + title, R.drawable.add, WHITE,
                 () -> update.accept(Math.min(100, value + 10))), 34, 40, 0);
         TextView number = label(Integer.toString(value), 13, LIME);
-        if (channel == 0) number.setId(R.id.adjust_brightness_value);
+        number.setId(switch (channel) {
+            case 0 -> R.id.adjust_brightness_value;
+            case 1 -> R.id.adjust_contrast_value;
+            case 2 -> R.id.adjust_saturation_value;
+            default -> View.NO_ID;
+        });
         add(group, number, 35, 40, 0);
         slider.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             public void onProgressChanged(SeekBar view, int progress, boolean user) {

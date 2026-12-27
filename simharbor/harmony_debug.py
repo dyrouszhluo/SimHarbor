@@ -13,6 +13,8 @@ from .common import encode, parse_json
 from .errors import Failure, require
 
 HOST = "127.0.0.1"
+# A cold VM can take longer than five seconds to answer HDC during a parallel build.
+HDC_TIMEOUT = 10
 
 
 @contextlib.contextmanager
@@ -23,17 +25,19 @@ def _forward(device, pid):
     local, remote = f"tcp:{port}", f"ark:{pid}@Debugger"
 
     def owned():
-        listing = device._command("fport", "ls", timeout=5)
+        listing = device._command("fport", "ls", timeout=HDC_TIMEOUT)
         return any(line.split() == [device.target, local, remote, "[Forward]"] for line in listing.splitlines())
 
-    ack = device._command("fport", local, remote, timeout=5)
     try:
+        # A lost acknowledgment can still leave a real forward. Check the
+        # target, local port and VM in finally without ever resending the add.
+        ack = device._command("fport", local, remote, timeout=HDC_TIMEOUT)
         if "Forwardport result:OK" not in ack or not owned():
             raise Failure("FORWARD_MISMATCH", "Cannot verify the Ark debugger mapping.", 3)
         yield port
     finally:
         if owned():
-            device._command("fport", "rm", local, remote, timeout=5)
+            device._command("fport", "rm", local, remote, timeout=HDC_TIMEOUT)
             if owned():
                 raise Failure("FORWARD_ACTIVE", "Ark debugger mapping is still present.", 3)
 
@@ -310,14 +314,14 @@ def start(device, ability):
     require(isinstance(ability, str) and re.fullmatch(r"[A-Za-z_][A-Za-z0-9_.]{0,127}", ability), "ability name")
 
     def process():
-        return device._command("shell", "pidof", device.bundle, timeout=5)
+        return device._command("shell", "pidof", device.bundle, timeout=HDC_TIMEOUT)
 
     if process():
         raise Failure("APP_RUNNING", "Debug launch requires a fresh app process.", 3)
-    ack = device._command("shell", "aa", "start", "-b", device.bundle, "-a", ability, "-D", timeout=10)
+    ack = device._command("shell", "aa", "start", "-b", device.bundle, "-a", ability, "-D", timeout=HDC_TIMEOUT)
     if "start ability successfully" not in ack.lower():
         raise Failure("LAUNCH_FAILED", "Ability debug launch was not acknowledged.", 3)
-    deadline = time.monotonic() + 5
+    deadline = time.monotonic() + HDC_TIMEOUT
     pid = process()
     while not pid and time.monotonic() < deadline:
         time.sleep(0.1)
@@ -327,7 +331,7 @@ def start(device, ability):
     try:
         # pidof can succeed before Ark has registered its debugger with HDC.
         # A premature fport can report OK but refuse every connection.
-        while pid not in device._command("jpid", timeout=5).split():
+        while pid not in device._command("jpid", timeout=HDC_TIMEOUT).split():
             if time.monotonic() >= deadline:
                 raise Failure("DEBUG_UNAVAILABLE", "Ark did not register the launched process.", 3)
             time.sleep(0.1)
@@ -352,14 +356,14 @@ def start(device, ability):
 
 def split(device, pid, point):
     def same_app():
-        return device._command("shell", "pidof", device.bundle, timeout=5) == pid
+        return device._command("shell", "pidof", device.bundle, timeout=HDC_TIMEOUT) == pid
 
     def tap():
         if not same_app():
             raise Failure("PROCESS_CHANGED", "The editor restarted before the split.", 3)
         device.interact("ui.tap", {"target": "tool_split"})
 
-    if not same_app() or pid not in device._command("jpid", timeout=5).split():
+    if not same_app() or pid not in device._command("jpid", timeout=HDC_TIMEOUT).split():
         raise Failure("PROCESS_CHANGED", "The launched Ark process is unavailable.", 3)
     with _forward(device, pid) as port:
         if not same_app():

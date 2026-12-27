@@ -48,6 +48,8 @@ class ShowcaseTests(Case):
         self.assertEqual(config["tests"], 12)
         self.assertEqual(config["assertions"], 22)
         self.assertEqual(config["checks"], 2)
+        self.assertEqual(config["averageFps"], {"ios": None, "android": None})
+        self.assertNotIn("Android 60 fps", page)
         self.assertEqual(config["profile"], "Bazel")
         self.assertEqual(config["media"]["ios"], "runs/paired%20%2301/ios/Cutleaf.mp4")
         self.assertEqual(len(config["media"]), 7)
@@ -57,6 +59,16 @@ class ShowcaseTests(Case):
         with self.assertRaises(FileExistsError):
             showcase.render(self.folder, self.report)
         self.assertEqual(page, original.read_text())
+
+    def test_show_actual_average_frame_rates_including_a_partial_tail(self):
+        sources = self.report["paired"]["platforms"]
+        sources["ios"]["media"] = {"frameRate": "30/1"}
+        sources["android"]["media"] = {"frameRate": "452/15"}
+        page = showcase.render(self.folder, self.report).read_text()
+        config = json.loads(re.search(r'<script id="data"[^>]*>([^<]+)</script>', page).group(1))
+        self.assertEqual(config["averageFps"], {"ios": 30.0, "android": 452 / 15})
+        for rate in ("0/0", "30/0", "N/A", None, "1e99/1"):
+            self.assertIsNone(showcase._mean_fps({"media": {"frameRate": rate}}))
 
     def test_never_show_verified_for_a_failed_run_or_unfinished_cleanup(self):
         for change in [{"phase": "failed"}, {"cleanup": {"removed": False}}]:

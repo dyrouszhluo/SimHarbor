@@ -30,6 +30,10 @@ def customize(project):
     (project / "Tasks/smoke.json").unlink()
     shutil.copyfile(EXAMPLE / "Tests/ios-task.json", project / "Tasks/edit.json")
     shutil.copyfile(EXAMPLE / "Tests/CutleafUITests.swift", project / "Tests/CutleafUITests.swift")
+    # The finished editor hooks into the simulator's animation probes. Keep
+    # them fixed just like RuntimeKit, outside the five editable app files.
+    for name in ("MotionLab.swift", "MotionLayerProbe.swift", "MotionSpec.swift"):
+        shutil.copyfile(EXAMPLE / "ios/Sources" / name, project / "Sources" / name)
 
 
 def seed(destination):

@@ -20,6 +20,7 @@
     <item type="id" name="crop_portrait" />
     <item type="id" name="crop_wide" />
     <item type="id" name="crop_classic" />
+    <item type="id" name="crop_feed" />
     <item type="id" name="tool_filter" />
     <item type="id" name="filter_mono" />
     <item type="id" name="filter_original" />
@@ -78,4 +79,6 @@
     <item type="id" name="clip_30" />
     <item type="id" name="clip_31" />
     <item type="id" name="adjust_brightness_value" />
+    <item type="id" name="adjust_contrast_value" />
+    <item type="id" name="adjust_saturation_value" />
 </resources>

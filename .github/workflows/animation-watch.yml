@@ -22,6 +22,15 @@ jobs:
           python3 scripts/motion-spec --check
           python3 -m unittest discover -s tests -t . -p 'test_motion*.py'
           node --test tests/motion-timing.mjs
+      - name: Check mobile workers, debugger handoffs and recovery without devices
+        run: |
+          if [ -n "$JAVA_HOME" ] && [ -x "$JAVA_HOME/bin/javac" ]; then
+            export SIMHARBOR_TEST_JDI=1
+          fi
+          python3 -m unittest tests.test_cloud_mobile_jobs tests.test_cloud_compare \
+            tests.test_cloud_cutleaf tests.test_cloud_debug tests.test_ios_touchrig \
+            tests.test_workspace_compute tests.test_workspace_native tests.test_showcase \
+            tests.test_sandbox_run tests.test_harmony_debug
       - name: Prepare browser and encoder
         run: |
           sudo apt-get update -qq
@@ -29,6 +38,12 @@ jobs:
           npm install --prefix "$RUNNER_TEMP/watch" --ignore-scripts --no-audit --no-fund playwright-core@1.55.0
           echo "NODE_PATH=$RUNNER_TEMP/watch/node_modules" >> "$GITHUB_ENV"
           echo "CHROME_PATH=$(command -v google-chrome)" >> "$GITHUB_ENV"
+      - name: Verify the recorded Cutleaf edits and offline comparison
+        run: |
+          python3 -m unittest tests.test_cutleaf tests.test_media_check tests.test_ios_reimport tests.test_cutleaf_replay \
+            tests.test_cloud_frames tests.test_cutleaf_matrix
+          python3 -m examples.cloud.recheck --decode
+          node --test tests/web-cutleaf.mjs
       - name: Compare deterministic synthetic footage and export a report
         run: |
           python3 -m tests.motion_fixture evidence

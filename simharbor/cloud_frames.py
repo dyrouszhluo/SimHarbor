@@ -17,6 +17,7 @@ COUNT = 113
 class Track:
     pts_us: list
     luma: list
+    rgb: tuple = ()
 
     def summary(self):
         skew = max(abs(t - round(i * 1_000_000 / FPS)) for i, t in enumerate(self.pts_us))
@@ -63,7 +64,7 @@ def _timestamps(path):
         raise Failure("MEDIA_MISMATCH", "Invalid Cutleaf presentation timestamps or frame count.", 1) from None
 
 
-def read(path):
+def read(path, *, color=False):
     pts = _timestamps(path)
     side = media_check.SIDE
     raw = media_check.decode(
@@ -87,7 +88,30 @@ def read(path):
     size = media_check.PIXELS * 3
     if len(raw) != len(pts) * size:
         raise Failure("MEDIA_MISMATCH", "Cutleaf decoded frames disagree with the timestamp count.", 1)
-    return Track(pts, [array("f", media_check.luma(raw[i : i + size])) for i in range(0, len(raw), size)])
+    images = tuple(raw[i : i + size] for i in range(0, len(raw), size))
+    return Track(pts, [array("f", media_check.luma(rgb)) for rgb in images], images if color else ())
+
+
+def rgb_mae(x, y):
+    if not x or len(x) != len(y) or len(x) % 3:
+        raise Failure("MEDIA_MISMATCH", "Expected two complete RGB samples of the same size.", 1)
+    return [round(sum(abs(u - v) for u, v in zip(x[c::3], y[c::3])) / (len(x) // 3), 6) for c in range(3)]
+
+
+def amber_reference(rgb):
+    """Coast Amber +10/-10/+20, derived from source samples without any app code."""
+    # Decode before tinting. The renderer transforms at full resolution, so
+    # this check on 64x64 samples tests the overall grade, not pixel identity.
+    linear = [(n / 255) ** (1 / 0.51) for n in range(256)]
+    result = bytearray()
+    for r, g, b in zip(rgb[::3], rgb[1::3], rgb[2::3]):
+        channels = (linear[r], linear[g], linear[b])
+        gray = 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2]
+        for v, gain in zip(channels, (1.3, 1, 0.7)):
+            light = 0.92 * gain * (0.66 * v + 0.34 * gray) + 0.0576
+            # All values exceed the sRGB toe because of the positive bias.
+            result.append(round(255 * (1.055 * min(light, 1) ** (1 / 2.4) - 0.055)))
+    return result
 
 
 def _nearest(times, t):
@@ -96,6 +120,8 @@ def _nearest(times, t):
 
 def compare(left, right):
     a, b = left.pts_us, right.pts_us
+    if (left.rgb or right.rgb) and (len(left.rgb) != len(a) or len(right.rgb) != len(b)):
+        raise Failure("MEDIA_MISMATCH", "Color comparison requires every frame on both sides.", 1)
     # Include both directions so a dropped frame or unmatched tail cannot disappear.
     indices = {(i, _nearest(b, t)) for i, t in enumerate(a)}
     indices.update((_nearest(a, t), j) for j, t in enumerate(b))
@@ -111,8 +137,19 @@ def compare(left, right):
                 "lumaCorrelation": media_check.correlation(x, y, digits=6),
             }
         )
+        if left.rgb:
+            rows[-1]["rgbMae"] = rgb_mae(left.rgb[i], right.rgb[j])
     peak = max(rows, key=lambda r: r["lumaMae"])
+    color = {}
+    if left.rgb:
+        channel_peak = max(rows, key=lambda r: max(r["rgbMae"]))
+        color = {
+            "meanRgbMae": [round(sum(c) / len(c), 4) for c in zip(*(r["rgbMae"] for r in rows))],
+            "peakRgbMae": max(channel_peak["rgbMae"]),
+            "peakRgbIndex": rows.index(channel_peak),
+        }
     return {
+        **color,
         "compared": len(rows),
         "maxPtsDeltaMs": max(abs(a[i] - b[j]) for i, j in indices) / 1000,
         "meanLumaMae": round(sum(row["lumaMae"] for row in rows) / len(rows), 4),

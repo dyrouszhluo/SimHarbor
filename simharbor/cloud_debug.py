@@ -110,7 +110,9 @@ def ios(session, *, split=False):
             # A DAP continue reply can precede completion of the breakpoint
             # instruction. Observe the edit on the app's main thread before
             # asking LLDB to disconnect. Never send a second tap or continue.
-            ack = session.call("runtime.wait", {"where": {"storage.parts": 2}, "timeoutMs": 15000})
+            # Use the full runtime.wait budget for the first app heartbeat
+            # under debugger load. The wait is a read, not another split.
+            ack = session.call("runtime.wait", {"where": {"storage.parts": 2}, "timeoutMs": 30000})
             if ack.get("matched") is not True or ack.get("observed") != {"storage.parts": 2}:
                 raise Failure("DEBUG_MISMATCH", "The running app did not confirm the split.", 1)
     finally:

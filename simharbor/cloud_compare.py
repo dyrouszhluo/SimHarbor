@@ -42,8 +42,11 @@ def _inputs(client, job_ids):
             "one verified iOS, Android and HarmonyOS job",
         )
         spec = cloud_jobs.validate(client.call("job.spec", jobId=key))
-        require(spec["kind"] == kind and spec.get("suite") == cloud_jobs.CUTLEAF, "native Cutleaf suite")
+        require(spec["kind"] == kind and spec.get("suite") in cloud_jobs.CROPS, "native Cutleaf suite")
         inputs[kind] = (receipt, spec)
+    suites = {spec["suite"] for _, spec in inputs.values()}
+    require(len(suites) == 1, "same Cutleaf crop and look on all three devices")
+    crop = cloud_jobs.CROPS[suites.pop()]
     scopes = {
         (checked_name(r["job"].get("name")), revision(r["job"].get("revision"))) for r, _ in inputs.values()
     }
@@ -54,7 +57,11 @@ def _inputs(client, job_ids):
     digest = hashlib.sha256(source).hexdigest()
     for path in SOURCES:
         require(manifest["files"].get(path, [])[:2] == [digest, len(source)], "pinned stock Coast.mp4")
-    return inputs, source, {"workspace": name, "revision": at, "sourceSha256": digest}
+    return (
+        inputs,
+        source,
+        {"workspace": name, "revision": at, "sourceSha256": digest, "crop": crop.ratio, "look": crop.look},
+    )
 
 
 def _download(client, receipt, spec, source_hash, target):
@@ -108,13 +115,22 @@ def _download(client, receipt, spec, source_hash, target):
 
 
 def _measure(movie, reference, accepted):
+    crop = cloud_jobs.CROPS[accepted["suite"]]
     result = media_check.check(
-        movie, duration=3.75, ratio="1:1", audio=True, mono=True, motion=True, reference=reference, speed=2
+        movie,
+        duration=3.75,
+        ratio=crop.ratio,
+        audio=True,
+        mono=crop.mono,
+        color=not crop.mono,
+        motion=True,
+        reference=reference,
+        speed=2,
     )
     checks, media = result["checks"], result["media"]
     if not result["passed"] or not all(checks.values()):
         raise Failure("MEDIA_MISMATCH", "An export failed independent decoding.", 1, checks=checks)
-    require(set(checks) == set(cloud_jobs.MEDIA_CHECKS) and accepted["checks"] == checks, "matching media checks")
+    require(set(checks) == set(crop.media_checks) and accepted["checks"] == checks, "matching media checks")
     prior = accepted["media"]
     require(
         all(media[k] == prior.get(k) for k in ("width", "height"))
@@ -142,7 +158,7 @@ def _pair(left, right, platforms, samples, tracks):
     }
 
 
-def agreement(platforms, pairs):
+def agreement(platforms, pairs, *, color=False):
     """Stock Coast acceptance tolerances. Independent of the worker's own verdict."""
     require(set(platforms) == set(cloud_jobs.MOBILE) and len(pairs) == 3, "all three native exports")
     items = list(platforms.values())
@@ -172,7 +188,38 @@ def agreement(platforms, pairs):
             for p in items
         ),
     }
+    if color:
+        checks["color"] = all(max(p["referenceRgbMae"]) <= 12 for p in items) and all(
+            max(p["frames"]["meanRgbMae"]) <= 10 and p["frames"]["peakRgbMae"] <= 12 for p in pairs
+        )
     return {"passed": all(checks.values()), "checks": checks}
+
+
+def measure_exports(folder, reference, suite, accepted):
+    """Decode local evidence. This neither launches nor attests a native job."""
+    crop = cloud_jobs.CROPS[suite]
+    color = not crop.mono
+    if color:
+        ratio = media_check.ratio_pair(crop.ratio)
+        expected = cloud_frames.amber_reference(media_check.frames(reference, 7.5, crop=ratio))
+    decoded, samples, tracks = {}, {}, {}
+    for kind in cloud_jobs.MOBILE:
+        target = folder / kind
+        movie = target / MOVIE
+        measured = _measure(movie, reference, dict(accepted[kind], suite=suite))
+        rgb = media_check.frames(movie, measured["media"]["duration"])
+        samples[kind] = media_check.luma(rgb)
+        tracks[kind] = cloud_frames.read(movie, color=color)
+        decoded[kind] = {
+            "monitor": cloud_preview.analyze(target, mono=crop.mono),
+            "frames": tracks[kind].summary(),
+            "sound": cloud_audio.analyze(movie, reference),
+            **measured,
+        }
+        if color:
+            decoded[kind]["referenceRgbMae"] = cloud_frames.rgb_mae(rgb, expected)
+    pairs = [_pair(a, b, decoded, samples, tracks) for a, b in combinations(cloud_jobs.MOBILE, 2)]
+    return decoded, pairs, agreement(decoded, pairs, color=color)
 
 
 def _render(stage, summary):
@@ -194,14 +241,17 @@ def compare(client, job_ids: list, out: Path, *, require_split=False) -> dict:
         inputs, source, common = _inputs(client, job_ids)
         reference = stage / "Coast.mp4"
         reference.write_bytes(source)
-        platforms, samples, tracks = {}, {}, {}
+        platforms, acceptances = {}, {}
         for kind in cloud_jobs.MOBILE:
             receipt, spec = inputs[kind]
             target = stage / kind
             records = _download(client, receipt, spec, common["sourceSha256"], target)
             job, report = receipt["job"], receipt["report"]
             accepted = report["acceptance"]
+            acceptances[kind] = accepted
             observation = {}
+            if kind != "harmony" and report.get("touchrig", {}).get("resynced") is True:
+                observation["snapshotResynced"] = True
             if kind == "ios" and report.get("builder") == "bazel" and "cache" in report:
                 cache = report["cache"]
                 fields = ("diskHits", "remoteHits", "incrementalHits")
@@ -219,9 +269,6 @@ def compare(client, job_ids: list, out: Path, *, require_split=False) -> dict:
                 top = observation.get("debug", {}).get("top", {})
                 if top.get("name") != "split" or top.get("file") != SPLIT_FILES[kind] or not top.get("line"):
                     raise Failure("DEBUG_MISMATCH", f"Missing {kind} split breakpoint evidence.", 1)
-            measured = _measure(target / MOVIE, reference, accepted)
-            samples[kind] = media_check.luma(media_check.frames(target / MOVIE, measured["media"]["duration"]))
-            tracks[kind] = cloud_frames.read(target / MOVIE)
             platforms[kind] = {
                 "jobId": job["jobId"],
                 "attempt": job["attempt"],
@@ -232,19 +279,18 @@ def compare(client, job_ids: list, out: Path, *, require_split=False) -> dict:
                 **observation,
                 **({"elapsedMs": report["elapsedMs"]} if type(report.get("elapsedMs")) is int else {}),
                 **{k: accepted[k] for k in ("sha256", "state", "speedMs")},
-                "monitor": cloud_preview.analyze(target),
-                "frames": tracks[kind].summary(),
-                "sound": cloud_audio.analyze(target / MOVIE, reference),
-                **measured,
             }
-        pairs = [_pair(a, b, platforms, samples, tracks) for a, b in combinations(cloud_jobs.MOBILE, 2)]
+        suite = inputs["ios"][1]["suite"]
+        decoded, pairs, verdict = measure_exports(stage, reference, suite, acceptances)
+        for kind in cloud_jobs.MOBILE:
+            platforms[kind].update(decoded[kind])
         current = all(receipt["job"]["current"] for receipt, _ in inputs.values())
         summary = {
             **common,
             "current": current,
             "platforms": platforms,
             "pairs": pairs,
-            "agreement": agreement(platforms, pairs),
+            "agreement": verdict,
         }
         _render(stage, summary)
     return {**summary, "preview": str(dest / "index.html"), "report": str(dest / "comparison.json")}

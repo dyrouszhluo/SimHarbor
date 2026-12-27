@@ -217,6 +217,7 @@ def check(
     file,
     *,
     duration=None,
+    container_duration=None,
     ratio=None,
     mono=False,
     color=False,
@@ -230,6 +231,10 @@ def check(
 ):
     require(not (audio and silent) and not (mono and color), "non-conflicting media expectations")
     require(duration is None or 0.1 <= duration <= 600, "duration")
+    require(
+        container_duration is None or (duration is not None and 0.1 <= container_duration <= 600),
+        "container duration with expected video duration",
+    )
     require(0.01 <= tolerance <= 1 and 0.05 <= speed <= 16 and 0 <= start <= 600, "timing")
     require(reference or speed == 1 and start == 0, "reference for speed or start")
     pair = ratio_pair(ratio) if ratio else None
@@ -239,7 +244,12 @@ def check(
     info.update(visual_metrics(rgb))
     checks = {"h264": info["video"] == "h264", "visible": info["minLumaRange"] >= 12}
     if duration is not None:
-        checks["duration"] = all(abs(n - duration) <= tolerance for n in (measured, info["containerDuration"]))
+        # An edit list can extend the presentation beyond the encoded samples.
+        # Keep the video and movie checks separate when both expectations are known.
+        movie = duration if container_duration is None else container_duration
+        checks["duration"] = (
+            abs(measured - duration) <= tolerance and abs(info["containerDuration"] - movie) <= tolerance
+        )
     if pair:
         checks["ratio"] = abs(info["width"] - info["height"] * pair[0] / pair[1]) <= 1
     if mono:

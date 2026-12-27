@@ -9,7 +9,11 @@ export interface EditorState {
   parts: number;
   selected: number;
   square: boolean;
+  cropRatioMilli: number;
   mono: boolean;
+  filter: string;
+  contrast: number;
+  saturation: number;
   brightness: number;
   muted: boolean;
   playing: boolean;

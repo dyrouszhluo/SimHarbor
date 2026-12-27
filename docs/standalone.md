@@ -165,6 +165,10 @@ JSON
   --spec "$testdir/job.json" --out "$testdir/second"
 ```
 
+## 验证三端剪辑应用
+
+在下方恢复示例的 `cutleaf` 命令上追加 `--crop 4:5 --look amber`，可测有颜色的成片。默认 `--crop 1:1 --look mono` 保留最早的方形黑白流程。另有 `16:9`、`4:3` 和 `9:16`。预览、断点、成片、逐帧偏差和音轨数据都在生成的 `index.html` 中。查看 [Cutleaf 开发教程](../examples/Cutleaf/SAMPLE.md)，了解三个 Agent 如何分支写代码、用真实设备复查和[重跑一组画幅](../examples/Cutleaf/SAMPLE.md#一次复测五种画幅)。
+
 ## 恢复中断的运行
 
 提交一个批次时，服务器在同一事务里校验全部平台、当前 HEAD 和任务参数。一个平台提交失败会回滚整批。三个原生 Worker 使用各自的进程、工作副本和设备。构建缓存按当前操作者的信任域复用。

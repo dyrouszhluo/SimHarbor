@@ -213,6 +213,14 @@ class Launch:
             status = self.stream.status()
             remaining = deadline - time.monotonic()
             if remaining <= 0:
+                if status.get("staleReason") == "resuming":
+                    raise Failure(
+                        "SDK_UNAVAILABLE",
+                        "Timed out waiting for main-thread progress after debugger resume.",
+                        3,
+                    )
+                if status["state"] == "disconnected":
+                    raise Failure("SDK_UNAVAILABLE", "The Debug SDK stream did not reconnect.", 3)
                 raise _unavailable()
             if status["state"] == "paused":
                 raise Failure("DEBUGGER_STOPPED", "Continue the current debugger stop first.", 3)

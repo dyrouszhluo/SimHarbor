@@ -20,6 +20,32 @@ def clip(count=113, fps=30):
 
 
 class FrameTests(unittest.TestCase):
+    def test_equal_luma_does_not_hide_a_single_color_shift_in_the_final_frame(self):
+        a, b = clip(), clip()
+        # 54 * 61 - 183 * 18 = 0 in the luminance calculation.
+        source = bytes([62, 110, 140, 90, 70, 120])
+        altered = bytes([123, 92, 140, 151, 52, 120])
+        self.assertEqual(media_check.luma(source), media_check.luma(altered))
+        a.rgb = (source,) * 113
+        b.rgb = a.rgb[:-1] + (altered,)
+        result = cloud_frames.compare(a, b)
+        self.assertEqual(result["peakLumaMae"], 0)
+        self.assertEqual(result["peakRgbIndex"], 112)
+        self.assertEqual(result["peakRgbMae"], 61)
+        self.assertEqual(result["rows"][-1]["rgbMae"], [61, 18, 0])
+        b.rgb = b.rgb[:-1]
+        with self.assertRaises(Failure):
+            cloud_frames.compare(a, b)
+        with self.assertRaises(Failure):
+            cloud_frames.rgb_mae(b"rgb", b"")
+
+    def test_reference_checks_the_look_even_if_all_three_apps_skip_the_grade(self):
+        raw = bytes([0, 0, 0, 128, 128, 128, 255, 255, 255])
+        reference = cloud_frames.amber_reference(raw)
+        self.assertEqual(len(reference), 9)
+        self.assertTrue(reference[3] > reference[4] > reference[5])
+        self.assertGreater(min(cloud_frames.rgb_mae(raw, reference)), 12)
+
     def test_visits_the_partial_last_frame_and_detects_a_single_bad_frame(self):
         a, b = clip(), clip()
         self.assertEqual(a.summary()["maxGridDeltaMs"], 0)

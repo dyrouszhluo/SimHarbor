@@ -140,28 +140,53 @@ def _debug(args, device, report, artifacts):
         artifacts["debug.json"] = encode(evidence).encode()
 
 
-def observe(report, artifacts, read, *, timeout=15):
+def _confirmed_cursor(snapshot, changes):
+    # A full snapshot may outlive the stream's bounded delta history. For
+    # consumers of *current state only*, verify the exact snapshot cursor in
+    # a second read. Never use this to certify a transition or replay input.
+    instance, seq = snapshot.get("processInstance"), snapshot.get("seq")
+    if not changes or not instance or type(seq) is not int or seq < 1:
+        return False
+    cursor = changes({"processInstance": instance, "after": seq, "timeoutMs": 0})
+    return (
+        cursor.get("processInstance") == instance
+        and cursor.get("connected") is True
+        and cursor.get("freshness") == "fresh"
+        and cursor.get("state") == "connected"
+        and cursor.get("gap") is False
+        and cursor.get("seq") == cursor.get("nextCursor") == seq
+        and cursor.get("events") == []
+    )
+
+
+def observe(report, artifacts, read, *, timeout=15, changes=None):
     # A successful OS launch can precede the SDK hello, especially on cold video imports.
     # Poll observations only. Never re-launch, replay input or substitute cached state.
     start = time.monotonic()
     while True:
         snapshot = read()
         data = snapshot.get("snapshot")
-        if (
+        ready = (
             snapshot.get("freshness") == "fresh"
-            and snapshot.get("connected")
+            and snapshot.get("connected") is True
+            and snapshot.get("state") not in ("disconnected", "paused")
             and type(data) is dict
-            and not snapshot.get("gap")
-        ):
+        )
+        if ready and (not snapshot.get("gap") or _confirmed_cursor(snapshot, changes)):
             break
         if (
             snapshot.get("state") in ("disconnected", "paused")
-            or snapshot.get("gap")
+            or (snapshot.get("gap") and not changes)
             or time.monotonic() - start >= timeout
         ):
+            reason = snapshot.get("staleReason") or snapshot.get("state")
+            if reason not in ("resuming", "heartbeat", "mainThread", "waiting", "disconnected", "paused"):
+                reason = "no snapshot"
+            if snapshot.get("gap"):
+                reason = "unconfirmed stream cursor"
             raise Failure(
                 "STREAM_UNAVAILABLE",
-                "No fresh SDK state. Check the Debug SDK integration.",
+                f"No fresh SDK state ({reason}). Check the Debug SDK integration.",
                 3,
                 stream=snapshot.get("state"),
                 freshness=snapshot.get("freshness"),
@@ -176,6 +201,8 @@ def observe(report, artifacts, read, *, timeout=15):
         "fields": sorted(selected["storage"]),
         "waitMs": millis(start),
     }
+    if snapshot.get("gap"):
+        report["touchrig"]["resynced"] = True
 
 
 def ios(project, ref, args, report, artifacts):
@@ -207,7 +234,7 @@ def _ios(project, ref, args, report, artifacts):
         if getattr(args, "suite", None):
             from . import cloud_cutleaf
 
-            cloud_cutleaf.ios(session, report, artifacts, debug=getattr(args, "debug", False))
+            cloud_cutleaf.ios(session, report, artifacts, debug=getattr(args, "debug", False), suite=args.suite)
         else:
             _debug(args, session, report, artifacts)
             _scenario(args, report, lambda steps: session.call("flow", {"steps": steps}))
@@ -217,6 +244,10 @@ def _ios(project, ref, args, report, artifacts):
             artifacts["screen.png"] = Path(shot["path"]).read_bytes()
         if args.test:
             with stage("test"):
+                # Cutleaf leaves its exported movie open. Hand ownership of the
+                # app to XCTest only after collecting evidence and ending playback.
+                if getattr(args, "suite", None):
+                    session.call("app.terminate")
                 report["tests"] = session.call("test")["tests"]
         keep = bool(args.keep)
         report["released"] = not keep
@@ -262,7 +293,9 @@ def _android_run(project, ref, args, report, artifacts, slots):
         if getattr(args, "suite", None):
             from . import cloud_cutleaf
 
-            cloud_cutleaf.android_run(device, report, artifacts, debug=getattr(args, "debug", False))
+            cloud_cutleaf.android_run(
+                device, report, artifacts, debug=getattr(args, "debug", False), suite=args.suite
+            )
         else:
             _debug(args, device, report, artifacts)
             _scenario(args, report, lambda steps: android.run_steps(device, steps))

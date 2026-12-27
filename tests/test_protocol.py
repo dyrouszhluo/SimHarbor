@@ -70,6 +70,23 @@ class ProtocolTests(Case):
             )
         self.assertEqual(err.exit_code, 1)
 
+    def test_runtime_wait_shares_remaining_deadline_with_resume_handshake(self):
+        # The first heartbeat takes six seconds after a breakpoint. The next
+        # observation gets the balance of the same budget, not another 15 s.
+        times = [100.0, 100.0, 106.0, 106.15]
+        replies = [{"storage": {"parts": n}} for n in (1, 2)]
+        with (
+            patch("simharbor.interactions.time.monotonic", side_effect=times),
+            patch("simharbor.interactions.time.sleep"),
+            patch("simharbor.runtime.sdk", side_effect=replies) as read,
+        ):
+            ack = interactions.wait_for(
+                self.state, "runtime.wait", {"where": {"storage.parts": 2}, "timeoutMs": 15000}
+            )
+        self.assertTrue(ack["matched"])
+        self.assertEqual(read.call_args_list[0].kwargs["timeout"], 15)
+        self.assertAlmostEqual(read.call_args_list[1].kwargs["timeout"], 8.85)
+
     def test_cannot_use_incomplete_tree_to_prove_absence(self):
         with patch("simharbor.interactions.tree", return_value={"nodes": [], "truncated": True}):
             self.raises(

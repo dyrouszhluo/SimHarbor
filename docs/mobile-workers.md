@@ -1,5 +1,7 @@
 # 用三个原生 Worker 验收同一个剪辑 App
 
+**[完整示例和可复现实验](../examples/Cutleaf/SAMPLE.md)** 覆盖五种画幅、彩色调参、断点和逐帧检查。下文保留第一次加入 1.75× 的方形黑白实验及其原始记录。比较新输出时请使用[新版数据](measurements/cutleaf-canvas.json)，分清批次、版本、画幅和滤镜。
+
 2026-12-27 在一台 Apple Silicon Mac 上，三个 Astra Agent 分别给 iOS、Android 和 HarmonyOS 的 Cutleaf 增加 1.75× 变速。合并代码后，三个临时设备执行了相同的剪辑。三端都在 2.00 秒处显示播放头，时间线为 3.75 秒，导出的视频均为 720 × 720 的 H.264 和 AAC。三组设备之间的最大视频时长差为 0.14 毫秒。原生控件、字体和部分像素仍有差异。
 
 ![三台临时设备的编辑器，均已分成两段并选中 2×](images/native-editors.png)

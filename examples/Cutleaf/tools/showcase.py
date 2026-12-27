@@ -1,11 +1,22 @@
 """Write a local, portable viewer for a verified Cutleaf run. No server, SDK or network."""
 
 import json
+import re
 from pathlib import Path
 from urllib.parse import quote
 
 from simharbor.common import atomic
 from simharbor.errors import require
+
+
+def _mean_fps(platform):
+    # ffprobe reports avg_frame_rate as a rational, including the partial last frame.
+    value = platform.get("media", {}).get("frameRate")
+    if isinstance(value, str) and re.fullmatch(r"[0-9]{1,10}/[0-9]{1,10}", value):
+        frames, seconds = map(int, value.split("/"))
+        if seconds and frames:
+            return frames / seconds
+    return None
 
 
 def render(root, result, *, bundle=False):
@@ -34,6 +45,7 @@ def render(root, result, *, bundle=False):
         media["walkthrough"] = movie(None, "Cutleaf-Walkthrough.mp4")
     data = {
         "media": media,
+        "averageFps": {k: _mean_fps(p) for k, p in sources.items()},
         "profile": "Bazel" if result.get("iosBuild", {}).get("kind") == "bazel" else "Xcode",
         "tests": sum(p.get("tests", 0) for p in sources.values()),
         "assertions": sum(p["assertions"] for p in sources.values()),

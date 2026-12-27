@@ -200,7 +200,7 @@ void setTailDuration(OH_AVBuffer *sample, int64_t microseconds)
 
 void exportMp4(int fd, const Request &req)
 {
-    Grade grade(req.crop, req.filter, req.brightness);
+    Grade grade(req.crop, req.filter, req.brightness, req.contrast, req.saturation);
     const int64_t end = std::llround(req.timeline.duration * 1000000);
     auto audio = format(OH_AVFormat_CreateAudioFormat(OH_AVCODEC_MIMETYPE_AUDIO_AAC, SampleRate, Channels));
     const Packets packets = req.muted ? Packets{} : encodeAudio(req, audio.get());

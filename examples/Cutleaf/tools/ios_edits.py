@@ -1,5 +1,6 @@
 """Check an Android movie against a fresh Cutleaf iOS installation and an empty Photos library."""
 
+import math
 import shutil
 import time
 
@@ -9,6 +10,7 @@ from simharbor.errors import Failure, require
 from simharbor.runtime import binary_digest
 
 from .acceptance import BUNDLE, MOVIE, ios_stamp
+from .movie_clock import presentation
 
 TILE = "PXGGridLayout-Info"
 
@@ -49,6 +51,51 @@ def picker(box, original=None):
 def timecode(seconds):
     ticks = int(seconds * 100 + 0.5)
     return f"{ticks // 6000:02}:{ticks // 100 % 60:02}.{ticks % 100:02}"
+
+
+def photo_timeline(media, planned, movie):
+    """Resolve the presentation interval for this silent, single-video iOS export."""
+    # Photos opens AVAssetTrack.timeRange after applying the MP4 edit list.
+    # The format estimate follows the movie in ffprobe 4 or the samples in
+    # ffprobe 6. Neither substitutes for the independent movie clock.
+    estimate, samples = media["containerDuration"], media["duration"]
+    # A partial final sample can be rounded up when re-encoded. It must occupy
+    # the same last frame and cannot also claim a trailing edit past the samples.
+    fractional = abs(movie - samples) <= 0.001 and math.ceil((movie - 0.001) * 30) == math.ceil(
+        (planned - 0.001) * 30
+    )
+    if not (
+        media["audio"] is None
+        and abs(media["videoStart"]) <= 0.001
+        and (abs(movie - planned) <= 0.001 or fractional)
+        and min(abs(estimate - movie), abs(estimate - samples)) <= 0.001
+        and -0.001 <= movie - samples <= 1 / 30 + 0.000001
+    ):
+        raise Failure(
+            "MEDIA_MISMATCH",
+            "Unexpected presentation or sample duration in the silent iOS export.",
+            expected=planned,
+            presentationDuration=movie,
+            containerDuration=estimate,
+            duration=samples,
+            exit_code=1,
+        )
+    return movie
+
+
+def verify_export(path, report, result, planned, message):
+    """A failed edit-list check must not leave a green decoder receipt on disk."""
+    if result["passed"]:
+        try:
+            result["presentationDuration"] = photo_timeline(result["media"], planned, presentation(path))
+        except Failure as exc:
+            result["passed"] = False
+            result["clockError"] = exc.public()
+        result["checks"]["presentation"] = result["passed"]
+    write_json(report, result)
+    if not result["passed"]:
+        raise Failure("MEDIA_MISMATCH", message, 1, **result)
+    return result["presentationDuration"]
 
 
 def saved_tile(snapshot, original):
@@ -131,9 +178,10 @@ def exercise(box, movie, folder, duration):
     checks = media_check.check(
         rendered, duration=slowed, ratio="4:5", color=True, motion=True, silent=True, reference=movie, speed=0.5
     )
-    write_json(folder / "decoded.json", checks)
-    if not checks["passed"]:
-        raise Failure("MEDIA_MISMATCH", "The iOS re-edit did not match the Android movie.", 1, **checks)
+    saved_duration = verify_export(
+        rendered, folder / "decoded.json", checks, slowed, "The iOS re-edit did not match the Android movie."
+    )
+    sample_duration = checks["media"]["duration"]
 
     tap("export.save")
     wait("export.save", "Saved")
@@ -161,7 +209,6 @@ def exercise(box, movie, folder, duration):
     box.call("ui.check", {"label": "Replace video"})
     box.call("ui.tap", {"label": "Replace video"})
     box.call("ui.wait", {"label": "Replace video", "gone": True, "timeoutMs": 10000})
-    saved_duration = checks["media"]["duration"]
     saved_ms = int(saved_duration * 1000 + 0.5)
     wait("time.duration", timecode(saved_duration))
     verify_timeline(saved_ms, 100)
@@ -175,10 +222,11 @@ def exercise(box, movie, folder, duration):
     readback = export(file, 2)
     # Cutleaf renders at 30 fps. Only a partial final frame needs room to round
     # to a frame boundary. Use the timeline's millisecond precision to tell.
-    whole_frames = abs(saved_duration - round(saved_duration * 30) / 30) < 0.001
+    whole_frames = abs(sample_duration - round(sample_duration * 30) / 30) < 0.001
     match = media_check.check(
         file,
-        duration=saved_duration,
+        duration=sample_duration,
+        container_duration=checks["media"]["containerDuration"],
         tolerance=0.01 if whole_frames else 1 / 30,
         ratio="4:5",
         color=True,
@@ -187,17 +235,20 @@ def exercise(box, movie, folder, duration):
         reference=rendered,
         speed=1,
     )
-    write_json(folder / "reimported.json", match)
-    if not match["passed"]:
-        raise Failure(
-            "MEDIA_MISMATCH", "The video read back from Photos differs from the original export.", 1, **match
-        )
+    readback_duration = verify_export(
+        file,
+        folder / "reimported.json",
+        match,
+        saved_duration,
+        "The video read back from Photos differs from the original export.",
+    )
     return {
         "passed": True,
         "device": box.state()["device"],
         "ios": box.state()["runtime"],
         "inputSHA256": binary_digest(movie),
         "outputSHA256": info["sha256"],
+        "presentationDuration": saved_duration,
         "checks": checks["checks"],
         "media": checks["media"],
         "grantBeforeLaunch": granted["appState"],
@@ -205,6 +256,7 @@ def exercise(box, movie, folder, duration):
         "savedToPhotos": True,
         "reimport": {
             "durationMs": saved_ms,
+            "presentationDuration": readback_duration,
             "speedPercent": 100,
             "parts": 1,
             "sha256": readback["sha256"],

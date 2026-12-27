@@ -2,6 +2,7 @@
 
 import hashlib
 import re
+from typing import NamedTuple
 
 from .common import encode, parse_json
 from .errors import require
@@ -45,7 +46,47 @@ DEBUG_ACTIONS = {
         "detach",
     ),
 }
+
+
+class CutleafCrop(NamedTuple):
+    ratio: str
+    button: str
+    width: int
+    height: int
+    look: str = "Mono"
+
+    @property
+    def mono(self):
+        return self.look == "Mono"
+
+    @property
+    def media_checks(self):
+        return MEDIA_CHECKS if self.mono else tuple("color" if k == "monochrome" else k for k in MEDIA_CHECKS)
+
+    def control(self, kind):
+        return "landscape" if kind == "ios" and self.button == "wide" else self.button
+
+    @property
+    def ratio_milli(self):
+        # Swift, Kotlin and ArkTS all round 9/16 * 1000 to 563, ties away from zero.
+        return (1000 * self.width + self.height // 2) // self.height
+
+
+# The suite is part of every immutable job spec and receipt. Preserve the
+# original square suite so older jobs still compare with their own rules.
 CUTLEAF = "cutleaf-v1"
+CROPS = {
+    CUTLEAF: CutleafCrop("1:1", "square", 720, 720),
+    "cutleaf-feed-v1": CutleafCrop("4:5", "feed", 576, 720),
+    "cutleaf-classic-v1": CutleafCrop("4:3", "classic", 960, 720),
+    "cutleaf-wide-v1": CutleafCrop("16:9", "wide", 1280, 720),
+    "cutleaf-portrait-v1": CutleafCrop("9:16", "portrait", 720, 1280),
+}
+CROP_SUITES = {crop.ratio: suite for suite, crop in CROPS.items()}
+AMBER_SUITES = {ratio: f"cutleaf-amber-{CROPS[suite].button}-v1" for ratio, suite in CROP_SUITES.items()}
+for _ratio, _suite_name in AMBER_SUITES.items():
+    CROPS[_suite_name] = CROPS[CROP_SUITES[_ratio]]._replace(look="Amber")
+LOOKS = {"mono": CROP_SUITES, "amber": AMBER_SUITES}
 MEDIA_CHECKS = (
     "h264",
     "visible",
@@ -181,7 +222,8 @@ def validate(spec):
         )
     if "suite" in spec:
         require(
-            spec["suite"] == CUTLEAF
+            type(spec["suite"]) is str
+            and spec["suite"] in CROPS
             and "steps" not in spec
             and subdir == kind
             and (kind == "ios" or package == "dev.simharbor.cutleaf")
@@ -190,7 +232,7 @@ def validate(spec):
             and (kind != "harmony" or extra["module"] == "entry" and extra["ability"] == "EntryAbility"),
             "frozen Cutleaf suite with default project, app and state provider",
         )
-        extra["suite"] = CUTLEAF
+        extra["suite"] = spec["suite"]
     # Preserve byte-for-byte canonical specs for idempotent pre-upgrade requests.
     if _flag(spec, "debug"):
         extra["debug"] = True
@@ -287,7 +329,9 @@ def _paired(spec, report, artifacts, job):
         require(receipt == expected, "matching accepted inputs, outputs and attempt")
 
 
-def _native_tests(kind, counts):
+def check_native_tests(kind, counts):
+    """Apply the same test-count requirements to live and archived results."""
+    require(kind in ("ios", "android"), "native test platform")
     fields = (
         ("passedTests", "failedTests", "skippedTests", "totalTestCount")
         if kind == "ios"
@@ -384,12 +428,32 @@ def debug_summary(value):
     }
 
 
-def check_state(kind, observed):
+def check_state(kind, observed, suite=CUTLEAF):
     """Normalize native state only after the independent app observation matches."""
-    expected = {"durationMs": 3750, "parts": 2, "speedPercent": 200, "mono": True, "square": True}
+    crop = CROPS[suite]
+    square = crop.width == crop.height
+    expected = {"durationMs": 3750, "parts": 2, "speedPercent": 200, "mono": crop.mono, "square": square}
+    require(type(observed) is dict, "Cutleaf observation")
+    if crop.mono:
+        # Older app snapshots did not publish every adjustment.
+        for field, neutral in (("contrast", 0), ("saturation", 0), ("filter", "Mono")):
+            if field in observed:
+                require(_matches(observed, {field: neutral}), f"Cutleaf {field}")
+    else:
+        grade = {"filter": crop.look, "brightness": 10, "contrast": -10, "saturation": 20}
+        require(_matches(observed, grade), "Cutleaf Amber adjustments")
+        expected.update(grade)
+    brightness = expected.get("brightness", 0)
+    # Historical square jobs only carry a square flag. For the new suites
+    # require the actual editor selection before checking the encoded movie.
+    ratio = crop.ratio_milli
+    if not square or not crop.mono or "cropRatioMilli" in observed:
+        require(_matches(observed, {"cropRatioMilli": ratio}), "observed Cutleaf canvas ratio")
+    if not square or not crop.mono:
+        expected["cropRatioMilli"] = ratio
     if kind == "harmony":
         require(
-            _matches(observed, dict(expected, brightness=0, exports=1, previewReady=True))
+            _matches(observed, dict(expected, brightness=brightness, exports=1, previewReady=True))
             and type(observed.get("seq")) is int
             and observed["seq"] > 0
             and type(observed.get("previewPositionMs")) is int
@@ -398,7 +462,10 @@ def check_state(kind, observed):
         )
     elif kind == "ios":
         require(
-            _matches(observed, dict(expected, exports=1, brightness=0, square=1, mono=1)),
+            _matches(
+                observed,
+                dict(expected, exports=1, brightness=brightness, square=int(square), mono=int(crop.mono)),
+            ),
             "iOS TouchRig edit state",
         )
     else:
@@ -410,9 +477,9 @@ def check_state(kind, observed):
                     "durationMs": 3750,
                     "clips": 2,
                     "speedPercent": 200,
-                    "filter": "Mono",
-                    "square": True,
-                    "brightness": 0,
+                    "filter": crop.look,
+                    "square": square,
+                    "brightness": brightness,
                 },
             ),
             "Android TouchRig edit state",
@@ -420,13 +487,14 @@ def check_state(kind, observed):
     return expected
 
 
-def _suite(kind, report, artifacts):
+def _suite(kind, report, artifacts, suite):
+    crop = CROPS[suite]
     result = report.get("acceptance")
     movie = artifacts["Cutleaf.mp4"]
     require(
         type(result) is dict
-        and result.get("suite") == CUTLEAF
-        and result.get("checks") == dict.fromkeys(MEDIA_CHECKS, True)
+        and result.get("suite") == suite
+        and result.get("checks") == dict.fromkeys(crop.media_checks, True)
         and all(flag is True for flag in result["checks"].values())
         and type(result.get("sourceSha256")) is str
         and DIGEST.fullmatch(result["sourceSha256"])
@@ -441,12 +509,12 @@ def _suite(kind, report, artifacts):
         type(info) is dict
         and info.get("video") == "h264"
         and info.get("audio") == "aac"
-        and info.get("width") == info.get("height") == 720
+        and _matches(info, {"width": crop.width, "height": crop.height})
         and all(
             type(info.get(k)) in (int, float) and abs(info[k] - 3.75) <= 0.08
             for k in ("duration", "containerDuration", "audioDuration")
         ),
-        "square 720p H.264/AAC Cutleaf movie within 80 ms",
+        f"{crop.width}x{crop.height} H.264/AAC Cutleaf movie within 80 ms",
     )
     flow = report.get("flow")
     require(
@@ -463,7 +531,7 @@ def _suite(kind, report, artifacts):
         if kind == "harmony"
         else parse_json(artifacts["touchrig.json"])["storage"]
     )
-    normalized = check_state(kind, observed)
+    normalized = check_state(kind, observed, suite)
     require(
         _matches(result.get("state"), normalized) and len(result["state"]) == len(normalized),
         "matching normalized state",
@@ -509,7 +577,7 @@ def validate_result(spec, report, artifacts, *, job=None):
         if not artifacts:
             return
         require(kind == "cutleaf" and spec["transfer"], "only completed exports before a blocked transfer")
-    suite = spec.get("suite") == CUTLEAF
+    suite = spec.get("suite") in CROPS
     require(
         phase != "verified" or kind == "cutleaf" or suite, "verified verdict only for the host acceptance suite"
     )
@@ -552,7 +620,7 @@ def validate_result(spec, report, artifacts, *, job=None):
             )
             require(artifacts["screen.png"].startswith(b"\x89PNG\r\n\x1a\n"), "native screenshot")
             if spec["test"]:
-                _native_tests(kind, report.get("tests"))
+                check_native_tests(kind, report.get("tests"))
             if spec["touchrig"]:
                 _native_state(report.get("touchrig"), artifacts["touchrig.json"])
             if kind == "harmony":
@@ -566,7 +634,7 @@ def validate_result(spec, report, artifacts, *, job=None):
             if spec.get("debug"):
                 _debug(kind, report.get("debug"), artifacts["debug.json"])
             if suite:
-                _suite(kind, report, artifacts)
+                _suite(kind, report, artifacts, spec["suite"])
             if "steps" in spec:
                 require(
                     _matches(

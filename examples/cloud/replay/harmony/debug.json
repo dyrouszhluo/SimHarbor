@@ -1,0 +1,1 @@
+{"backend":"ark-cdp","state":"stopped","threads":1,"frames":[{"name":"split","file":"Project.ets","line":104},{"name":"unknown","file":"Index.ts","line":799},{"name":"commit","file":"Index.ts","line":771},{"name":"chooseTool","file":"Index.ts","line":799},{"name":"unknown","file":"Index.ts","line":1529}],"variables":1,"resumed":true,"detached":true,"forwardRemoved":true}
