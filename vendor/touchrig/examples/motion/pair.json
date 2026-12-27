@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "targets": ["lab-pair-a", "lab-pair-b"],
+  "trigger": {"action": {"name": "animate", "args": {"scene": "pair"}}},
+  "settleMs": 900,
+  "checks": [
+    {"id": "together", "type": "aligned", "nodes": ["lab-pair-a", "lab-pair-b"]},
+    {"id": "a-moves", "type": "moves", "node": "lab-pair-a", "channel": "y", "minDelta": 200},
+    {"id": "b-moves", "type": "moves", "node": "lab-pair-b", "channel": "y", "minDelta": 200},
+    {"id": "a-settles", "type": "settles", "node": "lab-pair-a"},
+    {"id": "b-settles", "type": "settles", "node": "lab-pair-b"}
+  ]
+}

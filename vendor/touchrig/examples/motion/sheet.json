@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "targets": ["lab-sheet"],
+  "trigger": {"action": {"name": "animate", "args": {"scene": "sheet"}}},
+  "settleMs": 900,
+  "checks": [
+    {"id": "slides-down", "type": "moves", "node": "lab-sheet", "channel": "y", "minDelta": 200},
+    {"id": "one-way", "type": "noReversal", "node": "lab-sheet", "channel": "y"},
+    {"id": "no-overshoot", "type": "maxOvershoot", "node": "lab-sheet", "channel": "y", "max": 1},
+    {"id": "no-jump", "type": "noJump", "node": "lab-sheet", "channel": "y"},
+    {"id": "duration", "type": "duration", "node": "lab-sheet", "minMs": 400, "maxMs": 650},
+    {"id": "settles", "type": "settles", "node": "lab-sheet"},
+    {"id": "ends-in-place", "type": "endsAt", "node": "lab-sheet", "rect": {"y": 440, "h": 160, "opacity": 1}},
+    {"id": "smooth", "type": "smooth", "node": "lab-sheet", "maxMissed": 6}
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "app": {"path": "__NAME__.xcodeproj", "scheme": "__NAME__"},
+  "steps": [
+    {"expect": {"visible": "greeting"}},
+    {"tap": "increment"},
+    {"expect": {"visible": "count-1"}}
+  ]
+}

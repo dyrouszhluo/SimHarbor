@@ -1,0 +1,15 @@
+{
+  "originHash" : "653000468dee1df43e40bffb79e9cc94e9273174dc9209545ac7b78e61af3782",
+  "pins" : [
+    {
+      "identity" : "kscrash",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/kstenerud/KSCrash",
+      "state" : {
+        "revision" : "c3882b4db5e810a8ed4148b79cab29a173d4c5c5",
+        "version" : "2.6.1"
+      }
+    }
+  ],
+  "version" : 3
+}

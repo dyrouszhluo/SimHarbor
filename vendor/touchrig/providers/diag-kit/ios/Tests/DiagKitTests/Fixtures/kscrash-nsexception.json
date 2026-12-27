@@ -1,0 +1,201 @@
+{
+ "binary_images": [
+  {
+   "cpu_subtype": 0,
+   "cpu_type": 16777228,
+   "image_addr": 4311105536,
+   "image_size": 606208,
+   "image_vmaddr": 4294967296,
+   "major_version": 0,
+   "minor_version": 0,
+   "name": "/fixture/DiagKitCrashHelper",
+   "revision_version": 0,
+   "uuid": "347125F4-D756-38B9-A987-CEB0B1387B7F"
+  },
+  {
+   "cpu_subtype": -2147483646,
+   "cpu_type": 16777228,
+   "image_addr": 6648754176,
+   "image_size": 106240,
+   "image_vmaddr": 6522793984,
+   "major_version": 2200,
+   "minor_version": 32,
+   "name": "/usr/lib/libc++abi.dylib",
+   "revision_version": 0,
+   "uuid": "E7646A85-5F12-349C-B17F-5DF0797F24A0"
+  },
+  {
+   "cpu_subtype": -2147483646,
+   "cpu_type": 16777228,
+   "image_addr": 6572621824,
+   "image_size": 325208,
+   "image_vmaddr": 6446661632,
+   "major_version": 228,
+   "minor_version": 0,
+   "name": "/usr/lib/libobjc.A.dylib",
+   "revision_version": 0,
+   "uuid": "1FF743DE-675D-30F9-82EC-A3B6801513D7"
+  },
+  {
+   "cpu_subtype": -2147483646,
+   "cpu_type": 16777228,
+   "image_addr": 6642663424,
+   "image_size": 4797232,
+   "image_vmaddr": 6516703232,
+   "major_version": 5027,
+   "minor_version": 1,
+   "name": "/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation",
+   "revision_version": 8,
+   "uuid": "0E72BE04-5C19-3F5D-9809-94553E6A31F0"
+  },
+  {
+   "cpu_subtype": -2147483646,
+   "cpu_type": 16777228,
+   "image_addr": 6573158400,
+   "image_size": 785540,
+   "image_vmaddr": 6447198208,
+   "major_version": 0,
+   "minor_version": 0,
+   "name": "/usr/lib/dyld",
+   "revision_version": 0,
+   "uuid": "D8104ED6-185E-3A2F-AD71-B91EDDBE2598"
+  }
+ ],
+ "crash": {
+  "error": {
+   "address": 0,
+   "is_clean_exit": false,
+   "is_fatal": true,
+   "mach": {
+    "code": 0,
+    "exception": 10,
+    "exception_name": "EXC_CRASH",
+    "subcode": 0
+   },
+   "nsexception": {
+    "name": "NSInvalidArgumentException"
+   },
+   "reason": "bad value for a@b.example.com",
+   "signal": {
+    "code": 0,
+    "name": "SIGABRT",
+    "signal": 6
+   },
+   "type": "nsexception"
+  },
+  "threads": [
+   {
+    "backtrace": {
+     "contents": [
+      {
+       "instruction_addr": 6644419980,
+       "object_addr": 6642663424,
+       "object_name": "CoreFoundation",
+       "object_uuid": "0E72BE04-5C19-3F5D-9809-94553E6A31F0",
+       "symbol_addr": 6644419152,
+       "symbol_name": "__handleUncaughtException"
+      },
+      {
+       "instruction_addr": 6572761476,
+       "object_addr": 6572621824,
+       "object_name": "libobjc.A.dylib",
+       "object_uuid": "1FF743DE-675D-30F9-82EC-A3B6801513D7",
+       "symbol_addr": 6572761332,
+       "symbol_name": "_ZL15_objc_terminatev"
+      },
+      {
+       "instruction_addr": 4311234080,
+       "object_addr": 4311105536,
+       "object_name": "DiagKitCrashHelper",
+       "object_uuid": "347125F4-D756-38B9-A987-CEB0B1387B7F",
+       "symbol_addr": 4311231532,
+       "symbol_name": "_ZL21CPPExceptionTerminatev"
+      },
+      {
+       "instruction_addr": 6648832688,
+       "object_addr": 6648754176,
+       "object_name": "libc++abi.dylib",
+       "object_uuid": "E7646A85-5F12-349C-B17F-5DF0797F24A0",
+       "symbol_addr": 6648832672,
+       "symbol_name": "_ZSt11__terminatePFvvE"
+      },
+      {
+       "instruction_addr": 6648842172,
+       "object_addr": 6648754176,
+       "object_name": "libc++abi.dylib",
+       "object_uuid": "E7646A85-5F12-349C-B17F-5DF0797F24A0",
+       "symbol_addr": 6648842084,
+       "symbol_name": "_ZN10__cxxabiv1L12failed_throwEPNS_15__cxa_exceptionE"
+      },
+      {
+       "instruction_addr": 6648762764,
+       "object_addr": 6648754176,
+       "object_name": "libc++abi.dylib",
+       "object_uuid": "E7646A85-5F12-349C-B17F-5DF0797F24A0",
+       "symbol_addr": 6648762672,
+       "symbol_name": "__cxa_throw"
+      },
+      {
+       "instruction_addr": 6572722116,
+       "object_addr": 6572621824,
+       "object_name": "libobjc.A.dylib",
+       "object_uuid": "1FF743DE-675D-30F9-82EC-A3B6801513D7",
+       "symbol_addr": 6572721668,
+       "symbol_name": "objc_exception_throw"
+      },
+      {
+       "instruction_addr": 6643803156,
+       "object_addr": 6642663424,
+       "object_name": "CoreFoundation",
+       "object_uuid": "0E72BE04-5C19-3F5D-9809-94553E6A31F0",
+       "symbol_addr": 6643803140,
+       "symbol_name": "-[NSException raise]"
+      },
+      {
+       "instruction_addr": 4311113268,
+       "object_addr": 4311105536,
+       "object_name": "DiagKitCrashHelper",
+       "object_uuid": "347125F4-D756-38B9-A987-CEB0B1387B7F",
+       "symbol_addr": 4311111008,
+       "symbol_name": "main"
+      },
+      {
+       "instruction_addr": 6573362556,
+       "object_addr": 6573158400,
+       "object_name": "dyld",
+       "object_uuid": "D8104ED6-185E-3A2F-AD71-B91EDDBE2598",
+       "symbol_addr": 6573355904,
+       "symbol_name": "start"
+      }
+     ],
+     "skipped": 0
+    },
+    "crashed": true,
+    "current_thread": true,
+    "index": 0
+   }
+  ]
+ },
+ "report": {
+  "id": "B436B849-9124-4434-96F5-3D6C4FA90C36",
+  "monitor_id": "NSException",
+  "process_name": "DiagKitCrashHelper",
+  "run_id": "e4b84ebb-b02d-4a71-8754-6f90ff508f09",
+  "timestamp": "2026-12-22T01:41:11.317520Z",
+  "type": "standard",
+  "version": "3.9.0"
+ },
+ "system": {
+  "CFBundleExecutablePath": "/fixture/DiagKitCrashHelper",
+  "CFBundleIdentifier": "com.example.app",
+  "CFBundleShortVersionString": "1.2.0",
+  "CFBundleVersion": "42",
+  "cpu_arch": "arm64e",
+  "machine": "MacBookPro18,3",
+  "system_name": "macOS",
+  "system_version": "27.2.1"
+ },
+ "user": {
+  "launchId": "0574cad842a749f5b28b4b8b66297751"
+ }
+}

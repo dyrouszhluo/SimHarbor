@@ -1,0 +1,28 @@
+{
+  "source": "https://github.com/dyrouszhluo/TouchRig",
+  "license": "MIT",
+  "baseVersion": "3.5.0",
+  "commit": "b86db88cd906698812f06243b63e58d94536670a",
+  "paths": [
+    "LICENSE",
+    "README.md",
+    "SECURITY.md",
+    "CHANGELOG.md",
+    "apploop",
+    "bin",
+    "providers",
+    "studio",
+    "templates",
+    "examples",
+    "labs",
+    "integration",
+    "skills",
+    "ci",
+    "tools/package_skill.py",
+    "docs"
+  ],
+  "snapshot": {
+    "files": 563,
+    "sha256": "94b819938818af5ad3a666b6b829b3e8fd7877e0b4672f1c9c4d111dde346cc7"
+  }
+}

@@ -1,0 +1,55 @@
+#!/usr/bin/env python3
+"""Verify the exact, unmodified TouchRig snapshot offline, including executable bits."""
+
+import argparse
+import hashlib
+import json
+import stat
+import subprocess
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+BASE = ROOT / "vendor/touchrig"
+PIN = ROOT / "vendor/TOUCHRIG.json"
+
+
+def digest():
+    manifest = hashlib.sha256()
+    count = 0
+    for path in sorted(BASE.rglob("*")):
+        rel = path.relative_to(BASE)
+        if "__pycache__" in rel.parts or path.name == ".DS_Store":
+            continue
+        if path.is_symlink():
+            raise SystemExit(f"Unexpected symlink: {rel}")
+        if path.is_file():
+            data = hashlib.sha256(path.read_bytes()).hexdigest()
+            flag = "x" if path.stat().st_mode & stat.S_IXUSR else "-"
+            manifest.update(f"{flag} {data} {rel.as_posix()}\n".encode())
+            count += 1
+    return {"files": count, "sha256": manifest.hexdigest()}
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--source", type=Path, help="Also compare indexed files with a local TouchRig Git clone")
+    args = parser.parse_args()
+    pin = json.loads(PIN.read_text())
+    if digest() != pin["snapshot"]:
+        raise SystemExit("TouchRig snapshot differs from vendor/TOUCHRIG.json. Review changes before updating.")
+    if args.source:
+        upstream = subprocess.check_output(
+            ["git", "-C", args.source, "ls-tree", "-r", pin["commit"], "--", *pin["paths"]], text=True
+        )
+        index = subprocess.check_output(
+            ["git", "-C", ROOT, "ls-files", "--stage", "--", "vendor/touchrig"], text=True
+        )
+        expected = {s.split("\t")[1]: s.split()[:3:2] for s in upstream.splitlines()}
+        actual = {s.split("\t")[1].removeprefix("vendor/touchrig/"): s.split()[:2] for s in index.splitlines()}
+        if expected != actual or len(expected) != pin["snapshot"]["files"]:
+            raise SystemExit("The indexed snapshot differs from the pinned upstream tree.")
+    print(f"TouchRig {pin['commit'][:12]} · {pin['snapshot']['files']} files verified")
+
+
+if __name__ == "__main__":
+    main()

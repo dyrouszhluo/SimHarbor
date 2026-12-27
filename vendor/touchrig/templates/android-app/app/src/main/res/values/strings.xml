@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="greeting">__NAME__</string>
+    <string name="count">已点击 %1$d 次</string>
+    <string name="increment">点一下</string>
+</resources>

@@ -1,0 +1,6 @@
+<resources>
+    <item name="log" type="id" />
+    <item name="crash" type="id" />
+    <item name="anr" type="id" />
+    <item name="nonfatal" type="id" />
+</resources>
