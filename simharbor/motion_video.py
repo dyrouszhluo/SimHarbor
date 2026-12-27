@@ -22,6 +22,15 @@ MAX_SECONDS = 26
 PLATFORMS = ("ios", "android", "harmony")
 
 
+def _milliseconds(value):
+    try:
+        result = round(float(value) * 1000, 4)
+    except (TypeError, ValueError, OverflowError):
+        result = math.nan
+    require(type(value) is not bool and math.isfinite(result), "finite media timestamp")
+    return result
+
+
 def index_movie(path):
     """Do not assume a constant FPS. Decode order differs from display order with B-frames."""
     info = media_check.probe(path)
@@ -36,7 +45,7 @@ def index_movie(path):
                 "-select_streams",
                 "v:0",
                 "-show_entries",
-                "packet=pts_time",
+                "packet=pts_time,duration_time",
                 "-read_intervals",
                 "%+#" + str(MAX_FRAMES + 1),
                 "-of",
@@ -46,11 +55,23 @@ def index_movie(path):
             timeout=20,
         )
     ).get("packets", [])
-    require(1 < len(packets) <= MAX_FRAMES, "bounded video frame count")
-    pts = sorted(round(float(p["pts_time"]) * 1000, 4) for p in packets)
-    duration = round(info["containerDuration"] * 1000, 4)
     require(
-        pts[0] == 0 and pts[-1] < duration and all(a < b for a, b in zip(pts, pts[1:])),
+        isinstance(packets, list) and 1 < len(packets) <= MAX_FRAMES and all(type(p) is dict for p in packets),
+        "bounded video frame count",
+    )
+    pts = [_milliseconds(p.get("pts_time")) for p in packets]
+    last = max(range(len(pts)), key=pts.__getitem__)
+    duration = _milliseconds(info["containerDuration"])
+    if pts[last] >= duration:
+        # ffprobe 6.1 reports the decode span for some variable-rate iOS
+        # recordings. A reordered B-frame may be presented much later. Only
+        # extend to an explicit end time of the last *presented* packet.
+        tail = _milliseconds(packets[last].get("duration_time"))
+        require(tail > 0, "positive duration for the last displayed frame")
+        duration = round(pts[last] + tail, 4)
+    pts.sort()
+    require(
+        pts[0] == 0 and pts[-1] < duration <= 35000 and all(a < b for a, b in zip(pts, pts[1:])),
         "ordered frame timestamps",
     )
     return {"ptsMs": pts, "durationMs": duration, "width": info["width"], "height": info["height"]}

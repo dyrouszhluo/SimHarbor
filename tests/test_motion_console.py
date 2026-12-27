@@ -519,6 +519,33 @@ class ScreenRecordingTests(MotionConsoleCase):
                 run.return_value = packets(*timestamps)
                 self.raises("INVALID_ARGUMENT", motion_video.index_movie, path)
 
+    def test_short_ffprobe_decode_span_uses_the_last_presentation_packet_duration(self):
+        path = self.root / "ios.mp4"
+        path.write_bytes(b"fixture")
+        info = {"video": "h264", "audio": None, "containerDuration": 1.661667, "width": 440, "height": 952}
+        frames = [
+            {"pts_time": "0.000000", "duration_time": "0.016667"},
+            {"pts_time": "3.723333", "duration_time": "0.016667"},
+            {"pts_time": "1.611667", "duration_time": "0.005000"},
+        ]
+        with (
+            patch.object(motion_video.media_check, "probe", return_value=info),
+            patch.object(motion_video.media_check, "tool", return_value="ffprobe"),
+            patch.object(motion_video, "run") as run,
+        ):
+            run.return_value = encode({"packets": frames})
+            index = motion_video.index_movie(path)
+            self.assertIn("packet=pts_time,duration_time", run.call_args.args[0])
+            self.assertEqual(index["durationMs"], 3740)
+            self.assertEqual(index["ptsMs"], [0, 1611.667, 3723.333])
+            for duration in ("0", "nan", "-0.1", "inf", "32", True, None):
+                frames[1]["duration_time"] = duration
+                run.return_value = encode({"packets": frames})
+                self.raises("INVALID_ARGUMENT", motion_video.index_movie, path)
+            frames[1].pop("duration_time")
+            run.return_value = encode({"packets": frames})
+            self.raises("INVALID_ARGUMENT", motion_video.index_movie, path)
+
     def test_clock_fields_are_optional_bounded_and_platform_specific(self):
         for platform, field in (("android", "startUptimeMs"), ("harmony", "startEpochMs")):
             other = "android" if platform == "harmony" else "harmony"
