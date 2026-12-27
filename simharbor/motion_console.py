@@ -96,9 +96,10 @@ class MotionConsole:
             options = dict(args)
             refs = {p: options.pop(p) for p in motion_compare.PLATFORMS if p in options}
             channel = options.pop("channel", "y")
+            baseline = options.pop("baseline", None)
             require(
                 len(refs) >= 2 and options.keys() <= motion_compare.DEFAULT_LIMITS.keys(), "motion comparison"
             )
             traces = {p: self._trace(p, ref) for p, ref in refs.items()}
-            return motion_compare.compare_traces(traces, channel, **options)
+            return motion_compare.compare_traces(traces, channel, baseline=baseline, **options)
         raise Failure("UNAVAILABLE", "This local tool is disabled.", 3)

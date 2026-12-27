@@ -25,6 +25,7 @@ const reasons = {
   direction: 'direction',
   distance: 'travel',
   incomplete: 'incomplete trace',
+  baseline: 'design baseline',
 }
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 const percent = (x) => (100 * x).toFixed(2) + '%'
@@ -116,6 +117,39 @@ function card(key, enabled, writable) {
 
 function reportView(report, player) {
   const section = el('div', 'mw-results')
+  if (report.baseline) {
+    const b = report.baseline
+    const box = el(
+      'div',
+      'mw-baseline',
+      el('strong', '', 'Design baseline · ' + scenes[b.scene] + ' · ' + b.durationMs + ' ms · ' + b.revision),
+    )
+    for (const [key, check] of Object.entries(b.checks)) {
+      const errors = check.errors
+      const detail = errors
+        ? ' · duration Δ ' +
+          errors.durationMs.toFixed(1) +
+          ' ms · curve Δ ' +
+          percent(errors.curve) +
+          ' · travel Δ ' +
+          errors.travel.toFixed(1) +
+          ' · size Δ ' +
+          errors.size.toFixed(1)
+        : ''
+      box.append(
+        el(
+          'small',
+          check.outcome === 'failed' ? 'mw-problem' : '',
+          names[key] +
+            ' · ' +
+            verdicts[check.outcome] +
+            detail +
+            (check.reasons.length ? ' · ' + check.reasons.join(', ') : ''),
+        ),
+      )
+    }
+    section.append(box)
+  }
   for (const pair of report.pairs) {
     const label = pair.platforms.map((k) => names[k]).join(' / ')
     const panel = el(
@@ -133,6 +167,14 @@ function reportView(report, player) {
       panel.append(
         el('small', '', 'Trace · ' + verdicts[pair.traceOutcome] + '   /   Screen · ' + verdicts[v.outcome]),
       )
+      if (v.uncertain)
+        panel.append(
+          el(
+            'small',
+            'mw-sync-warning',
+            v.uncertain + ' uncertain · check PTS gaps and video sync before retesting',
+          ),
+        )
       if (v.count)
         panel.append(
           el(
@@ -142,7 +184,7 @@ function reportView(report, player) {
           ),
         )
     }
-    if ((pair.traceOutcome ?? pair.outcome) === 'inconclusive') {
+    if (pair.durationDeltaMs == null) {
       const missing = pair.platforms.filter((k) => report.tracks[k].reason)
       panel.append(
         el('small', '', missing.map((k) => names[k] + ' · ' + report.tracks[k].reason).join(' / ')),
@@ -231,7 +273,21 @@ export function animationWatch(current, features, local) {
           .filter((d) => d.trace)
           .map((d) => [d.key, d.trace]),
       )
-    const bar = el('div', 'mw-toolbar', channel, options, actions)
+    const baseline = menu(
+      {
+        auto: 'Baseline · Auto',
+        off: 'Baseline · Off',
+        ...Object.fromEntries(
+          Object.entries(scenes)
+            .filter(([k]) => k !== 'manual')
+            .map(([k, name]) => [k, 'Ref · ' + name]),
+        ),
+      },
+      'Design baseline',
+    )
+    baseline.title =
+      'Auto checks newly recorded, matching MotionLab Y presets. Choose a reference explicitly for saved traces.'
+    const bar = el('div', 'mw-toolbar', channel, baseline, options, actions)
     const captureScreens = field('', '', 'checkbox')
     const linkScenes = field('', '', 'checkbox')
     linkScenes.checked = true
@@ -266,7 +322,7 @@ export function animationWatch(current, features, local) {
       el(
         'small',
         'mw-foot',
-        'Red marks show frames over the limit. The verdict combines trace and screen checks across all included pairs. Reports contain full-screen screenshots, even when an area is selected.',
+        'Red marks confirm violations. Amber marks indicate unreliable capture timing. The verdict combines trace and screen checks across all included pairs. Reports contain full-screen screenshots, even when an area is selected.',
       ),
     )
     dialog.addEventListener(
@@ -490,7 +546,7 @@ export function animationWatch(current, features, local) {
       d.trace = null
       const list = await watch(local, d.key, 'list')
       for (const [i, r] of list.recordings.entries()) {
-        const tag = recordedScenes.get(r.recordingId) || r.targets?.join(', ') || 'Window'
+        const tag = scenes[recordedScenes.get(r.recordingId)] || r.targets?.join(', ') || 'Window'
         const option = new Option(
           (i ? '' : 'Latest · ') + tag + ' · ' + r.recordingId.slice(0, 7),
           r.recordingId,
@@ -625,7 +681,7 @@ export function animationWatch(current, features, local) {
         d.running = start.recordingId
         releaseMovie(d)
         if (!manual) {
-          recordedScenes.set(d.running, scenes[scene])
+          recordedScenes.set(d.running, scene)
           if (recordedScenes.size > 60) recordedScenes.delete(recordedScenes.keys().next().value)
         }
         d.finished = false
@@ -641,7 +697,7 @@ export function animationWatch(current, features, local) {
           if (!closed) {
             if (key === 'harmony') await watch(local, key, 'animate', { scene, recordingId: d.running })
             else await perform('animate', { scene })
-            await wait(1300)
+            await wait((features.motionDurationMs ?? 800) + 500)
           }
         } finally {
           await finish(d)
@@ -694,6 +750,14 @@ export function animationWatch(current, features, local) {
         if (!d.trace || d.running) throw Error('Choose one finished recording per device.')
         args[d.key] = { recordingId: d.trace.recordingId, node: d.trace.node }
       }
+      const presets = active().map((d) => recordedScenes.get(d.trace.recordingId))
+      const selected =
+        baseline.value === 'auto'
+          ? presets.every((k) => k === presets[0])
+            ? presets[0]
+            : null
+          : baseline.value
+      if (channel.value === 'y' && selected && selected !== 'off') args.baseline = selected
       const report = await local('motion.compare', args)
       return { report }
     }
@@ -785,7 +849,11 @@ export function animationWatch(current, features, local) {
       if (linkScenes.checked && source) linkPreset(source.scene.value)
       render()
     }
-    channel.onchange = () => render()
+    baseline.onchange = () => render()
+    channel.onchange = () => {
+      baseline.disabled = channel.value !== 'y'
+      render()
+    }
     fields.oninput = () => render()
     compare.onclick = () => run('Comparing selected traces…', compareSelected)
     reload.onclick = () => run('Checking recordings…', refresh)

@@ -136,6 +136,7 @@
 <body>
   <p class="brand">SimHarbor / Animation Watch</p>
   <header><h1>三端动画对比</h1><div id="outcome"></div></header>
+  <section id="standard" hidden></section>
   <section id="visual" hidden>
     <div class="line">
       <h2>画面差异</h2>
@@ -193,10 +194,11 @@
     'use strict'
     const byId = id => document.getElementById(id)
     const result = JSON.parse(byId('data').textContent)
+    if (result.synthetic) document.querySelector('h1').textContent += ' · CI 合成测试'
     const { tracks, pairs, channel, limits, visual } = result
     const labels = { ios: 'iOS', android: 'Android', harmony: 'HarmonyOS' }
     const outcomes = { passed: '一致', failed: '不一致', inconclusive: '证据不足' }
-    const reasons = { curve: '曲线偏差超限', duration: '时长差超限', distance: '变化量差超限', direction: '方向相反', incomplete: '缺少完整轨迹', visual: '画面差异超限', screen: '画面差异超限' }
+    const reasons = { baseline:'设计基线不符', curve: '曲线偏差超限', duration: '时长差超限', distance: '变化量差超限', direction: '方向相反', incomplete: '缺少完整轨迹', visual: '画面差异超限', screen: '画面差异超限' }
     const channels = { x: '水平位移', y: '垂直位移', w: '宽度变化', h: '高度变化', opacity: '透明度变化', rotation: '旋转角度' }
     const fmt = (n, suffix = '', digits = 2) => Number.isFinite(n) ? Number(n.toFixed(digits)) + suffix : '—'
     const gaps = {
@@ -231,6 +233,23 @@
       Number.isFinite(limits.maxGapMs) ? '最大采样间隔 ' + fmt(limits.maxGapMs, ' ms') : '',
       visual ? '允许画面差异 ' + areaPct(visual.limit) : '',
     ].filter(Boolean).join(' · ')
+    const base = result.baseline
+    const reference = base && Object.values(base.checks).find(c => c.expectedCurve)?.expectedCurve
+    if (base) {
+      const panel = byId('standard')
+      panel.hidden = false
+      panel.append(el('h2', '设计基线 · ' + base.scene + ' · ' + base.revision))
+      const lim = base.limits
+      panel.append(el('p', '参考时长 ' + base.durationMs + ' ms ± ' + lim.durationMs + ' ms · 曲线容差 ' + pct(lim.curve) + ' · 位移容差 ' + lim.travel + ' · 宽高容差 ' + lim.size + ' · 图中灰色虚线为基线'))
+      for (const [k, c] of Object.entries(base.checks)) {
+        const e = c.errors
+        const line = el('p')
+        line.append(badge(c.outcome, labels[k] + ' · '), e ?
+          '　目标位移 ' + c.expectedDelta + ' · 时长差 ' + fmt(e.durationMs,' ms') + ' · 位移差 ' + fmt(e.travel) + ' · 曲线偏差 ' + pct(e.curve) + ' · 尺寸差 ' + fmt(e.size)
+          : '　' + (gaps[c.reasons[0]] || '轨迹不可用'))
+        panel.append(line)
+      }
+    }
     const slider = byId('range')
     let peak = -1
     let progress = 0.5
@@ -250,7 +269,8 @@
         stats.append(el('dt', '属性判定'), el('dd', outcomes[pair.traceOutcome], pair.traceOutcome))
         stats.append(el('dt', '画面判定'), el('dd', outcomes[v.outcome], v.outcome))
         stats.append(el('dt', '最大画面差异'), el('dd', areaPct(v.peak), v.outcome))
-        stats.append(el('dt', '超标帧 / 可比帧'), el('dd', v.count ? v.over + ' / ' + v.count : '—'))
+        if(v.uncertain) stats.append(el('dt','时序存疑'),el('dd',String(v.uncertain),'inconclusive'))
+        stats.append(el('dt', '确认超标 / 有画面'), el('dd', v.count ? v.over + ' / ' + v.count : '—'))
       }
       box.append(title, stats)
       if (pair.reasons.length) box.append(el('p', pair.reasons.map(k => reasons[k] || k).join('、'), pair.outcome))
@@ -326,6 +346,7 @@
       graph.onpointerdown = event => { graph.setPointerCapture(event.pointerId); position(event) }
       graph.onpointermove = event => { if (graph.hasPointerCapture(event.pointerId)) position(event) }
       const values = series.flatMap(s => s.track.points.map(p => p[1]))
+      if (reference) values.push(...reference.map(p=>p[1]))
       const low = Math.min(0, ...values), high = Math.max(0, ...values)
       const step = Math.max(0.25, Math.ceil((high - low) / 1.5) * 0.25)
       const min = Math.floor(low / step), max = Math.ceil(high / step)
@@ -337,6 +358,8 @@
       }
       for (const t of [0, 0.25, 0.5, 0.75, 1])
         svg('text', { x: x(t), y: bottom + 20, 'text-anchor': 'middle' }, pct(t))
+      if (reference) svg('polyline', { points: reference.map(([t,v])=>x(t)+','+y(v)).join(' '),
+        stroke:'var(--dim)', fill:'none', 'stroke-dasharray':'7 5', 'stroke-width':4 })
       const cursor = svg('line', { y1: top, y2: bottom, stroke: 'var(--dim)', 'stroke-dasharray': '3 3' })
       for (const s of series) {
         svg('polyline', {
@@ -374,9 +397,12 @@
     function renderVisual() {
       const { limit, mode, region, normalized, durationMs, grid, states = [], shots = [] } = visual
       const covered = states.filter(s => Number.isFinite(s.score))
-      const failures = covered.filter(s => s.score > limit)
+      const confirmed = s => (s.issue ? s.trustedScore : s.score) > limit
+      const failures = covered.filter(confirmed)
+      const issueLabel = {gap:'录屏间隔过长',stale:'画面过旧',clock:'时钟误差或取帧时差偏大',reference:'起始帧时序存疑'}
       const isPixel = mode === 'pixels'
       const issues = {
+        timing: '部分画面的采集时序存疑。黄色区段保留原始差异，不凭这些画面确认失败。请检查帧间隔并复录。帧间隔上限 ' + visual.qualityLimits?.maxGapMs + ' ms，帧龄与对齐误差上限 ' + visual.qualityLimits?.maxSkewMs + ' ms。',
         missing: '缺少录屏，无法确认三端画面一致。',
         incomplete: '录屏覆盖不足或有效帧过少，已保留可用的画面证据。',
         decode: '无法读取录屏画面，请检查视频后重新对比。',
@@ -410,7 +436,7 @@
       const peakIndex = states.indexOf(covered.reduce((a, b) => b.score > a.score ? b : a))
       const when = s => normalized ? pct(s.at) : fmt(s.at * durationMs, ' ms', 2)
       const pairName = s => s.platforms.map(k => labels[k]).join(' / ')
-      const frameLabel = f => f ? '#' + f.number + ' · ' + fmt(f.ptsMs, ' ms') : '—'
+      const frameLabel = f => f ? '#' + f.number + ' · ' + fmt(f.ptsMs, ' ms') + (Number.isFinite(f.ageMs) ? ' · 帧龄 ' + fmt(f.ageMs,' ms',1) : '') : '—'
       const evidence = new Map(shots.map(shot => [shot.index, shot]))
       const range = byId('visual-range')
       const gallery = byId('visual-gallery')
@@ -494,7 +520,7 @@
         }
         const body = byId('visual-over')
         for (const [i, state] of states.entries()) {
-          if (!(state.score > limit)) continue
+          if (!confirmed(state)) continue
           const row = el('tr')
           const time = el('td')
           const button = el('button', when(state) + (evidence.has(i) ? ' · 图' : ''))
@@ -503,7 +529,7 @@
             chart.scrollIntoView({ block: 'start' })
           }
           time.append(button)
-          row.append(time, el('td', areaPct(state.score), 'failed'), el('td', pairName(state)))
+          row.append(time, el('td', areaPct(state.issue ? state.trustedScore : state.score), 'failed'), el('td', state.issue ? state.trustedPlatforms.map(k=>labels[k]).join(' / ') : pairName(state)))
           for (const k of keys) row.append(el('td', frameLabel(state.frames[k])))
           rows.set(i, row)
           body.append(row)
@@ -522,7 +548,8 @@
           : '缺少共同画面'
         const current = byId('visual-current')
         current.textContent = when(state) + '　' + status
-        if (state.score > limit) current.append(el('span', '超标', 'badge failed'))
+        if (state.issue) current.append(el('span', issueLabel[state.issue], 'badge inconclusive'))
+        if (confirmed(state)) current.append(el('span', '确认超标', 'badge failed'))
         range.setAttribute('aria-valuetext', current.textContent)
         for (const [i, button] of buttons) button.setAttribute('aria-pressed', String(i === index))
         showShot(state, evidence.get(index))
@@ -545,7 +572,7 @@
           add('text', { x:left-6, y:y(v)+4, 'text-anchor':'end' }, pct(v))
         }
         // Draw held intervals as steps. A gap never connects two measured points.
-        let gaps = '', normal = '', failed = '', dots = ''
+        let gaps = '', normal = '', failed = '', dots = '', uncertain = ''
         for (const [i, state] of states.entries()) {
           const next = states[i+1]
           const start = x(state.at), end = x(next?.at ?? 1)
@@ -554,14 +581,15 @@
             continue
           }
           const line = 'M' + start + ',' + y(state.score) + 'H' + end + (Number.isFinite(next?.score) ? 'V' + y(next.score) : '')
-          if (state.score > limit) {
+          if (state.issue) uncertain += line
+          else if (confirmed(state)) {
             failed += line
             dots += 'M' + start + ',' + y(state.score) + 'h0.01'
           } else normal += line
         }
         add('path', { d:gaps, fill:'var(--muted)' })
         add('line', { x1:left, x2:right, y1:y(limit), y2:y(limit), stroke:'var(--bad)', 'stroke-dasharray':'4 4' })
-        for (const [d, color, width] of [[normal,'ios',2],[failed,'bad',2],[dots,'bad',6]]) {
+        for (const [d, color, width] of [[normal,'ios',2],[uncertain,'warn',2],[failed,'bad',2],[dots,'bad',6]]) {
           add('path', { d, stroke:'var(--'+color+')', 'stroke-width':width, 'stroke-linecap':'round', fill:'none' })
         }
         const cursor = add('line', { y1:7, y2:bottom, stroke:'var(--ink)' })

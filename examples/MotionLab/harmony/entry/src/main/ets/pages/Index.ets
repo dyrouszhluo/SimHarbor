@@ -1,3 +1,4 @@
+import { MotionSpec } from './MotionSpec';
 import { common } from '@kit.AbilityKit';
 import { AnimatorOptions, AnimatorResult } from '@kit.ArkUI';
 import { AnimationWatch, Observation } from '@simharbor/watch';
@@ -54,13 +55,13 @@ struct Index {
     if (!node) return undefined;
     // The animation only changes translate. Measure the untransformed origin in vp.
     const origin = node.getPositionToWindow();
-    const width = index === 0 ? 176 : 72;
+    const width = index === 0 ? MotionSpec.cardWidth : MotionSpec.pairWidth;
     const x = Number(origin.x) + width / 2;
-    const y = Number(origin.y) + 20;
+    const y = Number(origin.y) + MotionSpec.height / 2;
     const visible = this.scene.startsWith('pair') === (index !== 0) ? 1 : 0;
     return {
-      value: [x, y + this.offsets[index], width, 40, visible, 0],
-      goal: [x, y + this.goals[index], width, 40, visible, 0]
+      value: [x, y + this.offsets[index], width, MotionSpec.height, visible, 0],
+      goal: [x, y + this.goals[index], width, MotionSpec.height, visible, 0]
     };
   }
 
@@ -82,9 +83,10 @@ struct Index {
     if (this.recording && this.goals.some((v: number) => v !== 0)) return false;
     this.reset();
     this.scene = scene;
-    this.goals = pair ? [0, 160, 160] : [160, 0, 0];
+    const dy = MotionSpec.travel;
+    this.goals = pair ? [0, dy, dy] : [dy, 0, 0];
     const options: AnimatorOptions = {
-      duration: 800, delay: 0, easing: 'linear', fill: 'forwards',
+      duration: MotionSpec.durationMs, delay: 0, easing: 'linear', fill: 'forwards',
       direction: 'normal', iterations: 1, begin: 0, end: 1
     };
     const player = this.getUIContext().createAnimator(options);
@@ -93,9 +95,13 @@ struct Index {
     this.watch?.sample();
     player.onFrame = (t: number) => {
       if (this.player !== player) return;
+      const at = MotionSpec.reverseAt;
+      const y = MotionSpec.reverseY;
+      const down = MotionSpec.easingQuadratic ? dy * t * t : dy * t;
+      const lag = MotionSpec.pairLagEasingQuadratic ? dy * t * t : dy * t;
       const sheet = scene === 'sheet-wrong-way' ?
-        (t < 0.2 ? -20 * t / 0.2 : -20 + 180 * (t - 0.2) / 0.8) : 160 * t;
-      this.offsets = pair ? [0, 160 * t, scene === 'pair-drift' ? 160 * t * t : 160 * t] : [sheet, 0, 0];
+        (t < at ? y * t / at : y + (dy - y) * (t - at) / (1 - at)) : down;
+      this.offsets = pair ? [0, down, scene === 'pair-drift' ? lag : down] : [sheet, 0, 0];
       this.watch?.sample();
     };
     player.onFinish = () => {
@@ -119,9 +125,9 @@ struct Index {
   @Builder
   private card(index: number) {
     Stack() {
-      Circle().width(12).height(12).fill(Color.White)
-    }.width(index === 0 ? 176 : 72).height(40).borderRadius(12)
-      .backgroundColor(index === 2 ? '#0D9488' : '#2563EB')
+      Circle().width(MotionSpec.dot).height(MotionSpec.dot).fill(Color.White)
+    }.width(index === 0 ? MotionSpec.cardWidth : MotionSpec.pairWidth).height(MotionSpec.height).borderRadius(MotionSpec.radius)
+      .backgroundColor(index === 2 ? MotionSpec.secondary : MotionSpec.primary)
       .id(NAMES[index]).translate({ y: this.offsets[index] })
       .opacity(this.scene.startsWith('pair') === (index !== 0) ? 1 : 0)
   }
@@ -131,17 +137,17 @@ struct Index {
       // Keep all three nodes attached so a watch can sample the baseline before play().
       Stack() {
         this.card(0)
-        Row({ space: 24 }) {
+        Row({ space: MotionSpec.pairGap }) {
           this.card(1)
           this.card(2)
         }
-      }.offset({ y: -80 })
+      }.offset({ y: -MotionSpec.travel / 2 })
 
       Column({ space: 14 }) {
         Text('Motion Lab').fontSize(28).fontWeight(FontWeight.Bold).fontColor('#142A3E')
         Text(this.connected ? '已启用动画观测' : '仅本地预览').fontSize(14).fontColor('#186A5D')
         Blank()
-        Text('下移 160 vp  ·  800 ms').fontSize(14).fontColor('#4C6274')
+        Text('下移 ' + MotionSpec.travel + ' vp  ·  ' + MotionSpec.durationMs + ' ms').fontSize(14).fontColor('#4C6274')
         Row({ space: 12 }) {
           this.action('单向下移', 'sheet')
           this.action('先上移再下移', 'sheet-wrong-way')
@@ -152,6 +158,6 @@ struct Index {
         }.width('100%')
       }.width('100%').height('100%').padding({ top: 48, bottom: 48, left: 22, right: 22 })
         .opacity(this.recording ? 0 : 1)
-    }.width('100%').height('100%').backgroundColor('#F2F6FC')
+    }.width('100%').height('100%').backgroundColor(MotionSpec.background)
   }
 }

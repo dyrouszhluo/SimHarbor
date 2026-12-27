@@ -1,0 +1,78 @@
+name: Animation Watch
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  regression:
+    name: Motion spec, baseline and screen replay
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Check generated native sources and design tolerances
+        run: |
+          python3 scripts/motion-spec --check
+          python3 -m unittest tests.test_motion_baseline tests.test_motion_compare tests.test_motion_console
+          node --test tests/motion-timing.mjs
+      - name: Prepare browser and encoder
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y ffmpeg
+          npm install --prefix "$RUNNER_TEMP/watch" --ignore-scripts --no-audit --no-fund playwright-core@1.55.0
+          echo "NODE_PATH=$RUNNER_TEMP/watch/node_modules" >> "$GITHUB_ENV"
+          echo "CHROME_PATH=$(command -v google-chrome)" >> "$GITHUB_ENV"
+      - name: Compare deterministic synthetic footage and export a report
+        run: |
+          python3 -m tests.motion_fixture evidence
+          node scripts/motion-report.mjs evidence
+      - name: Exercise native console protocol, single-frame defects and offline export
+        run: node --test --test-concurrency=1 tests/web-motion*.mjs tests/web-watch.mjs
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: synthetic-motion-report
+          path: |
+            evidence/summary.json
+            evidence/report.html
+          retention-days: 7
+
+  # Never execute code from a pull request on a Mac with device tooling.
+  native:
+    name: Record three disposable simulators
+    needs: regression
+    if: >-
+      vars.SIMHARBOR_NATIVE_CI == 'true' &&
+      github.event_name != 'pull_request' &&
+      github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    runs-on: [self-hosted, macOS, ARM64, simharbor-motion]
+    timeout-minutes: 45
+    concurrency:
+      group: simharbor-motion-devices
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Record and compare native MotionLab builds
+        shell: bash
+        run: |
+          set -euo pipefail
+          : "${SIMHARBOR_HARMONY_IMAGE_ROOT:?Configure a private offline emulator image on this runner}"
+          options=()
+          if [[ "${SIMHARBOR_WINDOW:-}" == 1 ]]; then options+=(--window); fi
+          ./scripts/motion-live --image-root "$SIMHARBOR_HARMONY_IMAGE_ROOT" --out "$RUNNER_TEMP/native-motion" "${options[@]}"
+      - name: Publish metrics only
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: native-motion-metrics
+          path: ${{ runner.temp }}/native-motion/summary.json
+          retention-days: 7

@@ -223,6 +223,7 @@ test('three-way capture, manual continuation, geometry playback, report, offline
   const compare = requests.find((r) => r.op === 'motion.compare')
   for (const p of platforms) assert.deepEqual(compare.args[p], { recordingId: ids[p], node })
   assert.equal(compare.args.curve, 0.08)
+  assert.equal(compare.args.baseline, 'sheet')
   assert.equal(await page.locator('.mp-lane').count(), 3)
   await page.locator('.mw-jump').first().click()
   assert.equal(await page.getByLabel('Playback position').inputValue(), '5000')

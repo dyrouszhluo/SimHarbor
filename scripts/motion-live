@@ -1,0 +1,132 @@
+#!/usr/bin/env python3
+"""Record the three Debug apps on new, disposable devices on a trusted Mac."""
+
+import argparse
+import json
+import os
+import secrets
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+from contextlib import ExitStack
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+from simharbor import host, motion_compare  # noqa: E402
+from simharbor.local_console import LocalConsole  # noqa: E402
+
+BUNDLE = "dev.simharbor.motionlab"
+IOS = "motion-ci"
+ARK = ("--target", "@managed", "--bundle", BUNDLE)
+
+
+def harbor(*args):
+    print("harbor", *args[:2], flush=True)
+    run = subprocess.run([ROOT / "harbor", *args], cwd=ROOT, stdout=subprocess.PIPE, timeout=1200)
+    response = json.loads(run.stdout)
+    if run.returncode or not response["ok"]:
+        raise RuntimeError(response.get("error", "native operation failed"))
+    return response["data"]
+
+
+def record(local, platform, folder):
+    def operation(op, **params):
+        return local.motion.call("motion." + op, {"platform": platform, **params})
+
+    def perform(name, **args):
+        params = {"name": name, "args": args}
+        if platform == "android":
+            local.android.touchrig(
+                "runtime.perform", {**params, "requestId": secrets.token_hex(16)}, allow_writes=True
+            )
+        else:
+            local.session.call("runtime.perform", params, secrets.token_hex(16))
+
+    print("Recording", platform, flush=True)
+    with ExitStack() as stack:
+        if platform == "ios":
+            perform("prepareMotion", scene="sheet")
+            stack.callback(perform, "resetMotion")
+        key = operation("capture.start", targets=["lab-sheet"], requestId=secrets.token_hex(16))["recordingId"]
+        stack.callback(operation, "capture.stop", recordingId=key, requestId=secrets.token_hex(16))
+        if platform == "harmony":
+            local.motion.call(
+                "harmony.touchrig.watch.animate",
+                {"scene": "sheet", "recordingId": key, "requestId": secrets.token_hex(16)},
+            )
+        else:
+            perform("animate", scene="sheet")
+        time.sleep(local.features()["motionDurationMs"] / 1000 + 0.6)
+    trace = operation("trace", recordingId=key, node="lab-sheet")
+    movie = operation("video", recordingId=key)["movie"]
+    with local.screen_file(platform, key) as (stream, _), (folder / f"{platform}.mp4").open("xb") as output:
+        shutil.copyfileobj(stream, output)
+    (folder / f"{platform}.json").write_text(json.dumps({"trace": trace, "movie": movie}))
+    return trace
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--image-root", type=Path, required=True)
+    parser.add_argument("--os-version", default="HarmonyOS 6.1.1(24)")
+    parser.add_argument("--window", action="store_true")
+    args = parser.parse_args()
+    args.out.mkdir(mode=0o700, parents=True, exist_ok=False)
+    # Never reuse a personal simulator, AVD or HDC target. Keep state for recovery if cleanup fails.
+    home = Path(tempfile.mkdtemp(prefix="simharbor-motion-ci-"))
+    os.environ["SIMHARBOR_HOME"] = str(home)
+    print("Private device root", home, flush=True)
+    traces = {}
+    with ExitStack() as stack:
+        stack.callback(harbor, "rm", IOS)
+        harbor("up", IOS, "-p", "examples/Cutleaf/ios", "--touchrig", "runtime", "--run")
+        session = host.bound(IOS)
+        traces["ios"] = record(LocalConsole(session), "ios", args.out)
+        harbor("stop", IOS)
+        with ExitStack() as android:
+            android.callback(harbor, "android", "down")
+            harbor(
+                "android",
+                "up",
+                "-p",
+                "examples/Cutleaf/android",
+                "--package",
+                "dev.simharbor.cutleaf",
+                "--touchrig",
+                "--run",
+            )
+            traces["android"] = record(LocalConsole(session, android_home=home), "android", args.out)
+        hap = harbor("harmony", "build", "-p", "examples/MotionLab/harmony", "--install-deps")["hap"]
+        harbor(
+            "harmony",
+            "emulator",
+            "create",
+            "--device-type",
+            "phone",
+            "--os-version",
+            args.os_version,
+            "--image-root",
+            args.image_root.resolve(),
+        )
+        stack.callback(harbor, "harmony", "emulator", "stop")
+        harbor("harmony", "emulator", "start", *(["--window"] if args.window else []))
+        harbor("harmony", "install", *ARK, "--hap", hap, "--allow-unsigned-emulator")
+        harbor("harmony", "launch", *ARK)
+        time.sleep(3)
+        traces["harmony"] = record(
+            LocalConsole(session, harmony_target="@managed", harmony_bundle=BUNDLE), "harmony", args.out
+        )
+    shutil.rmtree(home)
+    result = motion_compare.compare_traces(traces, baseline="sheet")
+    (args.out / "comparison.json").write_text(json.dumps(result))
+    print("Native traces:", result["outcome"])
+    return subprocess.call(["node", ROOT / "scripts/motion-report.mjs", args.out], cwd=ROOT)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

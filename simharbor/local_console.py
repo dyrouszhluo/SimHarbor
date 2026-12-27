@@ -8,6 +8,7 @@ import threading
 from pathlib import Path
 
 from . import codex_cli, delivery, host, media_check
+from .common import parse_json
 from .errors import Failure, require
 
 MAX_MOVIE = 512 * 1024**2
@@ -54,10 +55,16 @@ class LocalConsole:
     def features(self):
         self.session.state()
         media_tools = media_check.available()
+        spec = Path(__file__).resolve().parents[1] / "examples/MotionLab/motion.json"
+        duration = parse_json(spec.read_text())["durationMs"] if self.motion and spec.is_file() else 800
         return {
             **({"lab": True} if os.environ.get("SIMHARBOR_CUTLEAF_LAB") == "1" else {}),
             "android": self.android is not None,
-            **({"motion": True, "screenRecording": bool(media_tools)} if self.motion else {}),
+            **(
+                {"motion": True, "screenRecording": bool(media_tools), "motionDurationMs": duration}
+                if self.motion
+                else {}
+            ),
             **({"harmony": True} if self.motion and self.motion.harmony else {}),
             "acceptance": self.acceptance is not None,
             "movie": self.movie,

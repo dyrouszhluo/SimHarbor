@@ -60,9 +60,9 @@ struct MotionLab: UIViewRepresentable {
                 card.accessibilityIdentifier = name
                 card.isAccessibilityElement = false
                 card.accessibilityElementsHidden = true
-                card.bounds.size = CGSize(width: card === sheet ? 176 : 72, height: 40)
+                card.bounds.size = CGSize(width: card === sheet ? MotionSpec.cardWidth : MotionSpec.pairWidth, height: MotionSpec.height)
                 card.isOpaque = false
-                card.layer.cornerRadius = 12
+                card.layer.cornerRadius = MotionSpec.radius
                 addSubview(card)
             }
         }
@@ -71,10 +71,11 @@ struct MotionLab: UIViewRepresentable {
 
         override func layoutSubviews() {
             super.layoutSubviews()
-            let y = bounds.midY - 80
+            let y = bounds.midY - MotionSpec.travel / 2
+            let half = (MotionSpec.pairWidth + MotionSpec.pairGap) / 2
             sheet.center = CGPoint(x: bounds.midX, y: y)
-            first.center = CGPoint(x: bounds.midX - 48, y: y)
-            second.center = CGPoint(x: bounds.midX + 48, y: y)
+            first.center = CGPoint(x: bounds.midX - half, y: y)
+            second.center = CGPoint(x: bounds.midX + half, y: y)
         }
 
         func reset() {
@@ -95,16 +96,16 @@ struct MotionLab: UIViewRepresentable {
         func prepare(_ scene: String) {
             reset()
             prepared = scene
-            backgroundColor = UIColor(red: 242/255, green: 246/255, blue: 252/255, alpha: 1)
+            backgroundColor = MotionSpec.background
             for card in scene.hasPrefix("pair") ? [first, second] : [sheet] {
                 card.backgroundColor = card === second
-                    ? UIColor(red: 13/255, green: 148/255, blue: 136/255, alpha: 1)
-                    : UIColor(red: 37/255, green: 99/255, blue: 235/255, alpha: 1)
+                    ? MotionSpec.secondary
+                    : MotionSpec.primary
                 let dot = CALayer()
-                dot.bounds.size = CGSize(width: 12, height: 12)
+                dot.bounds.size = CGSize(width: MotionSpec.dot, height: MotionSpec.dot)
                 dot.position = CGPoint(x: card.bounds.midX, y: card.bounds.midY)
                 dot.backgroundColor = UIColor.white.cgColor
-                dot.cornerRadius = 6
+                dot.cornerRadius = MotionSpec.dot / 2
                 card.layer.addSublayer(dot)
             }
             CATransaction.flush()
@@ -121,7 +122,7 @@ struct MotionLab: UIViewRepresentable {
             let start = CACurrentMediaTime() + 0.06
             if scene.hasPrefix("pair") {
                 move(first, at: start)
-                move(second, at: start, quadratic: scene == "pair-drift")
+                move(second, at: start, quadratic: scene == "pair-drift" ? MotionSpec.pairLagEasingQuadratic : MotionSpec.easingQuadratic)
             } else {
                 move(sheet, at: start, reverse: scene == "sheet-wrong-way")
             }
@@ -129,18 +130,18 @@ struct MotionLab: UIViewRepresentable {
             CATransaction.flush()
         }
 
-        private func move(_ card: UIView, at start: CFTimeInterval, reverse: Bool = false, quadratic: Bool = false) {
+        private func move(_ card: UIView, at start: CFTimeInterval, reverse: Bool = false, quadratic: Bool = MotionSpec.easingQuadratic) {
             let animation = CAKeyframeAnimation(keyPath: "transform.translation.y")
             animation.beginTime = card.layer.convertTime(start, from: nil)
             animation.fillMode = .backwards
-            animation.duration = 0.8
-            animation.values = reverse ? [0, -20, 160] : [0, 160]
-            animation.keyTimes = reverse ? [0, 0.2, 1] : [0, 1]
+            animation.duration = Double(MotionSpec.durationMs) / 1000
+            animation.values = reverse ? [0, MotionSpec.reverseY, MotionSpec.travel] : [0, MotionSpec.travel]
+            animation.keyTimes = reverse ? [0, NSNumber(value: MotionSpec.reverseAt), 1] : [0, 1]
             let linear = CAMediaTimingFunction(name: .linear)
             // With x(t) = t and y(t) = t² the moving pair has a peak separation of 40 pt.
             let square = CAMediaTimingFunction(controlPoints: 1.0 / 3, 0, 2.0 / 3, 1.0 / 3)
             animation.timingFunctions = reverse ? [linear, linear] : [quadratic ? square : linear]
-            card.layer.transform = CATransform3DMakeTranslation(0, 160, 0)
+            card.layer.transform = CATransform3DMakeTranslation(0, MotionSpec.travel, 0)
             card.layer.add(animation, forKey: "motion")
         }
     }
