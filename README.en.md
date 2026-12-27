@@ -8,6 +8,17 @@ SimHarbor gives developers and agents a shared iOS Simulator, an app build, a de
 
 ![Cutleaf on the iOS Simulator and Android Emulator in the same local console](docs/images/cutleaf.png)
 
+## A local Docker lab and durable workspaces
+
+With Xcode, the [Android toolchain](docs/android.md) and FFmpeg available, run `./scripts/lab up`, then `./scripts/lab open`. Use `--ios-only` to skip Android. The lab owns a separate data directory at `~/.simharbor-touchrig` unless you set `SIMHARBOR_HOME`. Docker runs the loopback gateway in a private Lima guest. The Mac builds both apps and owns the devices. No model account or desktop coding app is required.
+
+- `./scripts/lab connect` prints an MCP configuration pinned to this launch. `./scripts/lab call describe` discovers active capabilities. The [paired Android operations](contracts/paired-android.v1.json) and TouchRig calls share the same authorization and receipts as the iOS session.
+- `./scripts/lab verify --inspect` replaces sample edits and exports, checks both SDK snapshots and six inspection channels per app, then validates the complete MP4 downloads. Add `--transfer` to import each movie on the opposite device. `./scripts/lab stop` closes the gateway and stops the sample devices.
+- For versioned runs, stop the regular lab first. Run `./scripts/lab workspace init edit -p examples/Cutleaf`, then `./scripts/lab up --workspace edit` and `./scripts/lab verify --inspect`. The CLI saves both movies, screenshots and selected TouchRig fields against the exact revision even if the branch moves. After `./scripts/lab stop`, get a run ID with `./scripts/lab workspace runs edit`. Run `./scripts/lab workspace review edit RUN_ID --out ./review` and open `review/index.html` to compare synchronized videos with the devices and Docker offline. [Local results](docs/measurements/touchrig-docker.json)
+- `./harbor workspace init studio -p examples/Cutleaf` imports a version without provisioning hardware. `./harbor workspace fork studio proposal` branches it. `./harbor workspace run proposal --platform ios --subdir ios --test --touchrig` captures evidence and releases the temporary device. Use `./harbor workspace runs proposal` to inspect the history offline.
+- `./harbor workspace mcp proposal --edit plan.md --edit review.md` grants a coding agent access to two files. Use `workspace_commit` to update both in one revision and `workspace_diff` to inspect one file at a time. A stale base rejects the whole change. This connection cannot run builds or provision devices.
+- `./harbor touchrig --json describe` lists the bundled upstream tools. Use `./harbor touchrig --project DIR integrate plan --kit runtime` for a read-only adoption plan. See the [TouchRig guide](docs/touchrig.md) and [workspace semantics](docs/workspaces.md).
+
 ## Edit and verify a video on both platforms
 
 [Cutleaf](examples/Cutleaf/README.md) is a native SwiftUI / AVFoundation and Java / Media3 sample. Import a video or split the included 8-second film. Trim a clip, change the aspect ratio, filter, brightness and speed, then export an MP4. [Watch the 46-second side-by-side recording](docs/images/cutleaf.mp4). The [verification report](docs/cutleaf.md) covers the outputs, two debugger sessions and the Bazel cache experiment.

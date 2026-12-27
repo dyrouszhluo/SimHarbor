@@ -37,6 +37,7 @@ from appium import webdriver
 from appium.options.android import UiAutomator2Options
 from appium.options.ios import XCUITestOptions
 
+
 def test_source():
     caps = json.loads(os.environ["SIMHARBOR_CAPABILITIES"])
     options = XCUITestOptions() if caps["platformName"] == "iOS" else UiAutomator2Options()

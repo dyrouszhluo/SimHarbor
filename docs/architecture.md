@@ -1,5 +1,7 @@
 # 本地部署和边界
 
+[独立工作区](workspaces.md)保留源码版本、检查点、运行记录和验证证据。设备分配、Docker 命令和已验证变更的采纳由宿主显式触发。工作区 MCP 只访问授权的状态。需要实时操作时，用[配对实验室](touchrig.md)把 iOS、Android 和 TouchRig 连到同一个本地网关。
+
 **v0.2 默认在一台 Mac 上运行。** 一个实例独占一台新建的 iOS Simulator、工作区、构建目录、调试状态和回执数据库。网页、MCP 服务、Python 客户端和 Node 客户端都使用同一份操作契约。没有注册中心、后台常驻调度集群或第三方账号依赖。
 
 ```mermaid
@@ -23,8 +25,14 @@ flowchart TB
     evaluator --> receipts[工作区、证据、SQLite]
     builder --> cache[本机 Bazel 磁盘缓存]
     cli --> android[本地 Android 执行器]
-    browser -->|仅显式绑定的原生控制台| android
+    session -->|显式配对| android
+    mcp -->|实验室连接| gateway
     model -->|独立 stdio MCP| android
+    model -->|工作区 MCP| state[(指定分支与授权文件)]
+    cli --> state
+    state -->|固定版本| session
+    state -->|声明输入输出| compute[临时 Docker 进程]
+    compute -->|按版本记录结果| state
     android --> gradle[Gradle 与私有 adb]
     gradle --> avd[独立 Android 模拟器]
     avd --> media[导出文件检查]
@@ -42,6 +50,10 @@ flowchart TB
 | [session](../simharbor/session.py)、[history](../simharbor/history.py) | 固定实例与任务，权限判断，独占锁，写操作回执和状态查询 |
 | [devices](../simharbor/devices.py)、[matrix](../simharbor/matrix.py) | 按实际 runtime 分配机型，设备归属校验，临时矩阵执行和证据搬迁 |
 | [workspace](../simharbor/workspace.py)、[build](../simharbor/build.py) | 工作区同步，Xcode、Bazel 和外部包，构建日志、dSYM 归档及缓存统计 |
+| [状态与版本](../simharbor/workspace_store.py)、[受限编辑](../simharbor/workspace_mcp.py)、[结果采纳](../simharbor/workspace_save.py) | 文件、分支、检查点、验收结果与版本冲突处理 |
+| [容器执行](../simharbor/workspace_compute.py)、[原生执行](../simharbor/workspace_native.py)、[双端版本绑定](../simharbor/lab_snapshot.py) | 将指定版本交给对应的执行环境，回收输出和证据 |
+| [实验室](../simharbor/lab.py)、[配对](../simharbor/pairing.py)、[中继](../simharbor/console_relay.py) | 跟踪会话，验证设备身份，将授权操作和视频从容器传递到宿主或传回客户端 |
+| [TouchRig](../simharbor/rig.py)、[iOS](../simharbor/ios_touchrig.py)、[Android](../simharbor/android_touchrig.py) | 调用随项目分发的工具，复用已绑定应用的实时状态和检查能力 |
 | [worker](../simharbor/worker.py)、[xcui](../simharbor/xcui.py)、[video](../simharbor/video.py) | 暂存 XCTest、调试和录制会话，空闲后自动退出，避免每个点击都重新编译 |
 | [runtime](../simharbor/runtime.py)、[interactions](../simharbor/interactions.py) | 进程指纹、应用控制、崩溃证据、状态断言、结构化 UI 与 TouchRig 通道 |
 | [assignment](../simharbor/assignment.py)、[agent](../simharbor/agent.py)、[flows](../simharbor/flows.py) | 写入范围、不可变任务、验收、复现与故障恢复 |
@@ -59,6 +71,9 @@ flowchart TB
 | 已有 Docker | `./harbor serve demo --docker` | 网关在容器，Mac 通过容器 stdin/stdout 收发有类型请求 |
 | 项目专用虚拟机 | `./scripts/isolated serve demo` | Lima 启动 VZ Linux 虚拟机，在其中运行 Docker 网关。无需 Docker Desktop |
 | 隔离编程驱动 | `./scripts/isolated loop repair --example` | JSONL 驱动在断网容器内运行。宿主执行受限操作和验收 |
+| 双端交互实验室 | `./scripts/lab up` | Docker 网关经同一管道转发 iOS、Android、TouchRig、验收和视频 |
+| 固定版本的双端实验室 | `./scripts/lab up --workspace edits` | 从本地存储创建临时源文件和设备，命令行验收把截图和成片关联回原版 |
+| 按需计算 | `./scripts/isolated workspace exec studio -- python -V` | 容器装入完整版本，禁网且不挂载宿主目录，按声明交回结果 |
 | 其他 Agent | `./harbor connect demo --device-only` | 客户端在本机启动 stdio 进程，绑定一个沙盒，适用于本地 MCP 集成 |
 
 `./scripts/isolated start` 可预热引擎。`status` 查看虚拟机状态，`stop` 停机但保留虚拟机磁盘。首次使用需联网获取[指定版本的 Lima、Docker CLI、Buildx](../scripts/isolated)、Alpine、Docker Engine 和基础镜像。校验下载摘要，程序位于 `.tools/engine`，虚拟机数据放在当前数据根的 `lima/harbor`。不会写入全局的 Docker context。
@@ -69,9 +84,9 @@ flowchart TB
 
 [专用 VZ 配置](../deploy/lima.yaml)提供 2 vCPU、2 GiB 内存、10 GiB 虚拟磁盘，不挂载 Mac 项目目录。容器以非 root 用户、只读文件系统、受限资源和移除额外 capabilities 的配置运行。Docker 网关仅在宿主 127.0.0.1 发布端口。驱动模式禁用容器网络。参见 [Lima VZ](https://lima-vm.io/docs/config/vmtype/vz/)、[Lima Docker](https://lima-vm.io/docs/examples/containers/docker/)、[Docker 运行参数](https://docs.docker.com/engine/containers/run/)和[端口发布](https://docs.docker.com/engine/network/port-publishing/)。
 
-[Dockerfile](../Dockerfile)只打包网页、请求代理和示例驱动，并使用 [.dockerignore](../.dockerignore)限制构建上下文。镜像通过标准输入接收短期令牌、端口和宿主响应。单独 `docker run` 缺少宿主会话，不会得到一台 iOS 设备。现有 Docker 方式应选本地 daemon。
+[Dockerfile](../Dockerfile)打包网页、请求代理、示例驱动和工作区执行器，并用 [.dockerignore](../.dockerignore)限制构建上下文。网关通过标准输入接收会话令牌、端口和宿主响应。标准输入和输出也承载工作区版本与产物的单次传输，两种模式使用独立容器。现有 Docker 方式应选本地 daemon。原生工具和 TouchRig SDK 留在 Mac。
 
-**受信任的 Mac 仍是执行主体。** Linux 容器中没有 macOS、Apple SDK、CoreSimulator 或编译农场。容器中的 Agent 看不到整个源码目录，但验收构建会执行工程代码。运行不可信代码前请使用专用且可丢弃的 Mac 环境。详见 [SECURITY.md](../SECURITY.md)。
+**受信任的 Mac 仍是原生构建主体。** Linux 容器中没有 macOS、Apple SDK、CoreSimulator 或编译农场。示例驱动只看到授权的源码，工作区计算会收到整个选定版本。验收构建会执行工程代码。运行不可信代码前请使用专用且可丢弃的 Mac 环境。详见 [SECURITY.md](../SECURITY.md)。
 
 ## 数据、并发和故障
 
@@ -89,12 +104,16 @@ flowchart TB
     tasks/<id>/         冻结任务、初始源码、按尝试分开的报告和补丁
     history.sqlite      幂等回执
   cache/bazel/          同一信任域的共享缓存
+  workspaces/state.sqlite  工作区版本、证据和分支
+  lab/                  实验室启动记录、私有链接和临时构建
+  docker-image.json     镜像输入内容摘要与本地镜像 ID
   evaluations.sqlite    跨实例汇总指标和候选文件路径
   runs/<id>/            矩阵的报告与证据
   lima/                 可选虚拟机
 ```
 
 - `SIMHARBOR_HOME` 可改数据根。使用短路径，避开源仓库，按信任域划分。`./harbor path NAME` 输出具体目录。
+- 本地容器按 [.dockerignore](../.dockerignore) 的显式输入计算摘要。若输入未变且本地仍有同一个镜像 ID，就跳过构建。运行时固定镜像 ID，其他工程重用 `simharbor:local` 标签不会改变已选镜像。
 - `./scripts/cutleaf --cross-check` 在 `runs/` 下为本次设备、工作区和构建输出建立独立数据根。使用 Bazel 时，`retain_bazel_cache` 仅在本次调用范围内引用原数据根的磁盘缓存。不同信任域应先设置不同的 `SIMHARBOR_HOME`。设备清理会核对创建时的 iOS 实例 ID 和 Android AVD 名称，发现同名替代设备则保留它并报告阻塞。
 - 每个名称使用独占文件锁。写入时检查实例 ID、模拟器 UDID 和创建时的唯一名称。连接还会固定任务 ID。锁内不会同时执行两个修改，独立实例可并发。状态、日志和图像读取允许查看构建中的信息。
 - 录屏和 LLDB 等长状态由独立进程维护。默认空闲 180 秒退出，持有调试器时为 900 秒。一个实例只附加一个调试器。重装之前关闭旧 XCTest 代理，启动新 PID 时重新绑定，避免把点击送到旧应用。

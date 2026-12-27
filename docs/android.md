@@ -2,6 +2,10 @@
 
 `./harbor android` 在本机创建独立的 Android 虚拟设备（AVD），支持可信 Gradle 工程和本地 APK，通过私有 adb 控制应用。示例 [Cutleaf](../examples/Cutleaf/android) 用 AndroidX Media3 剪辑和导出视频。全程无需打开 Android Studio。
 
+要查看应用内的编辑状态、运行已注册的 Debug 动作、查询变化和故障时间线，见 [Android TouchRig 接入与授权](android-touchrig.md)。
+
+同一台机器上并发运行多个工作区时，每个实例使用独立的 AVD 和私有 adb。冷启动会重新选择可用的 TCP 端口，在模拟器接管端口前以同编号的回环 UDP 套接字协调并发启动。设备就绪或启动进程退出后该预留自动释放。使用 API 返回的当前设备状态，避免把上次启动的端口写死在脚本里。两个实例同时启动的测量见[本机记录](measurements/touchrig-docker.json)。
+
 ## 准备工具
 
 先运行 `./harbor android doctor`。它报告已找到的路径、SDK 修订号及缺项。缺少工具时退出码为 3。检查会读取安装文件，并运行 `gradle --offline --no-scan --version`。联网能力、硬件加速和应用依赖需要在首次启动及构建时确认。
@@ -243,7 +247,7 @@ JSONRPC
 | 仅完整模式 | `android_tap` 提供 `target` 或 `label` 之一。`android_point` 提供 `x`、`y`，`android_swipe` 提供 `x1`、`y1`、`x2`、`y2` 和可选的 `duration`。使用截图的整数像素坐标。`android_back` 无参数。 |
 | 仅完整模式 | `android_launch`、`android_build`、`android_run`、`android_test` 和 `android_verify` 无参数。验收始终读取绑定工程根目录的 `flow.json`，返回断言数量和阶段。 |
 
-APK 模式会隐藏 build、test 和 verify 工具。端口映射、权限写入、电量、文件传输及录屏仅开放给本机 CLI。移除 `--read-only` 才会公开更改界面和构建工程的能力。仅对已审核的本地工程及可信客户端启用。MCP 不接受主机文件路径、APK、设备选择、任意命令或自定义验收步骤。导入素材、导出 MP4、创建和回收 AVD 均在本地 CLI 执行。Android 入口没有源码编辑、LLDB、冻结任务、请求去重或回滚。写入结果不明时先观察状态，不要盲目重试。标准输入单条请求上限 1 MiB。截图、界面树和日志仍可能包含敏感信息，请仅连接能接收这些数据的客户端。
+APK 模式会隐藏 build、test 和 verify 工具。端口映射、权限写入、电量、文件传输及录屏仅开放给本机 CLI。移除 `--read-only` 才会公开更改界面和构建工程的能力。仅对已审核的本地工程及可信客户端启用。MCP 不接受主机文件路径、APK、设备选择、任意命令或自定义验收步骤。导入素材、导出 MP4、创建和回收 AVD 均在本地 CLI 执行。Android 入口没有源码编辑、LLDB、冻结任务或回滚。只有已授权的 [TouchRig 运行时写请求](android-touchrig.md) 支持按请求 ID 去重。写入结果不明时先观察状态，不要盲目重试。标准输入单条请求上限 1 MiB。截图、界面树和日志仍可能包含敏感信息，请仅连接能接收这些数据的客户端。
 
 ## 本地单次 Java 断点
 

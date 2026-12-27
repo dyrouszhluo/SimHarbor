@@ -8,6 +8,7 @@
 | [task.v1.schema.json](../contracts/task.v1.schema.json) | 检查任务、允许的输入文件和场景步骤 |
 | [call.v1.schema.json](../contracts/call.v1.schema.json) | 检查传输请求的操作名和参数 |
 | [operations.v1.json](../contracts/operations.v1.json) | 读取权限、实现来源、参数说明和是否有写入效果 |
+| [paired-android.v1.json](../contracts/paired-android.v1.json) | 查询宿主选择配对时可用的 Android 与 TouchRig 操作上限 |
 
 使用 JSON Schema Draft 2020-12。运行时还会验证文件归属、选择器互斥、场景最后一步必须是断言、暂停点引用和其他跨字段约束。[生成器](../simharbor/specs.py)与执行端共享操作目录。运行 `./scripts/contracts --check` 可以检查文件是否过期。
 
@@ -103,9 +104,13 @@
 
 ## 接入 TouchRig
 
+`describe` 的 `capabilities` 是本次会话的实际授权。配对会话的 `platforms` 列出 iOS 和 Android。使用 `touchrig.inspect` 与 `android.touchrig.inspect` 读取同一种状态。例如传 `{"kind":"process","samples":2}`。`runtime.inspect` 和 `android.touchrig.runtime.inspect` 返回应用注册的业务状态与动作，和进程检查分开。完整调用顺序见[双端指南](touchrig.md)。
+
+配对请求只接受最外层的 `requestId`。回执随宿主绑定保存。流式条件等待应携带最近一次快照的 `processInstance` 和 `seq`，后者作为 `after` 传入。遇到新进程或 `gap` 时重新取快照。连接实验室的 `./scripts/lab mcp` 与对应的 `client-mcp --url-file FILE` 使用同一套可用操作。独立的[工作区 MCP](workspaces.md)只读写显式授权的持久状态。
+
 普通应用可直接通过独立的 [XCTest 执行通道](../simharbor/Bridge/Bridge.swift)操作。[XCUIAutomation](https://developer.apple.com/documentation/XCUIAutomation) 读取控件和注入手势，业务状态由应用选择性公开。
 
-1. 将 [RuntimeKit.swift、RuntimeBridge.swift 与 AppLoopGATT.swift](../examples/Beacon/TouchRig/) 和许可文件放入工程，关联到应用目标。建议只在 Debug 模拟器目标编译。只做黑盒测试时不需要这些文件。
+1. 已有项目先用 [TouchRig 集成计划](touchrig.md#接入现有工程)。手工集成时将 [RuntimeKit、RuntimeBridge、AppInspector、NetworkCapture、AnimationWatch](../examples/Beacon/TouchRig/) 的 Swift 源码和许可一起放入工程，按需加入虚拟 GATT。建议只在 Debug 模拟器目标编译。只做黑盒测试时不需要这些文件。
 2. 在长期持有的业务对象中注册有限字段、参数枚举、端点和重置动作，启动桥接。参见 [HarborStore.swift](../examples/Beacon/Sources/HarborStore.swift) 与[计数器](../templates/Counter/App.swift)。生产构建不可包含测试入口。
 3. 在清单顶层添加 `"touchrig": ["runtime", "gatt"]`。也可以在 `up` 时用 `--touchrig runtime --touchrig gatt`。只声明实际启用的通道。宿主会给启动进程提供对应开关。
 4. 用 `describe` 检查 `plugins.runtime.actions`、`arguments`、`storage`、`endpoints` 和 `plugins.gatt.characteristics`。动作或参数没注册时先检查应用及当前构建版本。
@@ -249,7 +254,7 @@ CLI 可从 `SIMHARBOR_URL` 读取完整私有链接，或将无 fragment 的 URL
 
 `ui.tap`、`ui.point`、`ui.drag` 可传 `observe`。`observation` 是手势交付后的一次快照，异步行为仍需 `ui.wait` 或 `runtime.wait`。如果响应为 `delivered: true` 且有 `observationError`，先查询状态，不能再点一次。Android 的交互使用独立工具集。
 
-`deliver`、`pull`、`check-video` 和 `codex` 是本机 CLI 命令。配对网页通过 `/local/features` 发现主机明确开放的扩展，使用 `/local/action` 调用预先绑定的动作。`/local/ios.mp4` 和 `/local/android.mp4` 只允许读取固定文件名。返回的强 ETag 为快照 SHA-256，检查轨道时重新核对。扩展不属于通用 v1 操作，也不进入 Docker 中继。
+`deliver`、`pull`、`check-video` 和 `codex` 是本机 CLI 命令。配对网页通过 `/local/features` 发现主机明确开放的扩展，使用 `/local/action` 调用预先绑定的动作。`/local/ios.mp4` 和 `/local/android.mp4` 只允许读取固定文件名。返回的强 ETag 为快照 SHA-256，检查轨道时重新核对。这些网页扩展独立于通用 v1 操作。[实验室的 Docker 中继](../simharbor/console_relay.py)支持已绑定的双端操作、验收、截图和分块传片。可选的模型 CLI 入口只在本机原生控制台启用。
 
 ## 失败语义与回执
 

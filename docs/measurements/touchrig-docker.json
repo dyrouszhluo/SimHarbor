@@ -1,0 +1,1011 @@
+{
+  "dateUtc": "2026-12-27",
+  "scope": "single host, local Docker gateway, native simulators on macOS",
+  "environment": {
+    "macOS": "27.2.1",
+    "host": "Apple Silicon",
+    "xcode": "27.3",
+    "ios": "27.3",
+    "androidApi": 35,
+    "dockerEngine": "29.5.2",
+    "gradle": "8.11.1",
+    "touchRig": "32f909baa0d5f7a29accf77b2e7781156853d315",
+    "bundledToolCount": 94
+  },
+  "cutleaf": {
+    "sameRevisionForBothWorkspaceRuns": true,
+    "runs": [
+      {
+        "mode": "workspace",
+        "iosBuilder": "xcode",
+        "phase": "verified",
+        "uiAndMediaMs": 58168,
+        "currentAtPublication": false,
+        "ios": {
+          "phase": "verified",
+          "assertions": 15,
+          "passed": true,
+          "sha256": "d926571caa11387414ae230553bded580646cde3d88d496bbccfda7cf983b808",
+          "checks": {
+            "h264": true,
+            "visible": true,
+            "duration": true,
+            "ratio": true,
+            "monochrome": true,
+            "motion": true,
+            "aac": true,
+            "audible": true,
+            "sync": true,
+            "composition": true,
+            "motionTiming": true
+          },
+          "media": {
+            "duration": 3.75,
+            "width": 720,
+            "height": 720,
+            "frameRate": "30/1",
+            "video": "h264",
+            "audio": "aac",
+            "spatialCorrelation": 0.9831,
+            "temporalCorrelation": 0.9549
+          },
+          "touchrig": {
+            "fresh": true,
+            "matchesEdit": true,
+            "seq": 11,
+            "inspection": {
+              "process": true,
+              "screen": true,
+              "storage": true,
+              "database": true,
+              "network": true,
+              "push": true
+            }
+          },
+          "download": {
+            "verified": true,
+            "bytes": 2514575
+          },
+          "transfer": {
+            "destination": "android",
+            "replayVerified": true
+          }
+        },
+        "android": {
+          "phase": "verified",
+          "assertions": 7,
+          "passed": true,
+          "sha256": "643c04806357a632fa3f5545554fd9e51e71700febda5e57856cae0338a02c06",
+          "checks": {
+            "h264": true,
+            "visible": true,
+            "duration": true,
+            "ratio": true,
+            "monochrome": true,
+            "motion": true,
+            "aac": true,
+            "audible": true,
+            "sync": true,
+            "composition": true,
+            "motionTiming": true
+          },
+          "media": {
+            "duration": 3.75,
+            "width": 720,
+            "height": 720,
+            "frameRate": "60/1",
+            "video": "h264",
+            "audio": "aac",
+            "spatialCorrelation": 0.9941,
+            "temporalCorrelation": 0.9902
+          },
+          "touchrig": {
+            "fresh": true,
+            "matchesEdit": true,
+            "seq": 10,
+            "inspection": {
+              "process": true,
+              "screen": true,
+              "storage": true,
+              "database": true,
+              "network": true,
+              "push": true
+            }
+          },
+          "download": {
+            "verified": true,
+            "bytes": 1980386
+          },
+          "transfer": {
+            "destination": "ios",
+            "replayVerified": true
+          }
+        }
+      },
+      {
+        "mode": "workspace",
+        "iosBuilder": "bazel",
+        "phase": "verified",
+        "uiAndMediaMs": 59170,
+        "currentAtPublication": true,
+        "ios": {
+          "phase": "verified",
+          "assertions": 15,
+          "passed": true,
+          "sha256": "9a12eaeaf435b19ffc29da9c83a8cc8c11d9f6cce86addfc3bb9d57cd65d3d89",
+          "checks": {
+            "h264": true,
+            "visible": true,
+            "duration": true,
+            "ratio": true,
+            "monochrome": true,
+            "motion": true,
+            "aac": true,
+            "audible": true,
+            "sync": true,
+            "composition": true,
+            "motionTiming": true
+          },
+          "media": {
+            "duration": 3.75,
+            "width": 720,
+            "height": 720,
+            "frameRate": "30/1",
+            "video": "h264",
+            "audio": "aac",
+            "spatialCorrelation": 0.9831,
+            "temporalCorrelation": 0.9549
+          },
+          "touchrig": {
+            "fresh": true,
+            "matchesEdit": true,
+            "seq": 11,
+            "inspection": {
+              "process": true,
+              "screen": true,
+              "storage": true,
+              "database": true,
+              "network": true,
+              "push": true
+            }
+          },
+          "download": {
+            "verified": true,
+            "bytes": 2516609
+          },
+          "transfer": {
+            "destination": "android",
+            "replayVerified": true
+          }
+        },
+        "android": {
+          "phase": "verified",
+          "assertions": 7,
+          "passed": true,
+          "sha256": "1cf96b0cd071f073403593a08171b48158f3a523212934eaffd42e5c2604f1d0",
+          "checks": {
+            "h264": true,
+            "visible": true,
+            "duration": true,
+            "ratio": true,
+            "monochrome": true,
+            "motion": true,
+            "aac": true,
+            "audible": true,
+            "sync": true,
+            "composition": true,
+            "motionTiming": true
+          },
+          "media": {
+            "duration": 3.75,
+            "width": 720,
+            "height": 720,
+            "frameRate": "60/1",
+            "video": "h264",
+            "audio": "aac",
+            "spatialCorrelation": 0.9941,
+            "temporalCorrelation": 0.9902
+          },
+          "touchrig": {
+            "fresh": true,
+            "matchesEdit": true,
+            "seq": 10,
+            "inspection": {
+              "process": true,
+              "screen": true,
+              "storage": true,
+              "database": true,
+              "network": true,
+              "push": true
+            }
+          },
+          "download": {
+            "verified": true,
+            "bytes": 1980386
+          },
+          "transfer": {
+            "destination": "ios",
+            "replayVerified": true
+          }
+        }
+      },
+      {
+        "mode": "normal",
+        "iosBuilder": "xcode",
+        "phase": "verified",
+        "uiAndMediaMs": 57216,
+        "ios": {
+          "phase": "verified",
+          "assertions": 15,
+          "passed": true,
+          "sha256": "01d89434537daf24ab28d9a6ead989c19e6d73957edbad34a43055f9e23f7441",
+          "checks": {
+            "h264": true,
+            "visible": true,
+            "duration": true,
+            "ratio": true,
+            "monochrome": true,
+            "motion": true,
+            "aac": true,
+            "audible": true,
+            "sync": true,
+            "composition": true,
+            "motionTiming": true
+          },
+          "media": {
+            "duration": 3.75,
+            "width": 720,
+            "height": 720,
+            "frameRate": "30/1",
+            "video": "h264",
+            "audio": "aac",
+            "spatialCorrelation": 0.9831,
+            "temporalCorrelation": 0.9549
+          },
+          "touchrig": {
+            "fresh": true,
+            "matchesEdit": true,
+            "seq": 11,
+            "inspection": {
+              "process": true,
+              "screen": true,
+              "storage": true,
+              "database": true,
+              "network": true,
+              "push": true
+            }
+          },
+          "download": {
+            "verified": true,
+            "bytes": 2512984
+          },
+          "transfer": {
+            "destination": "android",
+            "replayVerified": true
+          }
+        },
+        "android": {
+          "phase": "verified",
+          "assertions": 7,
+          "passed": true,
+          "sha256": "6539a204345018d43810ca5c178bcb21d13d188b0f554e035027f69d3f7d47b8",
+          "checks": {
+            "h264": true,
+            "visible": true,
+            "duration": true,
+            "ratio": true,
+            "monochrome": true,
+            "motion": true,
+            "aac": true,
+            "audible": true,
+            "sync": true,
+            "composition": true,
+            "motionTiming": true
+          },
+          "media": {
+            "duration": 3.75,
+            "width": 720,
+            "height": 720,
+            "frameRate": "60/1",
+            "video": "h264",
+            "audio": "aac",
+            "spatialCorrelation": 0.9941,
+            "temporalCorrelation": 0.9902
+          },
+          "touchrig": {
+            "fresh": true,
+            "matchesEdit": true,
+            "seq": 10,
+            "inspection": {
+              "process": true,
+              "screen": true,
+              "storage": true,
+              "database": true,
+              "network": true,
+              "push": true
+            }
+          },
+          "download": {
+            "verified": true,
+            "bytes": 1980386
+          },
+          "transfer": {
+            "destination": "ios",
+            "replayVerified": true
+          }
+        }
+      },
+      {
+        "mode": "normal",
+        "iosBuilder": "xcode",
+        "phase": "verified",
+        "uiAndMediaMs": 59168,
+        "ios": {
+          "phase": "verified",
+          "assertions": 15,
+          "passed": true,
+          "sha256": "1280f8cc275ee471bd120eabbcd0bb5c1c9636fa9c42e54a0d043c1117518bb0",
+          "checks": {
+            "h264": true,
+            "visible": true,
+            "duration": true,
+            "ratio": true,
+            "monochrome": true,
+            "motion": true,
+            "aac": true,
+            "audible": true,
+            "sync": true,
+            "composition": true,
+            "motionTiming": true
+          },
+          "media": {
+            "duration": 3.75,
+            "width": 720,
+            "height": 720,
+            "frameRate": "30/1",
+            "video": "h264",
+            "audio": "aac",
+            "spatialCorrelation": 0.9831,
+            "temporalCorrelation": 0.9549
+          },
+          "touchrig": {
+            "fresh": true,
+            "matchesEdit": true,
+            "seq": 11,
+            "inspection": {
+              "process": true,
+              "screen": true,
+              "storage": true,
+              "database": true,
+              "network": true,
+              "push": true
+            }
+          },
+          "download": {
+            "verified": true,
+            "bytes": 2520116
+          },
+          "transfer": {
+            "destination": "android",
+            "replayVerified": true
+          }
+        },
+        "android": {
+          "phase": "verified",
+          "assertions": 7,
+          "passed": true,
+          "sha256": "7618d3f68c16916dd9cb7e88b8c2d8112860e298b3e6ee0ebd680f79eb88eda5",
+          "checks": {
+            "h264": true,
+            "visible": true,
+            "duration": true,
+            "ratio": true,
+            "monochrome": true,
+            "motion": true,
+            "aac": true,
+            "audible": true,
+            "sync": true,
+            "composition": true,
+            "motionTiming": true
+          },
+          "media": {
+            "duration": 3.75,
+            "width": 720,
+            "height": 720,
+            "frameRate": "60/1",
+            "video": "h264",
+            "audio": "aac",
+            "spatialCorrelation": 0.9941,
+            "temporalCorrelation": 0.9902
+          },
+          "touchrig": {
+            "fresh": true,
+            "matchesEdit": true,
+            "seq": 10,
+            "inspection": {
+              "process": true,
+              "screen": true,
+              "storage": true,
+              "database": true,
+              "network": true,
+              "push": true
+            }
+          },
+          "download": {
+            "verified": true,
+            "bytes": 1980386
+          },
+          "transfer": {
+            "destination": "ios",
+            "replayVerified": true
+          }
+        }
+      }
+    ],
+    "crossEdit": {
+      "phase": "verified",
+      "durationMs": 412067,
+      "cleanup": {
+        "removed": true
+      },
+      "nativeTests": {
+        "ios": 2,
+        "android": 12
+      },
+      "firstExportSha256": {
+        "ios": "da36e021de59316de47d214d9761864e7f4ed819bee80e6930c178628a6f6b39",
+        "android": "8535295481aca1dcd69e3320d7e9c96e67ac0c62e155ccb7a99daa220c78b8c2"
+      },
+      "append": {
+        "passed": true,
+        "inputSHA256": "8535295481aca1dcd69e3320d7e9c96e67ac0c62e155ccb7a99daa220c78b8c2",
+        "outputSHA256": "c20a6b2e279d13d7206e3b4b5ca9fd7b353743ab861b24b87c80d367bfa22333",
+        "cancelPreserved": true,
+        "portrait": {
+          "duration": 11.75,
+          "width": 720,
+          "height": 1280,
+          "video": "h264",
+          "audio": null,
+          "frameRate": "1860/47"
+        }
+      },
+      "iosToAndroid": {
+        "passed": true,
+        "inputSHA256": "da36e021de59316de47d214d9761864e7f4ed819bee80e6930c178628a6f6b39",
+        "outputSHA256": "7513ccd77d4525396598bac7ddfb837af08fa81d8a7af5826d45706def96a64f",
+        "reedit": {
+          "duration": 7.533333,
+          "width": 720,
+          "height": 720,
+          "video": "h264",
+          "audio": "aac",
+          "frameRate": "15/1"
+        }
+      },
+      "androidToIos": {
+        "passed": true,
+        "checks": {
+          "h264": true,
+          "visible": true,
+          "duration": true,
+          "ratio": true,
+          "color": true,
+          "silent": true,
+          "motion": true,
+          "composition": true,
+          "motionTiming": true
+        },
+        "inputSHA256": "c20a6b2e279d13d7206e3b4b5ca9fd7b353743ab861b24b87c80d367bfa22333",
+        "outputSHA256": "d311c5fa1e356169d3f36224def679cbd2596db998be2218b006618227f0e506",
+        "cancelPreserved": true,
+        "savedToPhotos": true,
+        "media": {
+          "duration": 23.5,
+          "width": 720,
+          "height": 900,
+          "video": "h264",
+          "audio": null,
+          "frameRate": "30/1"
+        },
+        "reimport": {
+          "durationMs": 23500,
+          "speedPercent": 100,
+          "parts": 1,
+          "sha256": "debb26fe0f0d48a9acba752f99e607db93a8be4791d9007ffe8f8cd410041c6c",
+          "checks": {
+            "h264": true,
+            "visible": true,
+            "duration": true,
+            "ratio": true,
+            "color": true,
+            "silent": true,
+            "motion": true,
+            "composition": true,
+            "motionTiming": true
+          },
+          "media": {
+            "duration": 23.5,
+            "width": 720,
+            "height": 900,
+            "video": "h264",
+            "audio": null,
+            "frameRate": "30/1"
+          }
+        }
+      }
+    },
+    "earlierExportTimeout": {
+      "phase": "failed",
+      "platforms": {
+        "ios": {
+          "stage": "Render",
+          "error": "ASSERTION_FAILED"
+        },
+        "android": {
+          "stage": "Edit and export",
+          "error": "ASSERTION_FAILED"
+        }
+      }
+    },
+    "bazelDiskCache": {
+      "sameInputs": true,
+      "runs": [
+        {
+          "cache": "empty",
+          "durationMs": 45081,
+          "diskHits": 0,
+          "remoteHits": 0,
+          "incrementalHits": 0,
+          "bundledVideoMatches": true
+        },
+        {
+          "cache": "shared",
+          "durationMs": 6264,
+          "diskHits": 186,
+          "remoteHits": 0,
+          "incrementalHits": 0,
+          "bundledVideoMatches": true
+        }
+      ]
+    },
+    "buildVariants": {
+      "android": {
+        "default": {
+          "release": {
+            "sdk": false,
+            "debuggable": false,
+            "internet": false,
+            "bytes": 12178123
+          },
+          "debug": {
+            "sdk": false,
+            "debuggable": true,
+            "internet": false,
+            "bytes": 13888877
+          }
+        },
+        "withTouchRigProperty": {
+          "release": {
+            "sdk": false,
+            "debuggable": false,
+            "internet": false,
+            "bytes": 12238633
+          },
+          "debug": {
+            "sdk": true,
+            "debuggable": true,
+            "internet": true,
+            "bytes": 14237654
+          }
+        }
+      },
+      "iosSimulator": {
+        "built": true,
+        "remainingStub": "AppLoopGATT.start()",
+        "stubReturnsImmediately": [
+          "arm64",
+          "x86_64"
+        ],
+        "debugInspectionRuntime": false
+      }
+    }
+  },
+  "workspace": {
+    "deviceRuns": {
+      "sameRevision": true,
+      "ios": {
+        "phase": "completed",
+        "builder": "xcode",
+        "materializeMs": 31,
+        "tests": {
+          "passedTests": 2,
+          "failedTests": 0,
+          "skippedTests": 0,
+          "totalTestCount": 2
+        },
+        "launched": true,
+        "touchrig": {
+          "fresh": true,
+          "seq": 1,
+          "fields": [
+            "brightness",
+            "durationMs",
+            "exports",
+            "mono",
+            "parts",
+            "speedPercent",
+            "square"
+          ],
+          "waitMs": 1879
+        },
+        "released": true,
+        "elapsedMs": 100326,
+        "handoffMs": 4747
+      },
+      "android": {
+        "phase": "completed",
+        "builder": "gradle",
+        "materializeMs": 38,
+        "tests": {
+          "tests": 12,
+          "skipped": 0,
+          "failures": 0,
+          "errors": 0
+        },
+        "launched": true,
+        "touchrig": {
+          "fresh": true,
+          "seq": 1,
+          "fields": [
+            "clips",
+            "durationMs",
+            "filter",
+            "muted"
+          ]
+        },
+        "released": true,
+        "elapsedMs": 43870,
+        "handoffMs": 3290
+      }
+    },
+    "offlineAfterShutdown": {
+      "dockerUnavailableBeforeAndAfter": true,
+      "disposableDeviceHomeRemoved": true,
+      "current": false,
+      "pinnedEvidence": [
+        "ios.png",
+        "android.png",
+        "touchrig.json"
+      ],
+      "offlineMcpTools": [
+        "workspace_status",
+        "workspace_runs",
+        "workspace_evidence"
+      ],
+      "allSixFileDigestsMatch": true,
+      "retrievalMsSixProcesses": 1297,
+      "exportBytes": {
+        "ios": 2514575,
+        "android": 1980386
+      },
+      "forkOfOriginalRevision": true,
+      "sourceBytesCopied": 0
+    },
+    "scopedEditing": {
+      "twoFileCliCommit": true,
+      "twoFileMcpCommit": true,
+      "tools": [
+        "workspace_status",
+        "workspace_diff",
+        "workspace_read",
+        "workspace_edit",
+        "workspace_write",
+        "workspace_commit"
+      ],
+      "staleBatch": "STALE_WORKSPACE",
+      "unauthorizedBatch": "INVALID_ARGUMENT",
+      "headUnchangedOnBothErrors": true,
+      "scopedDiff": true,
+      "originalUnchanged": true
+    },
+    "linux": {
+      "passed": true,
+      "source": "examples/Cutleaf",
+      "payload": {
+        "files": 81,
+        "bytes": 8184812,
+        "uniqueBytes": 4343235
+      },
+      "runs": [
+        {
+          "size": "small",
+          "network": false,
+          "imageMs": 300,
+          "attachMs": 352,
+          "readyMs": 652,
+          "executionMs": 115,
+          "handoffMs": 61,
+          "elapsedMs": 821
+        },
+        {
+          "size": "small",
+          "network": false,
+          "imageMs": 29,
+          "attachMs": 346,
+          "readyMs": 375,
+          "executionMs": 117,
+          "handoffMs": 64,
+          "elapsedMs": 549
+        },
+        {
+          "size": "small",
+          "network": false,
+          "imageMs": 28,
+          "attachMs": 348,
+          "readyMs": 376,
+          "executionMs": 135,
+          "handoffMs": 57,
+          "elapsedMs": 563
+        },
+        {
+          "size": "small",
+          "network": false,
+          "imageMs": 30,
+          "attachMs": 366,
+          "readyMs": 396,
+          "executionMs": 133,
+          "handoffMs": 62,
+          "elapsedMs": 584
+        },
+        {
+          "size": "medium",
+          "network": false,
+          "imageMs": 31,
+          "attachMs": 358,
+          "readyMs": 389,
+          "executionMs": 1095,
+          "handoffMs": 89,
+          "elapsedMs": 1566
+        }
+      ],
+      "mediumDelayMs": 1000,
+      "smallMedian": {
+        "imageMs": 29.5,
+        "attachMs": 350.0,
+        "readyMs": 386.0,
+        "executionMs": 125.0,
+        "handoffMs": 61.5,
+        "elapsedMs": 573.5
+      },
+      "observations": {
+        "guestUid": 65532,
+        "interfaces": [
+          "lo"
+        ],
+        "sourceMatches": true,
+        "lateWriteRejected": true,
+        "forkRecoveredOutput": true,
+        "mainUnchanged": true
+      }
+    }
+  },
+  "touchRig": {
+    "existingProject": {
+      "host": "iOS",
+      "fixture": "ScanLogin copy",
+      "projectFilesUpdated": 2,
+      "sdkFilesAdded": 7,
+      "applied": true,
+      "connected": true,
+      "freshness": "fresh"
+    },
+    "android": {
+      "inspectionChannels": 6,
+      "screenNodes": 58,
+      "networkCaptureEnabled": false,
+      "notificationAuthorization": "denied",
+      "streamWaitMatched": true,
+      "parallelStartup": {
+        "parallelBoots": 2,
+        "sameInitialPort": true,
+        "bootMs": [
+          21553,
+          21506
+        ],
+        "distinctConsolePorts": true,
+        "distinctAdbServers": true,
+        "identityVerified": true,
+        "removed": true
+      }
+    },
+    "deviceMcp": {
+      "calls": 19,
+      "tools": [
+        "harbor_android_inspect_app",
+        "harbor_android_screen",
+        "harbor_call",
+        "harbor_discover",
+        "harbor_inspect_app",
+        "harbor_observe",
+        "harbor_stream"
+      ],
+      "errors": 0
+    },
+    "motionDiagnostics": {
+      "durationMs": 2813.45,
+      "samples": 87,
+      "changedFrames": 31,
+      "assertions": [
+        {
+          "type": "smooth",
+          "outcome": "failed",
+          "measured": 3,
+          "limit": 0
+        },
+        {
+          "type": "moves",
+          "outcome": "inconclusive",
+          "measured": 0.25,
+          "limit": 0.1,
+          "reason": "still moving at its last sample"
+        }
+      ]
+    }
+  },
+  "console": {
+    "viewportPx": [
+      [
+        1480,
+        905
+      ],
+      [
+        375,
+        820
+      ]
+    ],
+    "httpOrPageErrorsInPreview": 0,
+    "cancelledTransfersIssued": 0,
+    "recoveryAndRecording": {
+      "partialFirstLoad": true,
+      "reload": true,
+      "annotation": true,
+      "mp4Bytes": 171842,
+      "offline": true,
+      "autoRecovery": true
+    },
+    "offlineCrossEdit": {
+      "mediaFiles": 7,
+      "pages": 6,
+      "networkRequests": 0,
+      "synchronizedSeekSeconds": 1.725
+    }
+  },
+  "debugging": {
+    "lldbOverDocker": {
+      "reason": "breakpoint",
+      "variable": {
+        "name": "value",
+        "type": "Bool",
+        "value": true
+      },
+      "continued": true
+    },
+    "jdiHostJvmRepeats": 10
+  },
+  "beacon": {
+    "iosSmoke": [
+      {
+        "passed": true,
+        "removed": true,
+        "device": "iPhone 18 Pro",
+        "ios": "27.3",
+        "ui": true,
+        "runtime": true,
+        "gatt": true,
+        "debugger": {
+          "stoppedAt": "Sources/HarborStore.swift",
+          "line": 58,
+          "value": true,
+          "localFrame": true,
+          "entry": true
+        },
+        "nativeLLDB": true,
+        "assertions": [
+          5,
+          5
+        ],
+        "builder": "xcode",
+        "symbols": "matched",
+        "xcresult": {
+          "passedTests": 2,
+          "failedTests": 0,
+          "skippedTests": 0,
+          "totalTestCount": 2
+        }
+      },
+      {
+        "passed": true,
+        "removed": true,
+        "device": "iPhone 18 Pro",
+        "ios": "27.3",
+        "ui": true,
+        "runtime": true,
+        "gatt": true,
+        "debugger": {
+          "stoppedAt": "Sources/HarborStore.swift",
+          "line": 58,
+          "value": true,
+          "localFrame": true,
+          "entry": true
+        },
+        "nativeLLDB": true,
+        "assertions": [
+          5,
+          5
+        ],
+        "builder": "bazel",
+        "symbols": "matched",
+        "diskHits": 0
+      }
+    ],
+    "simulatedNotifications": {
+      "passed": true,
+      "removed": true,
+      "durationMs": 95178,
+      "observations": 9,
+      "liveApns": false
+    }
+  },
+  "repair": {
+    "driver": "deterministic example",
+    "results": [
+      {
+        "experiment": "control",
+        "verified": true,
+        "driver": "container",
+        "failedAt": 6,
+        "reads": 2,
+        "readBytes": 9889,
+        "decisions": 4,
+        "checks": [
+          5,
+          5
+        ]
+      },
+      {
+        "experiment": "retrieval",
+        "verified": true,
+        "driver": "container",
+        "failedAt": 6,
+        "reads": 1,
+        "readBytes": 3065,
+        "decisions": 3,
+        "checks": [
+          5,
+          5
+        ]
+      }
+    ],
+    "stoppedDeviceSave": {
+      "phase": "verified",
+      "attempts": 2,
+      "regressionCleared": true,
+      "checks": [
+        {
+          "scenario": "cold-launch",
+          "round": 1,
+          "assertions": 5
+        },
+        {
+          "scenario": "cold-launch",
+          "round": 2,
+          "assertions": 5
+        }
+      ],
+      "files": [
+        "Sources/HarborStore.swift"
+      ]
+    }
+  }
+}

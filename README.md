@@ -2,13 +2,43 @@
 
 **Mobile Agent Sandbox Harness · 面向 iOS 和 Android 的本地开发沙盒**
 
-在 Mac 上编译、运行、调试和验收移动应用。开发者和编码 Agent 可以共享同一台模拟设备，在一个网页里并排操作两端。iOS 的 CLI、网页、MCP、Python 和 TypeScript 共享 [v1 协议](contracts/operations.v1.json)。[Android](docs/android.md) 提供独立的 CLI、MCP 和本地控制台。
+在 Mac 上编译、运行、调试和验收移动应用。开发者和编码 Agent 可以共享一对模拟设备，在网页里并排操作两端。CLI、网页、MCP、Python 和 TypeScript 客户端共用 [v1 协议](contracts/operations.v1.json)和[按需启用的 Android 操作](contracts/paired-android.v1.json)。[TouchRig](docs/touchrig.md) 把画面、应用状态、网络模拟、动作记录和调试证据连起来。
 
 本地 Mac 即可使用。核心依赖 Python 标准库、完整 Xcode 和 iOS Simulator，无需注册、购买云资源或提供模型密钥。可选 Docker 网关和隔离的 Agent 进程。
 
 [English](README.en.md) · [快速上手](#快速上手) · [Agent 工作流](docs/agent.md) · [LLDB 与协议](docs/protocol.md) · [Limrun 能力对照](docs/limrun.md) · [架构](docs/architecture.md) · [实测](docs/validation.md) · [安全边界](SECURITY.md)
 
 ![Cutleaf 在同一控制台运行，左侧是 iOS 模拟器，右侧是 Android 模拟器](docs/images/cutleaf.png)
+
+## 选一条最短路径
+
+| 我想做什么 | 从哪里开始 |
+| --- | --- |
+| 跑通剪辑 App、调试和双端验收 | 准备 Xcode、[Android 工具链](docs/android.md)和 FFmpeg 后执行 `./scripts/lab up`、`./scripts/lab open`。[本地 Docker 指南](docs/touchrig.md) |
+| 把自己的编码 Agent 接到这对设备 | `./scripts/lab connect` 生成 MCP 配置。也可直接用 `./scripts/lab call describe` 查看当下可用的操作。无需打开 Codex GUI |
+| 关着模拟器读代码、改文件、查看昨日证据 | `./harbor workspace init studio -p examples/Cutleaf`。再按版本[分支、按需运行和保存修复](docs/workspaces.md) |
+| 给两端固定同一版代码，验收时继续修改下一版 | [把工作区接入实验室](docs/workspaces.md#在同一版剪辑应用上做双端验收)。关机后仍可取回两份成片、截图和应用状态 |
+| 从零写应用，或给已有应用增加 Debug 观测 | 从[工程模板](#从零创建应用或接入现有工程)开始，已有项目先用 [TouchRig 集成预览](docs/touchrig.md#接入现有工程)检查差异 |
+| 一份页面交给 iOS、Android、HarmonyOS | 见[三端工程的独立流程](docs/harmony.md)。当前双端实验室和 TouchRig 设备操作覆盖 iOS 与 Android |
+
+### 本机 Docker 实验室
+
+```sh
+./scripts/lab up
+./scripts/lab status
+./scripts/lab open
+./scripts/lab connect
+./scripts/lab verify --inspect
+./scripts/lab stop
+```
+
+`up` 首次会准备专用 Linux 虚拟机、构建镜像和示例应用。第二次执行会复用当前会话。只有 iOS 时用 `./scripts/lab up --ios-only`。默认使用独立的 `~/.simharbor-touchrig`，也可提前设置 `SIMHARBOR_HOME`。验收会重置示例时间线和导出，`verify --transfer` 还会在两端导入成片。网关和可选的 Linux 计算使用 Docker，原生工具链及模拟设备留在 Mac。详见[启动、接入、回收与实测](docs/touchrig.md)。
+
+两端各有六类 TouchRig 状态检查。`verify --inspect` 将界面断言、成片检查、实时状态和下载校验放进同一份结果。查看[实测结果与边界](docs/validation.md)或[脱敏 JSON](docs/measurements/touchrig-docker.json)。
+
+想让另一个 Agent 在验收时继续改代码，可以[固定工作区版本](docs/workspaces.md#在同一版剪辑应用上做双端验收)。关掉设备后用 `./scripts/lab workspace runs edits` 查运行 ID，执行 `./scripts/lab workspace review edits RUN_ID --out ./review`，打开 `review/index.html` 离线同步播放两端成片。
+
+![Docker 网关里的双端 Cutleaf 导出验收](docs/images/touchrig-docker.png)
 
 ## 双端视频剪辑示例
 
