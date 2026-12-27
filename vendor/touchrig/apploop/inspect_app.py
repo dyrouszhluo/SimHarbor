@@ -115,8 +115,10 @@ _REQUEST = {
 _NOTE = {"id": "str", "title": "str", "body": "str", "userInfo": "json"}
 
 
-def _shape(kind, params):
+def _shape(kind, params, platform):
     if kind == "process":
+        if platform == "android":
+            return {**_PROCESS, "memory": {**_PROCESS["memory"], "javaHeapBytes": "num", "nativeHeapBytes": "num"}}
         return _PROCESS
     if kind == "screen":
         return {**_SCREEN, "views": "json"} if params.get("views") else _SCREEN
@@ -126,9 +128,10 @@ def _shape(kind, params):
         if "path" in params:
             return {"path": "str", "bytes": "num", "offset": "num", "encoding": _ENCODING, "content": "str",
                     "next": "num"}
+        extra = ({"cacheBytes": "num"} if platform == "android" else
+                 {"urlCache": {"memoryBytes": "num", "diskBytes": "num"}, "cookies": "num"})
         return {"defaults": [{"key": "str", "type": "str", "bytes": "num"}, 500],
-                "files": [{"path": "str", "bytes": "num", "modifiedMs": "num"}, 1000],
-                "urlCache": {"memoryBytes": "num", "diskBytes": "num"}, "cookies": "num"}
+                "files": [{"path": "str", "bytes": "num", "modifiedMs": "num"}, 1000], **extra}
     if kind == "database":
         if "sql" in params:
             return {"path": "str", "columns": ["str", 2000], "rows": [["json", 2000], 200], "truncated": "bool"}
@@ -173,25 +176,25 @@ def _fits(value, shape, depth=0):
     return type(value) is (str if shape == "str" else bool)
 
 
-def _views(raw):
+def _views(raw, unit):
     if raw is None:
         return None
     from .runtime_contract import public_views
     try:
-        result = public_views(raw, unit="pt", width=raw["width"], height=raw["height"])
+        result = public_views(raw, unit=unit, width=raw["width"], height=raw["height"])
     except (KeyError, TypeError):
         return None
     return None if result is None else {**raw, "nodes": result["nodes"]}
 
 
-def validate_result(kind, params, result):
+def validate_result(kind, params, result, platform="ios"):
     """The app is untrusted: keep only an answer of the documented shape, under its own field names."""
-    if type(result) is not dict or not _fits(result, _shape(kind, params)):
+    if type(result) is not dict or not _fits(result, _shape(kind, params, platform)):
         raise SessionError("INSPECT_INVALID", "The app returned an invalid inspection result.", 4)
     if any(len(row.get("title") or "") > 480 for row in result.get("controllers", ()) if row):
         raise SessionError("INSPECT_INVALID", "The app returned an invalid inspection result.", 4)
     if "views" in result:
-        return {**result, "views": _views(result["views"])}
+        return {**result, "views": _views(result["views"], "px" if platform == "android" else "pt")}
     return result
 
 
@@ -218,7 +221,7 @@ def _pause(worker, seconds):
         time.sleep(min(remaining, 0.1))
 
 
-def control(worker, args):
+def control(worker, args, platform="ios"):
     """Run one inspection in the live session worker, off its main loop."""
     if worker.stream is None:
         raise SessionError("SDK_UNAVAILABLE", "No stream for this session.", 3)
@@ -232,7 +235,8 @@ def control(worker, args):
         remaining = deadline - time.monotonic()
         if remaining <= 0:
             raise SessionError("SDK_NO_RECEIPT", "The app answered too slowly to finish sampling.", 4)
-        samples.append(validate_result(kind, params, worker.stream.inspect(kind, params, min(5, remaining))))
+        answer = worker.stream.inspect(kind, params, min(5, remaining))
+        samples.append(validate_result(kind, params, answer, platform))
     return samples[0] if len(samples) == 1 else {"samples": samples, "summary": summarize(samples)}
 
 

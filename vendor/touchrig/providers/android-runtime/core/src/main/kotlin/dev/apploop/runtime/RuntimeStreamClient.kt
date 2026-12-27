@@ -11,7 +11,10 @@ import java.net.Proxy
 import java.net.Socket
 import java.security.MessageDigest
 import java.security.SecureRandom
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.Executors
 import java.util.concurrent.Semaphore
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
@@ -24,6 +27,10 @@ private const val MAX_FRAME_BYTES = 262_144
 private const val MAX_VIEW_FRAME_BYTES = 655_360
 private const val MAX_QUEUED_STATES = 32
 private const val MAX_PENDING_REQUESTS = 16
+private const val MAX_INSPECT_FRAME_BYTES = 399_999
+private const val MAX_INSPECTIONS = 4
+private const val MAX_QUEUED_REFUSALS = 8
+private const val INSPECT_TIMEOUT_MS = 4_000L
 private const val HEARTBEAT_NANOS = 1_000_000_000L
 private const val HANDSHAKE_TIMEOUT_MS = 10_000
 private val HEX = "0123456789abcdef"
@@ -39,6 +46,12 @@ private fun ByteArray.lowerHex(): String = buildString(size * 2) {
 
 private fun randomId() = ByteArray(16).also(RANDOM::nextBytes).lowerHex()
 private fun String.isLowerHex(length: Int) = this.length == length && all { it in HEX }
+
+private fun daemon(name: String) = { task: Runnable -> Thread(task, name).apply { isDaemon = true } }
+
+// Threads are not capped: a hung read keeps its thread but not its slot.
+private val INSPECTORS by lazy { Executors.newCachedThreadPool(daemon("AppLoopRuntime-inspect")) }
+private val INSPECT_CLOCK by lazy { Executors.newSingleThreadScheduledExecutor(daemon("AppLoopRuntime-inspect-clock")) }
 
 /** One endpoint provisioned by the Debug host. */
 class RuntimeStreamConfig(val port: Int, private val key: String) {
@@ -88,8 +101,10 @@ class RuntimeStreamClient(
     private val onHostClose: () -> Unit = {},
     private val probeDebugger: (() -> String)? = null,
     private val captureViews: (() -> Map<String, Any?>?)? = null,
+    private val inspector: InspectHandler? = null,
 ) : Closeable {
     private val lifecycle = ReentrantLock()
+    private val inspectSlots = Semaphore(MAX_INSPECTIONS)
 
     @Volatile private var closed = false
     @Volatile private var connection: Connection? = null
@@ -193,6 +208,8 @@ class RuntimeStreamClient(
         private val states = ArrayDeque<ByteArray>()
         private val replies = ArrayDeque<ByteArray>()
         private val requestSlots = Semaphore(MAX_PENDING_REQUESTS)
+        private val inspections = ArrayDeque<ByteArray>()
+        private val awaitedInspections = ConcurrentHashMap.newKeySet<String>()
         private var initial: ByteArray? = null
         private var debuggerReply: ByteArray? = null
         private var viewsReply: ByteArray? = null
@@ -213,6 +230,7 @@ class RuntimeStreamClient(
                 viewsReply = null
                 states.clear()
                 replies.clear()
+                inspections.clear()
                 ready.signal()
             }
             try {
@@ -261,6 +279,7 @@ class RuntimeStreamClient(
                 }
                 if (frame["type"] == "androidDebuggerProbe") acceptDebuggerProbe(frame)
                 else if (frame["type"] == "androidViewTree") acceptViewTree(frame)
+                else if (frame["type"] == "inspect") acceptInspect(frame)
                 else acceptRequest(frame)
             }
         }
@@ -379,6 +398,77 @@ class RuntimeStreamClient(
             })
         }
 
+        /** Answered once, by the handler or by the deadline, whichever comes first. */
+        private fun acceptInspect(frame: Map<String, Any?>) {
+            val handler = inspector ?: throw IOException("Inspection is unavailable.")
+            val id = RuntimeKit.validRequestId(frame["id"])
+            val kind = frame["kind"] as? String
+            val params = frame["params"] as? Map<*, *>
+            if (frame.keys != setOf("type", "id", "kind", "params") || id == null || kind == null || params == null) {
+                throw IOException("Invalid inspection request.")
+            }
+            val query = InspectQuery.parse(kind, params)
+                ?: return refuse(encodeError(id, InspectError.arguments().code))
+            if (id in awaitedInspections || !inspectSlots.tryAcquire()) {
+                return refuse(encodeError(id, InspectError.failed().code))
+            }
+            awaitedInspections.add(id)
+            val done = AtomicBoolean()
+            fun answer(bytes: () -> ByteArray) {
+                if (!done.compareAndSet(false, true)) return
+                inspectSlots.release()
+                awaitedInspections.remove(id)
+                if (!stopped) enqueueInspection(bytes())
+            }
+            val deadline = INSPECT_CLOCK.schedule(
+                { answer { encodeError(id, InspectError.failed().code) } }, INSPECT_TIMEOUT_MS, TimeUnit.MILLISECONDS,
+            )
+            fun respond(result: Result<Map<String, Any?>>) {
+                // Encoding happens off whichever thread produced the result.
+                INSPECTORS.execute {
+                    if (done.get()) return@execute
+                    val bytes = encodeInspection(id, kind, result)
+                    deadline.cancel(false)
+                    answer { bytes }
+                }
+            }
+            INSPECTORS.execute {
+                try {
+                    handler.inspect(query, ::respond)
+                } catch (error: Throwable) {
+                    respond(Result.failure(error))
+                }
+            }
+        }
+
+        private fun encodeInspection(id: String, kind: String, result: Result<Map<String, Any?>>): ByteArray = try {
+            var body = result.getOrThrow()
+            var bytes: ByteArray
+            while (true) {
+                val frame = mapOf("type" to "inspection", "id" to id, "kind" to kind, "result" to body)
+                bytes = json.encode(frame).encodeToByteArray()
+                if (bytes.size <= MAX_INSPECT_FRAME_BYTES) break
+                body = InspectContent.shrink(body) ?: throw InspectError.tooLarge()
+            }
+            if (bytes.any { it == 10.toByte() || it == 13.toByte() }) throw InspectError.failed()
+            bytes
+        } catch (error: Throwable) {
+            encodeError(id, (error as? InspectError ?: InspectError.failed()).code)
+        }
+
+        private fun refuse(bytes: ByteArray) {
+            lock.withLock { if (inspections.size >= MAX_QUEUED_REFUSALS) return }
+            enqueueInspection(bytes)
+        }
+
+        private fun enqueueInspection(bytes: ByteArray) {
+            lock.withLock {
+                if (stopped) return
+                inspections.addLast(bytes)
+                ready.signal()
+            }
+        }
+
         private fun encodeError(id: String, code: String) = encode(
             mapOf("type" to "reply", "id" to id, "ok" to false, "error" to mapOf("code" to code)),
         )
@@ -404,7 +494,7 @@ class RuntimeStreamClient(
                     }
                     val (reply, bytes) = lock.withLock {
                         if (!stopped && debuggerReply == null && viewsReply == null &&
-                            replies.isEmpty() && states.isEmpty()
+                            replies.isEmpty() && inspections.isEmpty() && states.isEmpty()
                         ) {
                             ready.awaitNanos(remaining)
                         }
@@ -412,6 +502,7 @@ class RuntimeStreamClient(
                             debuggerReply != null -> false to debuggerReply.also { debuggerReply = null }
                             viewsReply != null -> false to viewsReply.also { viewsReply = null }
                             replies.isNotEmpty() -> true to replies.removeFirst()
+                            inspections.isNotEmpty() -> false to inspections.removeFirst()
                             else -> false to states.removeFirstOrNull()
                         }
                     }

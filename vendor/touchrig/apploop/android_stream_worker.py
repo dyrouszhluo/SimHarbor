@@ -13,6 +13,7 @@ import sys
 import tempfile
 import threading
 import time
+from types import SimpleNamespace
 import zlib
 
 from .android_emulator import Leases
@@ -21,8 +22,9 @@ from .android_stream import _directory, _unavailable
 from .android_wire import adb
 from .core import _atomic_json
 from .extension_api import Fault
+from .inspect_app import control, validate_query
 from .runtime_contract import validate_params
-from .runtime_stream import RuntimeStream
+from .runtime_stream import RuntimeStream, _INSPECT_ERRORS
 from .session_protocol import SESSION_ID, SessionError, failure, invalid, ok, private_directory, read_json
 from .stream_query import query
 from .timeline import Timeline
@@ -74,9 +76,9 @@ def _opted_in(serial, package):
             if pid == ready["pid"]:
                 instance = ready.get("processInstance")
                 known = isinstance(instance, str) and SESSION_ID.fullmatch(instance)
-                debugger, views = (instance if known and type(ready.get(key)) is int and ready[key] == 1 else None
-                                   for key in ("debuggerProbe", "viewTree"))
-                return pid, debugger, views
+                debugger, views, inspect = (instance if known and type(ready.get(key)) is int and ready[key] == 1
+                                            else None for key in ("debuggerProbe", "viewTree", "inspect"))
+                return pid, debugger, views, inspect
         time.sleep(.15)
     raise _unavailable()
 
@@ -116,9 +118,11 @@ def _map(folder, serial, port, package):
 class AndroidRuntimeStream(RuntimeStream):
     """Review-only probe for the matching opted-in Android stream process."""
 
-    def __init__(self, package, probe_instance, *, on_state, on_disconnect=None, views_instance=None):
+    def __init__(self, package, probe_instance, *, on_state, on_disconnect=None, views_instance=None,
+                 inspect_instance=None):
         super().__init__("android", package, on_state=on_state, on_disconnect=on_disconnect)
         self.views_instance = views_instance
+        self.inspect_instance = inspect_instance
         self.probe_instance = probe_instance
         self._debugger_probe = None
         self._debugger_state = None
@@ -134,6 +138,13 @@ class AndroidRuntimeStream(RuntimeStream):
             if self._peer is peer and self._debugger_probe == packet["id"]:
                 self._debugger_state = packet["state"]
                 self._changed.notify_all()
+
+    def inspect(self, kind, params, timeout=5):
+        # Only an SDK that advertised support: an older one disconnects on an unknown frame.
+        with self._changed:
+            if self._instance is not None and self.inspect_instance != self._instance:
+                raise SessionError(*_INSPECT_ERRORS["INVALID_REQUEST"])
+        return super().inspect(kind, params, timeout)
 
     def review_views(self):
         """Ask only an SDK that advertised support: an older one disconnects on an unknown frame."""
@@ -203,8 +214,8 @@ class Worker:
             with conn:
                 conn.settimeout(2)
                 with conn.makefile("rb") as src:
-                    raw = src.readline(32769)
-                if len(raw) > 32768:
+                    raw = src.readline(65537)  # An escaped 4096-character SQL statement fits.
+                if len(raw) > 65536:
                     return
                 doc = json.loads(raw)
                 if not isinstance(doc, dict) or not isinstance(doc.get("token"), str) or not hmac.compare_digest(
@@ -229,6 +240,11 @@ class Worker:
             return {"connected": False}
         if action == "read":
             return query(stream, args)
+        if action == "inspect":
+            validate_query(args)
+            session = SimpleNamespace(stream=stream, exit_error=None,
+                                      cancelled=lambda: self.stop.is_set() or time.time() >= self.expires)
+            return control(session, args, "android")
         if action == "review_state":
             if args.keys() != {"snapshot"} or type(args["snapshot"]) is not bool:
                 raise invalid("snapshot")
@@ -268,10 +284,11 @@ class Worker:
             self._last, self._updated = summary, time.monotonic()
 
     def run(self, parent):
-        self.pid, probe_instance, views_instance = _opted_in(self.serial, self.package)
+        self.pid, probe_instance, views_instance, inspect_instance = _opted_in(self.serial, self.package)
         with Timeline(self.folder) as timeline, socket.socket() as control, AndroidRuntimeStream(
                 self.package, probe_instance, on_state=timeline.observe,
-                on_disconnect=timeline.runtime_disconnected, views_instance=views_instance) as stream:
+                on_disconnect=timeline.runtime_disconnected, views_instance=views_instance,
+                inspect_instance=inspect_instance) as stream:
             self.timeline = timeline
             self.timeline.event("lifecycle", {"state": "starting"})
             control.bind(("127.0.0.1", 0))

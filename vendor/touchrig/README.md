@@ -8,19 +8,19 @@ TouchRig 在 macOS 上运行，目前支持 iOS 模拟器和 Android，[Chrome �
 
 | Agent 想知道 | 用什么 | iOS 模拟器 | Android |
 | --- | --- | :---: | :---: |
-| 内存、CPU、线程、发热 | `session inspect SID process` | ✓ | 计划中 |
-| 当前页面、控制器层级、视图树 | `session inspect SID screen` | ✓ | 仅控件树 |
-| UserDefaults、沙盒文件、缓存 | `session inspect SID storage` | ✓ | 计划中 |
-| 数据库的表和内容 | `session inspect SID database` | ✓ 只读 SQL | 计划中 |
-| 网络请求、响应、耗时、错误 | `session inspect SID network` | ✓ | 计划中 |
-| 推送权限、收到的推送 | `session inspect SID push`，发送用 `session push` | ✓ | 计划中 |
+| 内存、CPU、线程、发热 | `session inspect SID process` | ✓ | ✓ |
+| 当前页面、控制器层级、视图树 | `session inspect SID screen` | ✓ | ✓ |
+| UserDefaults、沙盒文件、缓存 | `session inspect SID storage` | ✓ | ✓ |
+| 数据库的表和内容 | `session inspect SID database` | ✓ 只读 SQL | ✓ 只读 SQL |
+| 网络请求、响应、耗时、错误 | `session inspect SID network` | ✓ | ✓ 需 OkHttp |
+| 推送权限、收到的推送 | `session inspect SID push`，发送用 `session push` | ✓ | 只读，不能发送 |
 | 登录态、路由等业务状态 | `session stream`、`android stream` | ✓ | ✓ |
 | 断点、调用栈、局部变量 | `session debug`（LLDB） | ✓ | — |
 | 动画每一帧的位置 | `session watch`、`motion run` | ✓ | — |
 | 崩溃、ANR 和崩溃前的日志 | `fault list`、`android diagnostics` | ✓ | ✓ |
 | 出故障前发生了什么 | `session timeline`、`android timeline` | ✓ | ✓ |
 
-命令都以 `bin/apploop` 开头，`SID` 是会话 ID。每一项都有对应的 MCP 工具，见[功能清单](docs/features.md)。
+命令都以 `bin/apploop` 开头，`SID` 是会话 ID。Android 读取状态用 `android inspect --kind process`，类别名相同，见[状态读取](docs/inspect.md#android)。每一项都有对应的 MCP 工具，见[功能清单](docs/features.md)。
 
 ## 怎么工作
 
@@ -121,7 +121,7 @@ bin/apploop --project "$PROJECT" integrate apply --digest "$PLAN_DIGEST"
 | 平台 | 状态 |
 | --- | --- |
 | iOS 模拟器 | 主要支持平台，上面的能力都可用 |
-| Android | 构建、模拟器、UI 操作、业务状态、Mock、崩溃与 ANR 可用；进程、存储、数据库、网络读取和断点调试还没有 |
+| Android | 构建、模拟器、UI 操作、运行时状态读取、Mock、崩溃与 ANR 可用；断点调试、动画观测和发送测试推送还没有 |
 | iOS 真机 | 只有安装、启停和运行测试计划，没有 SDK 通道 |
 | Chrome | 计划中，尚无实现 |
 | 鸿蒙 | 计划中，尚无实现 |
@@ -131,7 +131,7 @@ SDK 与主机之间的读取协议不绑定平台，新平台实现同一组消�
 ## 安全边界
 
 - SDK 只进 Debug 包，Release 编译时整体排除。通道只在本机回环地址上，每次会话使用新密钥。
-- 数据库只读。不读取 Keychain。脱敏按字段名判断，写在普通字段里的敏感内容仍可能被读到，请使用测试账号。
+- 数据库只读。不读取 Keychain 和 Keystore。脱敏按字段名判断，写在普通字段里的敏感内容仍可能被读到，请使用测试账号。
 - 读取画面、使用 Mac 的相机和麦克风、操作已有设备，都需要你逐次授权。
 - 构建会执行项目自己的脚本，只对可信的源码使用。
 

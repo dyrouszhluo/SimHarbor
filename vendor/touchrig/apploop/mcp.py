@@ -156,7 +156,8 @@ class MCPServer:
         if not isinstance(payload, dict):
             payload = {"result": payload}
 
-        is_error = bool(payload.get("error")) or payload.get("ok") is False
+        # An answer can carry data named "error", such as why an inspected request failed.
+        is_error = payload.get("ok") is False or bool(payload.get("error")) and payload.get("ok") is not True
         image = None
         mime_type = _IMAGE_TOOLS.get(name)
         if name in ("apploop_review_image", "apploop_review_freeze") and not is_error:

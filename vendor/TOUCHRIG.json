@@ -2,7 +2,7 @@
   "source": "https://github.com/dyrouszhluo/TouchRig",
   "license": "MIT",
   "baseVersion": "3.5.0",
-  "commit": "b86db88cd906698812f06243b63e58d94536670a",
+  "commit": "32f909baa0d5f7a29accf77b2e7781156853d315",
   "paths": [
     "LICENSE",
     "README.md",
@@ -22,7 +22,7 @@
     "docs"
   ],
   "snapshot": {
-    "files": 563,
-    "sha256": "94b819938818af5ad3a666b6b829b3e8fd7877e0b4672f1c9c4d111dde346cc7"
+    "files": 576,
+    "sha256": "3a65c766c2700b1ce9c442e3eaa3fac7eb7d0030864f33248c6887e4755fbbd7"
   }
 }

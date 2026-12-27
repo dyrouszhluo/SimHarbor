@@ -54,7 +54,7 @@ internal class ViewTreeCapture(context: Context) : Application.ActivityLifecycle
     override fun onActivityDestroyed(activity: Activity) = Unit
 
     /** Call on the main thread. Returns null when there is no attached window. */
-    fun capture(): Map<String, Any?>? {
+    fun capture(maxCost: Int = MAX_COST): Map<String, Any?>? {
         // WindowInspector also reports dialogs and popups. Older releases only offer the Activity window.
         val roots = if (Build.VERSION.SDK_INT >= 29) {
             WindowInspector.getGlobalWindowViews()
@@ -68,7 +68,7 @@ internal class ViewTreeCapture(context: Context) : Application.ActivityLifecycle
         val size = Point()
         @Suppress("DEPRECATION")
         display.getRealSize(size)
-        val walk = Walk(size.x, size.y)
+        val walk = Walk(size.x, size.y, maxCost)
         for (root in roots) walk.visit(root, null, 0, null)
         if (walk.nodes.isEmpty()) return null
         return mapOf(
@@ -77,7 +77,7 @@ internal class ViewTreeCapture(context: Context) : Application.ActivityLifecycle
         )
     }
 
-    private class Walk(private val width: Int, private val height: Int) {
+    private class Walk(private val width: Int, private val height: Int, private val maxCost: Int) {
         val nodes = ArrayList<Map<String, Any?>>()
         var truncated = false
         private var cost = 0
@@ -114,7 +114,7 @@ internal class ViewTreeCapture(context: Context) : Application.ActivityLifecycle
                 )
                 if (!sensitive) describe(view, node, owner)
                 cost += 120 + node.values.sumOf { weight(it) }
-                if (cost > MAX_COST) {
+                if (cost > maxCost) {
                     truncated = true
                     full = true
                     return
@@ -160,7 +160,7 @@ internal class ViewTreeCapture(context: Context) : Application.ActivityLifecycle
         }
     }
 
-    private companion object {
+    internal companion object {
         fun activityOf(context: Context?): Activity? {
             var current = context
             while (current is ContextWrapper) {

@@ -4,13 +4,13 @@ import json
 import math
 import re
 
-from . import (android, android_build, android_diagnostics, android_sdk, android_stream, conditions, diag, integrate,
-               inventory, journey, mac_runner, motion_checks, physical, physical_tests, pool, review, trace_tools)
+from . import (android, android_build, android_diagnostics, android_inspect, android_sdk, android_stream, conditions,
+               diag, integrate, inventory, journey, mac_runner, motion_checks, physical, physical_tests, pool, review, trace_tools)
 from .extension_api import Fault
 from .session_protocol import SessionError, private_directory
 
-PROVIDERS = (android, android_build, android_diagnostics, android_sdk, android_stream, trace_tools, conditions, physical, physical_tests,
-             inventory, journey, motion_checks, pool, mac_runner, review, diag, integrate)
+PROVIDERS = (android, android_build, android_diagnostics, android_sdk, android_stream, android_inspect, trace_tools, conditions, physical,
+             physical_tests, inventory, journey, motion_checks, pool, mac_runner, review, diag, integrate)
 TOOLS = [entry for module in PROVIDERS for entry in module.TOOLS]
 _BY_NAME = {entry["name"]: (module, entry["inputSchema"])
             for module in PROVIDERS for entry in module.TOOLS}

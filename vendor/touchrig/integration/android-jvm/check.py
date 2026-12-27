@@ -70,8 +70,9 @@ def check(root, worker):
         call("perform", {"name": "login", "args": {"alias": "demo-a"}})
         expired = call("perform", {"name": "expire"})
         assert expired["login"] == {"status": "expired", "alias": "demo-a"}
+        # Log numbers keep rising across resets.
         assert expired["logs"][-1] == {
-            "sequence": 2, "event": "auth.changed", "level": "warning", "fields": {"status": "expired"},
+            "sequence": expired["logs"][-2]["sequence"] + 1, "event": "auth.changed", "level": "warning", "fields": {"status": "expired"},
         }
         try:
             call("perform", {"name": "switch-account", "args": {"alias": "unregistered"}})

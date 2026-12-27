@@ -12,10 +12,10 @@ import java.util.concurrent.TimeUnit
 import javax.crypto.Mac
 import javax.crypto.spec.SecretKeySpec
 
-private const val APP_ID = "dev.apploop.fixture"
-private const val PID = 123
+internal const val APP_ID = "dev.apploop.fixture"
+internal const val PID = 123
 private const val SERVER_NONCE = "abcdef0123456789abcdef0123456789"
-private const val SESSION_SECRET =
+internal const val SESSION_SECRET =
     "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
 
 fun testRuntimeStream() {
@@ -175,7 +175,7 @@ fun testRuntimeStream() {
     dispatcher.shutdownNow()
 }
 
-private class Peer(private val socket: Socket, private val json: TestJson) : AutoCloseable {
+internal class Peer(private val socket: Socket, private val json: TestJson) : AutoCloseable {
     private val reader: BufferedReader = socket.getInputStream().bufferedReader()
     private val writer = socket.getOutputStream().bufferedWriter()
 
@@ -233,7 +233,7 @@ private class Peer(private val socket: Socket, private val json: TestJson) : Aut
     override fun close() = socket.close()
 }
 
-private fun field(frame: String, field: String): String =
+internal fun field(frame: String, field: String): String =
     Regex("\"$field\":\"([^\"]*)\"").find(frame)?.groupValues?.get(1)
         ?: error("Missing RuntimeKit frame field $field.")
 
@@ -243,7 +243,7 @@ private fun hmac(message: String): String = Mac.getInstance("HmacSHA256").run {
 }
 
 /** Fixture codec for exercising actual TCP framing without an Android JSON dependency. */
-private class TestJson : RuntimeStreamJson {
+internal class TestJson : RuntimeStreamJson {
     private val inbound = ConcurrentHashMap<String, Map<String, Any?>>()
 
     fun fixture(frame: Map<String, Any?>): String = encode(frame).also { inbound[it] = frame }

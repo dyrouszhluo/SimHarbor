@@ -13,6 +13,14 @@ from .extension_api import Fault
 
 _MODULES = {"diag": "touchrig-diag", "runtime": "touchrig-runtime"}
 _APP_CLASS = "TouchRigApplication"
+# The only runtime source that needs OkHttp; vendored just for apps that already use it.
+_OKHTTP_SOURCE = "OkHttpCapture.kt"
+_OKHTTP = 'compileOnly("com.squareup.okhttp3:okhttp:4.12.0")'
+_OKHTTP_NOTE = ("Network reading: add the interceptor to your OkHttpClient from the debug source set, for example "
+                "in src/debug `fun OkHttpClient.Builder.capture() = addInterceptor("
+                "dev.apploop.runtime.android.NetworkCapture.okHttpInterceptor())`, with `= this` in src/release.")
+_NO_OKHTTP_NOTE = ("Network reading needs OkHttp (not found in the build files, so no interceptor was added) "
+                   "or calls to dev.apploop.runtime.NetworkLog from your HTTP client.")
 
 _PROVIDER = """package dev.apploop.runtime.android
 
@@ -87,12 +95,14 @@ def _build_file(namespace, compile_sdk, min_sdk, dependencies):
             + dependencies)
 
 
-def kit_files(kits, compile_sdk):
+def kit_files(kits, compile_sdk, okhttp=False):
     """Vendored modules: path relative to TouchRigKits to bytes."""
     files = {}
 
     def tree(prefix, source):
         for path in sorted(source.rglob("*")):
+            if path.name == _OKHTTP_SOURCE and not okhttp:
+                continue
             if path.is_file() and path.suffix in (".kt", ".java"):
                 files[f"{prefix}/{path.relative_to(source).as_posix()}"] = path.read_bytes()
 
@@ -114,7 +124,9 @@ def kit_files(kits, compile_sdk):
         tree("runtime/src/main/kotlin", source / "core/src/main/kotlin")
         files["runtime/src/main/kotlin/dev/apploop/runtime/android/TouchRigRuntime.kt"] = _PROVIDER.encode()
         files["runtime/src/main/AndroidManifest.xml"] = _RUNTIME_MANIFEST.encode()
-        files["runtime/build.gradle.kts"] = _build_file("dev.apploop.runtime.android", compile_sdk, 26, "").encode()
+        dependencies = f"\ndependencies {{\n    {_OKHTTP}\n}}\n" if okhttp else ""
+        files["runtime/build.gradle.kts"] = _build_file("dev.apploop.runtime.android", compile_sdk, 26,
+                                                        dependencies).encode()
     return files
 
 
@@ -170,6 +182,16 @@ def app_modules(root, base):
         if "com.android.application" in _plugins(text, aliases) and "apply false" not in text:
             found.append(base)
     return found
+
+
+def _uses_okhttp(root, base):
+    """Whether any build file or the version catalog names OkHttp or Retrofit, which brings it."""
+    scripts = [_script(here, name) for here, _, _ in common.walk(base, 4) for name in ("build", "settings")]
+    texts = [_code(common.read_text(root, common.relative(root, s))) for s in scripts if s]
+    catalog = base / "gradle" / "libs.versions.toml"
+    if catalog.is_file():
+        texts.append(re.sub(r"(?m)^\s*#.*$", "", common.read_text(root, common.relative(root, catalog))))
+    return bool(re.search(r"okhttp|retrofit", "\n".join(texts), re.I))
 
 
 def _module_name(base, folder):
@@ -377,7 +399,11 @@ def plan(root, kits, module=None):
     if "mavenCentral" not in settings_text + top_text:
         result.notes.append("Add mavenCentral() to the repositories; the diagnostics kit needs ACRA from it.")
 
-    for path, content in kit_files(kits, compile_sdk).items():
+    okhttp = "runtime" in kits and _uses_okhttp(root, base)
+    if "runtime" in kits:
+        result.notes.append(_OKHTTP_NOTE if okhttp else _NO_OKHTTP_NOTE)
+
+    for path, content in kit_files(kits, compile_sdk, okhttp).items():
         result.creates[(base.relative_to(root) / common.KITS_DIR / path).as_posix()] = content
 
     lines = ["    " + ("implementation" if kit == "diag" else "debugImplementation")

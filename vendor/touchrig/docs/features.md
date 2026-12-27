@@ -39,11 +39,11 @@
 
 ## 运行状态与 Mock
 
-需要应用接入 RuntimeKit（只进 Debug）。`session inspect` 直接读取应用状态；其余只能看到和操作应用主动注册的内容。
+需要应用接入 RuntimeKit（只进 Debug）。`session inspect` 和 `android inspect` 直接读取应用状态；其余只能看到和操作应用主动注册的内容。
 
 | 能力 | 做什么 | CLI | MCP | 平台 | 文档 |
 | --- | --- | --- | --- | --- | --- |
-| 应用状态读取（3.5.0 之后新增） | 读内存、CPU、页面、存储、数据库、网络、推送状态，自动脱敏 | `session inspect` | `session_inspect` | 模 | [状态读取](inspect.md) |
+| 应用状态读取（3.5.0 之后新增） | 读内存、CPU、页面、存储、数据库、网络、推送状态，自动脱敏 | `session inspect`、`android inspect` | `session_inspect` `android_inspect` | 模 安 | [状态读取](inspect.md) |
 | 发送推送（3.5.0 之后新增） | 向模拟器中的 App 发送测试推送 | `session push` | `session_push` | 模 | [状态读取](inspect.md) |
 | 状态查询与操作 | 读登录、路由、存储、日志；执行测试动作、设网络 Mock、重置 | `session runtime`、`android runtime` | `session_runtime` `android_runtime` | 模 安 | [Swift](../providers/runtime-kit/README.md) · [Kotlin](../providers/android-runtime/README.md) |
 | 实时状态 | 快照、变化、等待某个业务条件 | `session stream`、`android stream` | `session_stream` `android_stream` | 模 安 | [实时状态](runtime-stream.md) |
@@ -144,7 +144,8 @@
 | DiagKit 收集 | ✓ | — | ✓ debuggable 包 |
 | 圈选评论 | ✓ | — | △ 仅项目租用的模拟器 |
 | 相机、麦克风、Pencil、相册、GATT 模拟 | ✓ | — | — |
-| 应用状态读取、推送 | ✓ | — | — |
+| 应用状态读取 | ✓ | — | ✓ |
+| 发送推送 | ✓ | — | — |
 | 动画观测与检查 | ✓ | — | — |
 
 ## 限制与缺口

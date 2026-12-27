@@ -6,6 +6,10 @@ import android.content.pm.ApplicationInfo
 import android.os.Handler
 import android.os.Looper
 import android.os.Process
+import android.os.SystemClock
+import dev.apploop.runtime.NetworkLog
+import dev.apploop.runtime.PushLog
+import dev.apploop.runtime.RuntimeClock
 import dev.apploop.runtime.RuntimeKit
 import dev.apploop.runtime.RuntimeStreamClient
 import dev.apploop.runtime.RuntimeStreamConfig
@@ -30,6 +34,7 @@ class AndroidRuntimeBridge private constructor(
     private val runtime: RuntimeKit,
     private val debuggerEvidence: DebuggerEvidence,
     private val views: ViewTreeCapture,
+    private val context: Context,
 ) {
     companion object {
         const val EXTRA_APPLOOP_RUNTIME: String = "apploopRuntime"
@@ -41,6 +46,14 @@ class AndroidRuntimeBridge private constructor(
         private var pendingResponse: Pair<String, ByteArray>? = null
         private var streamConfiguration: RuntimeStreamConfig? = null
         private var activeBridge: AndroidRuntimeBridge? = null
+
+        /**
+         * Keep a received push payload for `inspect push`: the newest 50, redacted. Safe from any thread;
+         * does nothing unless a bridge is active.
+         */
+        fun recordPush(data: Map<String, Any?>) {
+            if (NetworkLog.recording) PushLog.record(data)
+        }
 
         fun isOptedIn(intent: Intent?): Boolean {
             return intent?.getBooleanExtra(EXTRA_APPLOOP_RUNTIME, false) == true
@@ -59,12 +72,16 @@ class AndroidRuntimeBridge private constructor(
             if (!debuggable || !isOptedIn(intent)) return null
             val dir = File(context.applicationContext.filesDir, DIRECTORY_NAME)
             val views = ViewTreeCapture(context)
-            val bridge = AndroidRuntimeBridge(dir, context.packageName, runtime, debuggerEvidence, views)
+            ActivityTracker.start(context)
+            val bridge = AndroidRuntimeBridge(
+                dir, context.packageName, runtime, debuggerEvidence, views, context.applicationContext,
+            )
             bridge.start()
             return bridge
         }
     }
 
+    private val inspector by lazy { AppInspector(context, views) }
     private val requestFile = File(directory, "request.json")
     private val responseFile = File(directory, "response.json")
     private val readyFile = File(directory, "ready.json")
@@ -101,6 +118,7 @@ class AndroidRuntimeBridge private constructor(
             .put("pid", Process.myPid())
             .put("debuggerProbe", 1)
             .put("viewTree", 1)
+            .put("inspect", 1)
             .put("processInstance", process.instance)
             .toString()
             .encodeToByteArray()
@@ -108,6 +126,8 @@ class AndroidRuntimeBridge private constructor(
         running = true
         activeBridge = this
         views.open()
+        RuntimeClock.sinceStartMs = { SystemClock.elapsedRealtime() - Process.getStartElapsedRealtime() }
+        NetworkLog.recording = true
         claimedStreamFile.delete()
         runtime.setPublishListener { stream?.publish() }
         pollOnce()
@@ -119,6 +139,7 @@ class AndroidRuntimeBridge private constructor(
     fun stop(retainStreamConfiguration: Boolean = false) {
         if (!running) return
         running = false
+        NetworkLog.recording = false
         views.close()
         handler.removeCallbacks(pollRunnable)
         runtime.setPublishListener(null)
@@ -186,7 +207,8 @@ class AndroidRuntimeBridge private constructor(
             json = AndroidRuntimeJson,
             dispatch = { handler.post(it) },
             probeDebugger = debuggerEvidence::sample,
-            captureViews = views::capture,
+            captureViews = { views.capture() },
+            inspector = inspector,
             onHostClose = {
                 if (streamConfiguration === configuration) {
                     activeBridge?.stream?.close()

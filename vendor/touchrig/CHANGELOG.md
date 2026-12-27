@@ -5,8 +5,10 @@
 ### 读取运行时状态
 
 - 新增 `session inspect`（MCP `apploop_session_inspect`），读取 iOS 模拟器 Debug 应用的内存、CPU、页面、存储、SQLite 数据库、网络请求和推送状态。敏感字段在离开应用前脱敏，数据库只读。
+- 新增 `android inspect`（MCP `apploop_android_inspect`），在 Android Debug 应用上读取同样六类状态。网络请求需要给 OkHttp 添加 `NetworkCapture.okHttpInterceptor()`。旧版 Android RuntimeKit 会得到更新提示，连接不受影响。
 - 新增 `session push`（MCP `apploop_session_push`），向模拟器中的应用发送测试推送。
-- RuntimeKit 增加 `captureNetwork()` 和 `recordPush(_:)`。见[状态读取](docs/inspect.md)。
+- iOS RuntimeKit 增加 `captureNetwork()` 和 `recordPush(_:)`。见[状态读取](docs/inspect.md)。
+- 修复 MCP 在读取失败请求的详情时，把这次读取本身标为失败。
 
 ### 动画检查
 

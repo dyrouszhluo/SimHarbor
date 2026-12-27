@@ -10,6 +10,11 @@ fun main() {
     testEnvelopeValidation()
     testActionTraceAndTypedObservations()
     testRuntimeStream()
+    testRedaction()
+    testSqlGuard()
+    testNetworkLog()
+    testInspectFiles()
+    testInspectFrames()
     println("RuntimeKitTestMain: all checks passed.")
 }
 

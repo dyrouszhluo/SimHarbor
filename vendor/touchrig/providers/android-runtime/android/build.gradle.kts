@@ -23,4 +23,5 @@ android {
 
 dependencies {
     api(project(":core"))
+    compileOnly("com.squareup.okhttp3:okhttp:4.12.0")
 }

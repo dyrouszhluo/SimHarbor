@@ -1,7 +1,7 @@
 # AppLoop Android Lab (`dev.apploop.androidlab`)
 
 Debug-only sample Android app consuming `providers/android-runtime` in `src/debug` only.
-Release builds compile against a no-op stub (`src/release`). The RuntimeKit dependency and the Internet permission for its loopback socket are declared only in Debug.
+Release builds compile against a no-op stub (`src/release`). The RuntimeKit and OkHttp dependencies, the Internet and notification permissions, and cleartext to `127.0.0.1` are declared only in Debug.
 
 ## Recreating the Activity
 
@@ -16,7 +16,7 @@ The optional Android smoke test changes display density on its own disposable em
 - Android Gradle Plugin 8.7.3
 - Kotlin 2.0.21
 - Android SDK `compileSdk = 35`, `minSdk = 26`, `targetSdk = 35`
-- No third-party dependencies (Kotlin stdlib + Android platform + `org.json` only)
+- Release has no third-party dependencies (Kotlin stdlib + Android platform + `org.json` only); Debug adds OkHttp 4.12.0
 
 ## Build Commands
 
@@ -88,9 +88,22 @@ AppLoop sessions use the live stream by enrolling the opted-in Debug app through
   - `{"name":"logout"}`
   - `{"name":"expire"}`
   - `{"name":"route","args":{"route":"profile"}}` (`home` | `profile` | `settings`)
+  - `{"name":"seed-inspect"}`
+  - `{"name":"send-request","args":{"target":"refused"}}` (`refused` | `example`)
+  - `{"name":"hang"}`
+  - `{"name":"notify"}`
 - `mock`:
   - `{"endpoint":"profile","outcome":"success"}` (`success` | `timeout` | `http-500` | `clear`)
 - `reset`: `params: {}`
+
+### Inspection data
+
+The last four actions give [`android inspect`](../../providers/android-runtime/README.md#inspection) synthetic data to read:
+
+- `seed-inspect` writes SharedPreferences `lab` (`greeting`, `authToken`), `files/lab.json` and `databases/lab.db` (tables `notes` and `accounts`, view `account_view`).
+- `send-request` sends through OkHttp with the interceptor: `refused` is `http://127.0.0.1:9/lab?token=abc`, `example` is `https://example.com/`.
+- `hang` blocks the main thread for 20 s.
+- `notify` records a push payload and posts a notification. On Android 13 or later, first run `adb shell pm grant dev.apploop.androidlab android.permission.POST_NOTIFICATIONS`.
 
 ## UI Resource IDs
 

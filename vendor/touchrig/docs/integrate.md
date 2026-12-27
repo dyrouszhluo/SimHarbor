@@ -18,6 +18,7 @@ bin/apploop --project "$P" integrate remove --digest <planDigest>
 
 - `apply` 要带与 `plan` 相同的 `--kit`、`--platform`、`--target`、`--module`。文件有变化就拒绝；任何一步失败都整体回滚。
 - 要改的文件在 git 中有未提交改动时拒绝，确认后可加 `--allow-dirty`。
+- Android 的构建文件提到 OkHttp 或 Retrofit 时，会一并带上网络拦截器，还需要[加一行代码](inspect.md#android)才能读取网络请求。
 - 多个 App target 用 `--target`，多个 app 模块用 `--module`，iOS 和 Android 并存用 `--platform`。
 - MCP 同名工具：`apploop_integrate_plan/apply/status/remove`（`all`、`ios`、`android` profile）。
 - 回执在 `.touchrig/integrate.json`（含被改文件的原始内容），移除前请保留。

@@ -54,5 +54,5 @@ Swift 可传 `.httpStatus(status)`、`.transportFailure` 或 `.cancelled`。Kotl
 ## 验证
 
 - Swift 在仓库根目录运行 `providers/runtime-kit/test.sh`，验证文件桥接、回环流及 Release 排除。
-- Kotlin 在 `providers/android-runtime` 下运行 `gradle :core:runRuntimeKitTests`，使用 JVM 和本机回环连接。
+- Kotlin 在 `providers/android-runtime` 下运行 `gradle :core:runRuntimeKitTests`，使用 JVM 和本机回环连接。`:core:runOkHttpCaptureTests` 检查 OkHttp 拦截器，可用 `-PokhttpRuntime=3.12.13` 换版本。
 - 宿主在仓库根目录运行 `python3 -m unittest tests.test_runtime_stream`，验证日志投影和可选 `traceId`。

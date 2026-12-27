@@ -37,4 +37,5 @@ android {
 
 dependencies {
     debugImplementation(project(":android"))
+    debugImplementation("com.squareup.okhttp3:okhttp:4.12.0")
 }

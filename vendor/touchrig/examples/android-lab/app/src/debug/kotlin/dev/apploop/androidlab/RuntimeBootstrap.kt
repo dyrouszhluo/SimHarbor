@@ -16,7 +16,8 @@ class RuntimeBootstrap {
             return
         }
         if (bridge == null) {
-            bridge = AndroidRuntimeBridge.startIfOptedIn(context, intent, createLabRuntime(model))
+            val kit = createLabRuntime(model).also { registerInspectActions(it, context) }
+            bridge = AndroidRuntimeBridge.startIfOptedIn(context, intent, kit)
         }
     }
 

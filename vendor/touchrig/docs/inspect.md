@@ -1,10 +1,12 @@
 # 读取运行时状态（inspect）
 
-`session inspect` 让 Agent 直接读取正在运行的 App：内存和 CPU、页面、存储、数据库、网络、推送。App 内由 RuntimeKit 采集和脱敏，Mac 端校验后返回 JSON。读取不改变应用状态。
+`session inspect`（iOS）和 `android inspect`（Android）让 Agent 直接读取正在运行的 App：内存和 CPU、页面、存储、数据库、网络、推送。App 内由 RuntimeKit 采集和脱敏，Mac 端校验后返回 JSON。读取不改变应用状态。
 
-仅支持 iOS 模拟器的 Debug 应用，App 需要[集成 RuntimeKit](integrate.md)。Android、Chrome 和鸿蒙尚未实现。
+支持 iOS 模拟器和 Android 的 Debug 应用，App 需要[集成 RuntimeKit](integrate.md)。Chrome 和鸿蒙尚未实现。
 
 ## 用法
+
+下面以 iOS 为例，Android 的写法和差异见 [Android](#android)。
 
 ```sh
 bin/apploop --json session inspect "$SID" process --samples 5 --interval-ms 500
@@ -48,7 +50,7 @@ bin/apploop --json session push "$SID" --payload '{"aps":{"alert":{"title":"标�
 
 App 在收到推送的回调里调用 `recordPush(userInfo)`，内容才会出现在 `received` 中。
 
-## 真实输出
+## 真实输出（iOS）
 
 以下来自 iPhone 模拟器上的 Input Lab，只摘关键字段。
 
@@ -68,7 +70,56 @@ $ inspect network
 #2 GET https://example.com/                     200     915 ms  text/html  577 B
 ```
 
-## 网络采集
+## Android
+
+先连接 App 的状态流，再读取。类别用 `--kind` 指定，其余选项与上文相同。
+
+```sh
+TARGET=(--serial "$SERIAL" --lease-id "$LEASE")
+bin/apploop --json android start "${TARGET[@]}" --component com.example.app/.MainActivity --stream
+bin/apploop --json android inspect "${TARGET[@]}" --package com.example.app --kind process
+bin/apploop --json android inspect "${TARGET[@]}" --package com.example.app --kind database --path databases/app.db --sql "SELECT id, title FROM notes LIMIT 20"
+```
+
+读取已有设备或模拟器时，用 `--allow-device` 代替 `--lease-id`。MCP 工具是 `apploop_android_inspect`。没有连接时返回 `ANDROID_STREAM_UNAVAILABLE`，读取不会自动建立连接。
+
+| 类别 | 与 iOS 的差别 |
+| --- | --- |
+| `process` | `footprintBytes` 是 PSS，另有 `javaHeapBytes` 和 `nativeHeapBytes`；没有内存峰值 |
+| `screen` | `controllers` 是 Activity 和 Fragment，尺寸单位是像素 |
+| `storage` | 键写成 `<SharedPreferences 文件名>/<键>`；路径相对应用数据目录，如 `files/a.json`；返回 `cacheBytes`，没有 Cookie 数量 |
+| `database` | 敏感列用临时视图遮住，查询带敏感列的表时不能选 `rowid`；不能写 `main.` 前缀 |
+| `network` | 需要 App 添加 OkHttp 拦截器，见下文 |
+| `push` | 读通知权限和已显示的通知；`registered`、`pending` 始终为 `null`；不支持发送测试推送 |
+
+**网络**：Android 没有统一的拦截入口。在 Debug 源码集加一个扩展函数，在 Release 源码集返回原对象，然后在创建 `OkHttpClient` 时调用：
+
+```kotlin
+// src/debug
+fun OkHttpClient.Builder.capture() = addInterceptor(dev.apploop.runtime.android.NetworkCapture.okHttpInterceptor())
+// src/release
+fun OkHttpClient.Builder.capture() = this
+```
+
+支持 OkHttp 3.12 及以上。`enabled: false` 表示 App 还没有添加拦截器。`HttpURLConnection`、WebView 和 WebSocket 不采集；其他网络库可以调用 `NetworkLog.begin(...)` 自行上报。
+
+**推送**：收到推送时在 Debug 源码集调用 `AndroidRuntimeBridge.recordPush(...)`，内容才会出现在 `received` 中。
+
+以下来自 Android 模拟器上的 Android Lab，只摘关键字段：
+
+```text
+$ --kind process
+memory: {"footprintBytes": 38615040, "residentBytes": 160292864, "javaHeapBytes": 5495056, "nativeHeapBytes": 17483648}
+
+$ --kind database --path databases/lab.db --sql "select * from accounts"
+columns: ["id", "name", "authToken"]   rows: [[1, "Demo", "[REDACTED]"]]
+
+$ --kind network
+#1 GET http://127.0.0.1:9/lab?token=[REDACTED]  failed  20 ms    ConnectException: Failed to connect to /127.0.0.1:9
+#2 GET https://example.com/                     200     1210 ms  text/html  577 B
+```
+
+## 网络采集（iOS）
 
 `integrate` 生成的启动代码会自动开启。手动接入时，在 `startIfEnabled()` 和创建 `URLSession` 之前调用 `captureNetwork()`。
 
@@ -80,6 +131,6 @@ $ inspect network
 
 - 名称里含 `password`、`token`、`secret`、`cookie`、`authorization` 等字样的字段，在离开 App 前替换为 `[REDACTED]`。脱敏只看名称，放在普通字段或纯文本里的敏感内容不会被识别，请使用测试账号。
 - 数据库以只读方式打开，只接受一条查询语句，最多运行 1 秒。写入、附加数据库和修改设置都会被拒绝。
-- 只能读取 Documents、Library 和 tmp 下的文件，不能通过 `..` 或符号链接越界。Keychain 从不读取。
+- 只能读取应用自己的数据目录，不能通过 `..` 或符号链接越界。Keychain 和 Android Keystore 从不读取。
 
-常见错误：`INSPECT_UNAVAILABLE` 表示 App 里的 RuntimeKit 太旧，需要更新并重新构建；`INSPECT_TOO_LARGE` 表示要缩小读取范围。完整字段和限制见 [RuntimeKit 说明](../providers/runtime-kit/README.md#应用内检查inspect)。
+常见错误：`INSPECT_UNAVAILABLE` 表示 App 里的 RuntimeKit 太旧，需要更新并重新构建；`INSPECT_TOO_LARGE` 表示要缩小读取范围。完整字段和限制见 [iOS](../providers/runtime-kit/README.md#应用内检查inspect) 和 [Android](../providers/android-runtime/README.md#inspection) 的 RuntimeKit 说明。
