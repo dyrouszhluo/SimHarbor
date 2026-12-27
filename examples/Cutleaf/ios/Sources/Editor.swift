@@ -81,6 +81,7 @@ final class Editor: ObservableObject {
 
     #if DEBUG && targetEnvironment(simulator)
     private let runtime = RuntimeKit()
+    let motionLab = ProcessInfo.processInfo.environment["APPLOOP_RUNTIME"] == "1" ? MotionLab() : nil
     #endif
 
     init() {
@@ -124,7 +125,11 @@ final class Editor: ObservableObject {
         for (key, read) in fields {
             runtime.observeStorage(key, as: .integer) { [weak self] in self.map { .integer(read($0)) } }
         }
-        runtime.registerReset { [weak self] in self?.reset() }
+        motionLab?.register(in: runtime)
+        runtime.registerReset { [weak self] in
+            self?.motionLab?.reset()
+            self?.reset()
+        }
         runtime.captureNetwork()
         do { try runtime.startIfEnabled() } catch { print(error.localizedDescription) }
         #endif

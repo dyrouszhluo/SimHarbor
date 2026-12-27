@@ -162,7 +162,10 @@ def relay(session, port, token, local=None):
 
 def serve(session, port, docker=False, *, local=None):
     if local and docker:
-        require(not local.codex and (local.android or local.movie), "explicit device pair or fixed movie only")
+        require(
+            not local.codex and (local.android or local.movie or local.motion),
+            "paired devices, fixed movie or Debug animation tools only",
+        )
     if local and local.android is not None:
         from .pairing import PairedSession
 
@@ -178,6 +181,9 @@ def serve(session, port, docker=False, *, local=None):
             server.serve_forever()
     except KeyboardInterrupt:
         return 0
+    finally:
+        if local and getattr(local, "motion", None):
+            local.motion.screens.close()
 
 
 if __name__ == "__main__":

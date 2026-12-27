@@ -115,7 +115,17 @@ def invoke(state, op, args):
         stored = op == "touchrig.watch" and checked["operation"] in watch_store.READS
         if not stored and op != "touchrig.timeline":
             runtime.target(state)
+        if op == "touchrig.watch" and checked["operation"] == "start":
+            from .watch_session import start_interval
+
+            interval = start_interval.get()
+            if interval is not None:
+                before = time.monotonic()
+        else:
+            interval = None
         reply = rpc(state, "touchrig", op=op, args=checked, generation=generation(state))
+        if interval is not None:
+            interval[:] = [before, time.monotonic()]
         if reply is not None:
             return reply
         if op == "touchrig.timeline":

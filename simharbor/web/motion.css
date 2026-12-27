@@ -1,0 +1,359 @@
+#motion-watch svg {
+  color: var(--accent);
+}
+#motion-watch {
+  flex: none;
+}
+@media (max-width: 1250px) {
+  #motion-watch span {
+    display: none;
+  }
+  #motion-watch {
+    padding: 8px;
+  }
+  body:has(#motion-watch:not([hidden])) .worker {
+    display: none;
+  }
+}
+@media (max-width: 1100px) {
+  body:has(#motion-watch:not([hidden])) header {
+    gap: 9px;
+    padding: 0 14px;
+  }
+  body:has(#motion-watch:not([hidden])) .crumb {
+    max-width: 130px;
+    overflow: hidden;
+  }
+}
+@media (max-width: 970px) {
+  body:has(#motion-watch:not([hidden])) :is(.slash, .crumb) {
+    display: none;
+  }
+}
+@media (max-width: 590px) {
+  body:has(#motion-watch:not([hidden])) header {
+    gap: 5px;
+    padding: 0 9px;
+  }
+  body:has(#motion-watch:not([hidden])) .brand {
+    font-size: 0;
+    gap: 0;
+  }
+}
+@media (max-width: 390px) {
+  body:has(#motion-watch:not([hidden])) :is(#connect, #motion-watch, #suite, #astra) {
+    padding: 5px;
+  }
+  body:has(#motion-watch:not([hidden])) #platforms button {
+    padding-inline: 5px;
+  }
+}
+#dialog:has(.mw) {
+  width: min(1016px, 96vw);
+  max-width: 96vw;
+  padding: 18px 22px;
+  max-height: 94dvh;
+  scrollbar-gutter: stable;
+}
+#dialog:has(.mw) .heading {
+  margin-bottom: 10px;
+}
+.mw {
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.mw-controls {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.mw-cards,
+.mw-results {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+.mw-card,
+.mw-pair {
+  border-radius: 11px;
+  border: 1px solid var(--line);
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.mw-ios {
+  --tone: #315ed1;
+}
+.mw-android {
+  --tone: #037965;
+}
+.mw-harmony {
+  --tone: #9047ae;
+}
+.mw-head,
+.mw-head label,
+.mw-actions,
+.mw-inline,
+.mw-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.mw-head {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.mw-head label {
+  color: var(--tone);
+  font-weight: 650;
+  font-size: 14px;
+  cursor: pointer;
+}
+.mw-head input[type='checkbox'] {
+  accent-color: var(--tone);
+}
+.mw-state,
+.mw-foot,
+.mw-hint,
+.mw-message,
+.mw-note,
+.mw-pair small {
+  color: #606976;
+  font-size: 12px;
+}
+.mw-hint {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.mw-intro {
+  margin-bottom: 12px;
+}
+.mw-actions button.primary:disabled {
+  background: #b6b8bc;
+  box-shadow: none;
+}
+.mw .mw-problem,
+.mw .mw-live,
+.mw-note {
+  color: var(--red);
+}
+.mw-card:has(.mw-live) {
+  border-color: #ecac9f;
+}
+.mw-card:has(.mw-live) .mw-note {
+  color: #646974;
+}
+.mw-muted,
+.mw-card:has(input[type='checkbox']:disabled) {
+  background: #f9fafb;
+}
+.mw-card input:not([type='checkbox']),
+.mw-card select,
+.mw-toolbar select,
+.mw-fields input:not([type='checkbox']) {
+  padding: 6px 7px;
+  height: 32px;
+  font-size: 12px;
+}
+.mw-note,
+.mw-message {
+  overflow-wrap: anywhere;
+}
+.mw button {
+  padding: 6px 10px;
+  gap: 6px;
+  font-size: 12px;
+}
+.mw button.icon {
+  height: 32px;
+  width: 32px;
+}
+.mw button svg {
+  width: 15px;
+  height: 15px;
+}
+.mw-inline button {
+  flex: none;
+}
+.mw-note:empty,
+.mw-message:empty {
+  display: none;
+}
+.mw-toolbar {
+  flex-wrap: wrap;
+  margin: 14px 0;
+}
+.mw-toolbar > select {
+  width: 132px;
+}
+.mw-options summary {
+  cursor: pointer;
+  font-size: 12px;
+  padding: 5px;
+}
+.mw-options[open] {
+  order: 2;
+  flex-basis: 100%;
+}
+.mw-fields {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+  font-size: 12px;
+  color: #525c68;
+}
+.mw-fields label {
+  min-width: 0;
+}
+.mw-fields input {
+  margin-top: 4px;
+}
+.mw-actions {
+  margin-left: auto;
+  flex-wrap: wrap;
+}
+.mw-message {
+  margin: 0 0 10px;
+}
+.mw-results {
+  margin-top: 12px;
+}
+.mw-pair {
+  gap: 5px;
+}
+.mw-pair small {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.mw-badge {
+  font-size: 11px;
+  font-weight: 600;
+  border-radius: 12px;
+  padding: 3px 9px;
+}
+.mw-badge.passed {
+  color: var(--green);
+  background: #e4f6ef;
+}
+.mw-badge.failed {
+  color: #b53729;
+  background: #fceae7;
+}
+.mw-badge.inconclusive {
+  color: #8a580c;
+  background: #fff3d5;
+}
+.mw .mw-jump {
+  color: #2658bf;
+  padding: 3px 0;
+  align-self: flex-start;
+  margin-top: auto;
+}
+.mw-foot {
+  display: block;
+  margin-top: 12px;
+  font-size: 11px;
+}
+@media (max-width: 860px) {
+  .mw-cards,
+  .mw-results {
+    gap: 7px;
+  }
+  .mw-card,
+  .mw-pair {
+    padding: 8px;
+  }
+  #dialog:has(.mw) {
+    padding: 14px;
+  }
+  .mw-toolbar {
+    gap: 5px;
+  }
+  .mw-actions {
+    gap: 5px;
+  }
+}
+@media (max-width: 735px) {
+  .mw-cards,
+  .mw-results {
+    grid-template-columns: 1fr;
+  }
+  .mw-head {
+    grid-column: 1/-1;
+  }
+  .mw-card {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .mw-hint,
+  .mw-note,
+  .mw-card > input,
+  .mw-card > select {
+    grid-column: 1/-1;
+  }
+  .mw-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .mw-actions {
+    flex-basis: 100%;
+    margin-top: 4px;
+  }
+}
+@media (max-width: 490px) {
+  .mw-card {
+    grid-template-columns: 1fr;
+  }
+  .mw-actions button,
+  .mw-actions button.icon {
+    padding: 6px;
+    gap: 4px;
+  }
+  .mw-actions {
+    justify-content: space-between;
+  }
+  .mw-actions button svg {
+    display: none;
+  }
+  .mw-actions button {
+    flex: auto;
+  }
+  .mw-actions .mw-badge {
+    flex: auto;
+    text-align: center;
+  }
+  #dialog:has(.mw) {
+    padding: 10px;
+    scrollbar-gutter: auto;
+  }
+}
+.mw-screen-option,
+.mw-screen-option label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.mw-screen-option {
+  margin-bottom: 12px;
+}
+.mw-screen-option label {
+  cursor: pointer;
+  font-weight: 600;
+}
+.mw-screen-option small {
+  font-size: 12px;
+  color: #606976;
+}
+.mw .mw-mp4 {
+  padding: 0;
+  align-self: flex-start;
+  font-size: 12px;
+  color: var(--tone);
+}
+#dialog:has(.mp-screen) {
+  width: min(1320px, 96vw);
+}

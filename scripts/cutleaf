@@ -14,7 +14,7 @@ sys.path.insert(0, str(ROOT))
 
 from examples.Cutleaf.tools import interchange  # noqa:E402
 from examples.Cutleaf.tools.acceptance import BUNDLE, MOVIE, SAMPLE, Acceptance  # noqa:E402
-from simharbor import android, devices, gateway, host, media_check  # noqa:E402
+from simharbor import android, devices, gateway, host, lab, media_check  # noqa:E402
 from simharbor.android_device import Device, doctor  # noqa:E402
 from simharbor.build import retain_bazel_cache  # noqa:E402
 from simharbor.common import encode, home, locked, write_json  # noqa:E402
@@ -142,6 +142,7 @@ def run():
     parser.add_argument("--device", help="iPhone or iPad model when provisioning")
     parser.add_argument("--port", type=int, default=7411)
     parser.add_argument("--ios-only", action="store_true", help="run without the Android SDK")
+    lab.watch_options(parser)
     parser.add_argument("--touchrig", action="store_true", help="enable Android Debug RuntimeKit alongside iOS")
     parser.add_argument("--docker", action="store_true", help="serve the paired console in local Docker")
     parser.add_argument("--snapshot-id", help=argparse.SUPPRESS)
@@ -163,6 +164,8 @@ def run():
         help="run both native suites, re-edit the outputs on the opposite platforms, then remove the fresh devices",
     )
     args = parser.parse_args()
+    if lab.watch_binding(args) and (args.stop or args.check or args.cross_check):
+        parser.error("HarmonyOS pairing is available when starting the console")
     if args.docker and (args.check or args.cross_check or args.stop or args.codex_cli):
         parser.error("--docker runs the console without --check, --cross-check, --stop or --codex-cli")
     if args.cross_check and args.ios_only:
@@ -196,6 +199,8 @@ def run():
     local = LocalConsole(
         ios,
         android_home=home() if avd else None,
+        harmony_target=args.harmony_target,
+        harmony_bundle=args.harmony_bundle,
         movie=MOVIE,
         codex=args.codex_cli,
         transfer=bool(avd),

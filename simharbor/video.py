@@ -15,17 +15,20 @@ from .errors import Failure
 
 
 class Capture:
-    def __init__(self, state, max_seconds):
+    def __init__(self, state, max_seconds, *, destination=None, ignore_mask=False):
         self.key = uuid.uuid4().hex
-        self.path = mkdir(path_for(state["name"]) / "captures") / (self.key + ".mp4")
+        self.path = destination or mkdir(path_for(state["name"]) / "captures") / (self.key + ".mp4")
         self.pending = self.path.with_name("." + self.path.name)
         self.limit = max_seconds
         self.done = threading.Event()
         self.finish = threading.Event()
         self.result = None
         self.started = now()
+        command = ["xcrun", "simctl", "io", state["udid"], "recordVideo", "--codec=h264"]
+        if ignore_mask:
+            command.append("--mask=ignored")
         self.process = subprocess.Popen(
-            ["xcrun", "simctl", "io", state["udid"], "recordVideo", "--codec=h264", self.pending],
+            [*command, self.pending],
             stdin=subprocess.DEVNULL,
             stdout=subprocess.DEVNULL,
             stderr=subprocess.PIPE,

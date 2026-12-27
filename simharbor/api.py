@@ -20,6 +20,14 @@ STATIC = {
     "/panels.js": ("panels.js", "text/javascript; charset=utf-8"),
     "/debug.js": ("debug.js", "text/javascript; charset=utf-8"),
     "/touchrig.js": ("touchrig.js", "text/javascript; charset=utf-8"),
+    "/motion.js": ("motion.js", "text/javascript; charset=utf-8"),
+    "/motion.css": ("motion.css", "text/css; charset=utf-8"),
+    "/motion-player.js": ("motion-player.js", "text/javascript; charset=utf-8"),
+    "/motion-pixels.js": ("motion-pixels.js", "text/javascript; charset=utf-8"),
+    "/motion-verdict.js": ("motion-verdict.js", "text/javascript; charset=utf-8"),
+    "/motion-diff.js": ("motion-diff.js", "text/javascript; charset=utf-8"),
+    "/motion-player.css": ("motion-player.css", "text/css; charset=utf-8"),
+    "/motion-template.txt": ("motion-comparison.html", "text/plain; charset=utf-8"),
     "/review.js": ("review.js", "text/javascript; charset=utf-8"),
     "/": ("index.html", "text/html; charset=utf-8"),
     "/app.js": ("app.js", "text/javascript; charset=utf-8"),
@@ -31,6 +39,7 @@ CSP = (
     "img-src 'self' blob:; media-src blob:; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"
 )
 VIDEO = re.compile(r"/v1/video/([0-9a-f]{32}\.mp4)")
+MOTION_VIDEO = re.compile(r"motion/(ios|android|harmony)/([0-9a-f]{32})")
 CHUNK = 512 * 1024
 PROOF = re.compile(r"/v1/proof/([1-9][0-9]?)/([12]-[A-Za-z0-9][A-Za-z0-9_-]{0,39})")
 REVIEW = re.compile(r"/v1/review/([0-9a-f]{32})")
@@ -229,7 +238,7 @@ class Request(BaseHTTPRequestHandler):
                 return self.reply(200, {"ok": True, "data": tools.call(payload)})
             if self.path == "/local/android.png":
                 return self.reply(200, tools.screen(), "image/png")
-            platform = "ios" if self.path == "/local/ios.mp4" else "android"
+            platform = self.path.removeprefix("/local/").removesuffix(".mp4")
             with tools.movie_stream(platform) as (size, digest, chunks):
                 self.begin(200, size, "video/mp4", digest)
                 try:
@@ -262,6 +271,12 @@ class Request(BaseHTTPRequestHandler):
             filename, mime = STATIC[self.path]
             return self.reply(200, (Path(__file__).parent / "web" / filename).read_bytes(), mime)
         if self.path in ("/local/features", "/local/android.png", "/local/android.mp4", "/local/ios.mp4"):
+            return self.local_request()
+        if (
+            self.path.startswith("/local/")
+            and self.path.endswith(".mp4")
+            and MOTION_VIDEO.fullmatch(self.path[7:-4])
+        ):
             return self.local_request()
         if VIDEO.fullmatch(self.path):
             with contextlib.suppress(BrokenPipeError, ConnectionResetError, TimeoutError):

@@ -17,6 +17,9 @@ struct CutleafApp: App {
     var body: some Scene {
         WindowGroup {
             Workspace(editor: editor)
+                #if DEBUG && targetEnvironment(simulator)
+                .modifier(MotionLab.Overlay(lab: editor.motionLab))
+                #endif
                 .preferredColorScheme(.dark)
                 .tint(Color.lime)
         }

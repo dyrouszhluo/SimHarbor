@@ -1081,6 +1081,45 @@
       "type": "object",
       "properties": {
         "op": {
+          "const": "android.touchrig.motion"
+        },
+        "args": {
+          "type": "object",
+          "properties": {
+            "recordingId": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{32}$"
+            },
+            "checks": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 32,
+              "items": {
+                "type": "object"
+              }
+            }
+          },
+          "required": [
+            "recordingId",
+            "checks"
+          ],
+          "additionalProperties": false
+        },
+        "requestId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_.-]{1,96}$"
+        }
+      },
+      "required": [
+        "op",
+        "args"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "op": {
           "const": "android.touchrig.runtime.inspect"
         },
         "args": {
@@ -1473,6 +1512,286 @@
       },
       "required": [
         "op"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "op": {
+          "const": "android.touchrig.watch.compare"
+        },
+        "args": {
+          "type": "object",
+          "properties": {
+            "nodes": {
+              "type": "array",
+              "minItems": 2,
+              "maxItems": 2,
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 256
+              }
+            },
+            "otherRecordingId": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{32}$"
+            },
+            "recordingId": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{32}$",
+              "description": "Defaults to the newest recording."
+            },
+            "tolerance": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 100
+            }
+          },
+          "required": [
+            "nodes"
+          ],
+          "additionalProperties": false
+        },
+        "requestId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_.-]{1,96}$"
+        }
+      },
+      "required": [
+        "op",
+        "args"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "op": {
+          "const": "android.touchrig.watch.frames"
+        },
+        "args": {
+          "type": "object",
+          "properties": {
+            "after": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 240
+            },
+            "node": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256,
+              "description": "frames: \"#12\" node id, target, accessibility identifier or class."
+            },
+            "recordingId": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{32}$",
+              "description": "Defaults to the newest recording."
+            }
+          },
+          "required": [
+            "node"
+          ],
+          "additionalProperties": false
+        },
+        "requestId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_.-]{1,96}$"
+        }
+      },
+      "required": [
+        "op",
+        "args"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "op": {
+          "const": "android.touchrig.watch.list"
+        },
+        "args": {
+          "type": "object",
+          "properties": {},
+          "required": [],
+          "additionalProperties": false
+        },
+        "requestId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_.-]{1,96}$"
+        }
+      },
+      "required": [
+        "op"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "op": {
+          "const": "android.touchrig.watch.report"
+        },
+        "args": {
+          "type": "object",
+          "properties": {
+            "recordingId": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{32}$",
+              "description": "Defaults to the newest recording."
+            }
+          },
+          "required": [],
+          "additionalProperties": false
+        },
+        "requestId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_.-]{1,96}$"
+        }
+      },
+      "required": [
+        "op"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "op": {
+          "const": "android.touchrig.watch.start"
+        },
+        "args": {
+          "type": "object",
+          "properties": {
+            "durationMs": {
+              "type": "integer",
+              "minimum": 100,
+              "maximum": 15000,
+              "default": 15000,
+              "description": "Recording ends itself after this time; trigger the animation before then."
+            },
+            "targets": {
+              "type": "array",
+              "maxItems": 8,
+              "items": {
+                "type": "string",
+                "pattern": "[A-Za-z][A-Za-z0-9_.-]{0,63}",
+                "maxLength": 64
+              },
+              "default": [],
+              "description": "Unique registered probe names or resource IDs. Empty selects the app defaults."
+            }
+          },
+          "required": [],
+          "additionalProperties": false
+        },
+        "requestId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_.-]{1,96}$"
+        }
+      },
+      "required": [
+        "op"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "op": {
+          "const": "android.touchrig.watch.status"
+        },
+        "args": {
+          "type": "object",
+          "properties": {
+            "recordingId": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{32}$",
+              "description": "Defaults to the newest recording."
+            }
+          },
+          "required": [],
+          "additionalProperties": false
+        },
+        "requestId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_.-]{1,96}$"
+        }
+      },
+      "required": [
+        "op"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "op": {
+          "const": "android.touchrig.watch.stop"
+        },
+        "args": {
+          "type": "object",
+          "properties": {
+            "recordingId": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{32}$",
+              "description": "Defaults to the newest recording."
+            }
+          },
+          "required": [],
+          "additionalProperties": false
+        },
+        "requestId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_.-]{1,96}$"
+        }
+      },
+      "required": [
+        "op"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "op": {
+          "const": "android.touchrig.watch.tree"
+        },
+        "args": {
+          "type": "object",
+          "properties": {
+            "atMs": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "recordingId": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{32}$",
+              "description": "Defaults to the newest recording."
+            }
+          },
+          "required": [
+            "atMs"
+          ],
+          "additionalProperties": false
+        },
+        "requestId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_.-]{1,96}$"
+        }
+      },
+      "required": [
+        "op",
+        "args"
       ],
       "additionalProperties": false
     },

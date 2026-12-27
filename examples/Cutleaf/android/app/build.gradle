@@ -33,9 +33,10 @@ if (project.findProperty('simharbor.touchrig') == 'true') {
     apply plugin: 'org.jetbrains.kotlin.android'
     def sdk = rootProject.file(project.findProperty('simharbor.touchrigSdk') ?:
             '../../../vendor/touchrig/providers/android-runtime')
+    def watch = new File(sdk, '../../../../providers/android-watch/src/main/kotlin').canonicalFile
     // The editor has no OkHttp dependency. Leave that optional capture adapter out.
     kotlin.sourceSets.debug.kotlin {
-        srcDirs 'src/touchrig/kotlin', new File(sdk, 'core/src/main/kotlin'),
+        srcDirs 'src/touchrig/kotlin', watch, new File(sdk, 'core/src/main/kotlin'),
                 new File(sdk, 'android/src/main/kotlin')
         exclude '**/OkHttpCapture.kt'
     }

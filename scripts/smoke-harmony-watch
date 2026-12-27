@@ -1,0 +1,77 @@
+#!/usr/bin/env python3
+"""Exercise only a pre-launched Debug MotionLab on one explicitly selected test target."""
+
+import argparse
+import json
+import secrets
+import subprocess
+import time
+from pathlib import Path
+
+CLI = Path(__file__).resolve().parents[1] / "harbor"
+
+
+def require(condition, message):
+    if not condition:
+        raise SystemExit(message)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--target", required=True)
+    parser.add_argument("--bundle", default="dev.simharbor.motionlab")
+    parser.add_argument("--out", required=True, type=Path)
+    args = parser.parse_args()
+    args.out.mkdir(mode=0o700, parents=True, exist_ok=False)
+    binding = ["--target", args.target, "--bundle", args.bundle]
+
+    def call(action, expected=0, **params):
+        p = subprocess.run(
+            [CLI, "harmony", "touchrig", *binding, action, json.dumps(params)], capture_output=True, timeout=60
+        )
+        reply = json.loads(p.stdout)
+        require(reply.get("ok") and p.returncode == expected, f"{action}: {reply.get('error', p.returncode)}")
+        return reply["data"]
+
+    results = []
+    for scene in ("sheet", "sheet-wrong-way", "pair", "pair-drift"):
+        pair = scene.startswith("pair")
+        names = ["lab-pair-a", "lab-pair-b"] if pair else ["lab-sheet"]
+        request = {"targets": names, "requestId": secrets.token_hex(16)}
+        start = call("watch.start", **request)
+        key = start["recordingId"]
+        try:
+            require(start == call("watch.start", **request), "start replay")
+            require(call("watch.status", recordingId=key)["state"] == "recording", "no active recording")
+            call("watch.animate", recordingId=key, scene=scene)
+            time.sleep(1.2)
+        finally:
+            report = call("watch.stop", recordingId=key)
+        require(report["samples"] >= 5 and report["unit"] == "vp", "missing ArkUI samples")
+        require(call("watch.status", recordingId=key)["retained"], "missing local copy")
+        require(call("watch.tree", recordingId=key, atMs=1)["nodes"], "empty tree")
+        require(call("watch.frames", recordingId=key, node=names[0], limit=4)["frames"], "empty frames")
+        if pair:
+            check = {"type": "aligned", "id": "together", "nodes": names, "offset": True}
+            comparison = call("watch.compare", recordingId=key, nodes=names)
+            require(comparison["constantOffset"]["aligned"] == (scene == "pair"), "unexpected node alignment")
+        else:
+            check = {"type": "noReversal", "id": "direction", "node": names[0], "channel": "y"}
+        expected = 1 if "-" in scene else 0
+        outcome = call("motion", expected, recordingId=key, checks=[check])
+        require(outcome["outcome"] == ("failed" if expected else "passed"), "Unexpected scene verdict")
+        for name in names:
+            dest = args.out / f"{scene}-{name}.json"
+            subprocess.run(
+                [CLI, "motion-export", "harmony", *binding, "--recording-id", key, "--node", name, "--out", dest],
+                check=True,
+                stdout=subprocess.PIPE,
+            )
+        results.append({"scene": scene, "report": report, "motion": outcome})
+        print(scene, outcome["outcome"], outcome["checks"][0]["measured"], flush=True)
+    (args.out / "results.json").write_text(json.dumps(results, indent=2))
+    print(json.dumps({"passed": True, "scenes": len(results)}))
+
+
+if __name__ == "__main__":
+    main()

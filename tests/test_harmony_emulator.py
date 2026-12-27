@@ -38,11 +38,21 @@ case "$1" in
         fi ;;
     -list)
         test "$2" = -details
+        if [ -f private-only ]; then
+            if [ "$#" = 2 ]; then echo '[Empty]'; exit; fi
+            test "$3" = -instancePath
+            test "$4" = "$(cat location)"
+            if [ -f expected-images ]; then
+                test "$5" = -imageRoot
+                test "$6" = "$(cat expected-images)"
+            fi
+        fi
         printf '[{"name":"UsersPhone","uuid":"other","isRunning":true}'
         if [ -f created ]; then
             printf ',{"name":"%s","uuid":"%s","deviceType":"phone","instancePath":"%s",' \
               "$(cat created)" "$(cat uuid)" "$(cat location)"
-            if [ -f running ]; then printf '"isRunning":true,"hdcPort":"%s"}' "$(cat running)"
+            if [ -f running ] && [ -f private-only ]; then printf '"isRunning":"true","hw.hdc.port":"%s"}' "$(cat running)"
+            elif [ -f running ]; then printf '"isRunning":true,"hdcPort":"%s"}' "$(cat running)"
             else printf '"isRunning":false}'; fi
         fi
         echo ']' ;;
@@ -66,6 +76,8 @@ case "$1" in
         echo "$6" > running ;;
     -stop)
         test "$2" = "$(cat created)"
+        test "$3" = -instancePath
+        test "$4" = "$(cat location)"
         rm running ;;
     *) exit 1 ;;
 esac
@@ -170,7 +182,8 @@ class EmulatorTests(Case):
         self.action("start")
         self.action("stop")
         calls = (self.base / "emulator-calls").read_text()
-        self.assertEqual(calls.count("-imageRoot " + first["imageRoot"]), 3)
+        commands = [line for line in calls.splitlines() if not line.startswith("-list ")]
+        self.assertEqual(sum("-imageRoot " + first["imageRoot"] in line for line in commands), 3)
         for forbidden in ("-force", "license", "accept", "-config"):
             self.assertNotIn(forbidden, calls)
 
@@ -183,6 +196,62 @@ class EmulatorTests(Case):
             "EMULATOR_BLOCKED", self.action, "create", "--os-version", VERSION, "--image-root", str(self.root)
         )
         self.assertFalse((self.base / "created").exists())
+
+    def test_private_listing_honors_image_root_and_hw_hdc_port(self):
+        (self.base / "private-only").touch()
+        image = self.action("download", "--os-version", VERSION)["imageRoot"]
+        (self.base / "expected-images").write_text(image)
+        self.action("create", "--os-version", VERSION, "--image-root", image)
+        target = self.action("start")["target"]
+        self.assertEqual(self.action("status")["target"], target)
+        self.assertEqual(self.action("stop")["state"], "stopped")
+        self.assertNotIn("tconn", (self.base / "hdc-calls").read_text())
+
+    def test_unreported_port_requires_the_exact_launcher_owning_the_socket(self):
+        self.create()
+        target = self.action("start")["target"]
+        instance = harmony_emulator.Managed(harmony_emulator.tools())
+        record = instance.directory / ".launcher"
+        write_json(record, {"pid": 1234, "window": False})
+        missing = {"hw.hdc.port": "notset"}
+        cmd = f"{os.getuid()} " + " ".join(map(str, instance._launch_args(False)))
+        listener = f"p1234\nf8\nn{target}"
+        with patch.object(Path, "is_file", return_value=True):
+            for output in (
+                [None],
+                [cmd + " extra"],
+                [cmd, ""],
+                [cmd, listener + "0"],
+                [cmd, "p1235\nf8\nn" + target],
+            ):
+                with patch.object(harmony_emulator, "run", side_effect=output):
+                    self.raises("EMULATOR_BLOCKED", instance.serial, missing)
+            with patch.object(harmony_emulator, "run", side_effect=[cmd, listener]):
+                self.assertEqual(instance.serial(missing), target)
+            with patch.object(harmony_emulator, "run") as command:
+                self.raises("EMULATOR_BLOCKED", instance.serial, {**missing, "serial": "127.0.0.1:1"})
+                command.assert_not_called()
+        self.action("stop")
+
+    def test_hdc_connection_is_only_attempted_at_start_for_an_owned_listener(self):
+        self.create()
+        target = self.action("start")["target"]
+        instance = harmony_emulator.Managed(harmony_emulator.tools())
+        item = instance.current()
+        with (
+            patch.object(instance, "current", return_value=item),
+            patch.object(harmony_emulator, "targets", return_value=[]) as listing,
+            patch.object(instance, "_owns_listener", return_value=False) as owns,
+            patch.object(harmony_emulator, "run") as command,
+        ):
+            self.raises("EMULATOR_BLOCKED", instance.status, connect=True)
+            owns.return_value = True
+            self.raises("EMULATOR_BLOCKED", instance.status)
+            command.assert_not_called()
+            listing.side_effect = [[], [{"target": target, "state": "Connected", "transport": "TCP"}]]
+            self.assertEqual(instance.status(connect=True)["target"], target)
+            command.assert_called_once_with([instance.paths["hdc"], "tconn", target], timeout=10, check=False)
+        self.action("stop")
 
     def test_headless_not_supported_never_auto_opens_window(self):
         self.create()

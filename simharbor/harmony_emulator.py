@@ -38,6 +38,8 @@ def blocked(message, **details):
 
 
 def listing(output):
+    if output.strip() == "[Empty]":
+        return []
     try:
         rows = parse_json(output)
     except Failure:
@@ -89,8 +91,14 @@ def capabilities(executable):
     }
 
 
-def inventory(emulator):
-    rows = listing(run([emulator, "-list", "-details"], timeout=15))
+def inventory(emulator, instances=None, image_root=None):
+    # 6.1 lists only the default location unless both overrides are repeated.
+    args = [emulator, "-list", "-details"]
+    if instances:
+        args.extend(["-instancePath", instances])
+    if image_root:
+        args.extend(["-imageRoot", image_root])
+    rows = listing(run(args, timeout=15))
     if any(not isinstance(row.get("name"), str) or not row.get("uuid") for row in rows):
         blocked("The emulator listing lacks names or UUIDs.")
     return rows
@@ -194,7 +202,7 @@ def create(paths, device_type, version, image_root=None):
         log=log,
         timeout=180,
     )
-    current = unique(inventory(emulator), name)
+    current = unique(inventory(emulator, destination, image_root), name)
     uuid = current["uuid"]
     if (
         not isinstance(uuid, str)
@@ -259,7 +267,7 @@ class Managed:
             blocked("Invalid local emulator port.")
 
     def current(self):
-        item = unique(inventory(self.tool), self.name)
+        item = unique(inventory(self.tool, self.instances, self.state["imageRoot"]), self.name)
         if item["uuid"] != self.state["uuid"] or item.get("deviceType") != self.state["deviceType"]:
             blocked("The selected instance identity changed.")
         if item.get("instancePath"):
@@ -277,8 +285,8 @@ class Managed:
             blocked("This home has not started the selected instance.")
         expected = f"127.0.0.1:{port}"
         candidates = [str(item[k]) for k in ("serial", "serialNumber") if item.get(k)]
-        for key in ("hdcPort", "hdcport"):
-            if item.get(key):
+        for key in ("hdcPort", "hdcport", "hw.hdc.port"):
+            if item.get(key) and item.get(key) != "notset":
                 candidates.append(f"127.0.0.1:{item[key]}")
         if not candidates and self.paths["devecocli"]:
             table = run([self.paths["devecocli"], "emulator", "list"], timeout=15)
@@ -290,16 +298,61 @@ class Managed:
                     candidates.extend(word for word in fields if ":" in word)
             if matches != 1:
                 blocked("No unique serial for this emulator in DevEco CLI.")
+        if not candidates and item.get("hw.hdc.port") == "notset" and self._owns_listener():
+            candidates.append(expected)
         if not candidates or set(candidates) != {expected}:
             blocked("Could not verify the managed instance's loopback HDC port. Check emulator list details.")
         return expected
 
-    def status(self):
+    def _launch_args(self, window):
+        args = [
+            self.tool,
+            "-start",
+            self.name,
+            "-instancePath",
+            self.instances,
+            "-hdcport",
+            str(self.state["port"]),
+        ]
+        if self.state["imageRoot"]:
+            args.extend(["-imageRoot", self.state["imageRoot"]])
+        if not window:
+            args.append("-noWindow")
+        return args
+
+    def _owns_listener(self):
+        """Some 6.1 builds always report 'notset'. Verify our exact process and its live socket on macOS."""
+        record = self.directory / ".launcher"
+        if not Path("/usr/sbin/lsof").is_file() or record.is_symlink() or not record.is_file():
+            return False
+        launch = parse_json(record.read_bytes())
+        if not isinstance(launch, dict) or type(launch.get("window")) is not bool:
+            return False
+        pid = launch.get("pid")
+        if type(pid) is not int or not 1 < pid < 2**31:
+            return False
+        current = run(["/bin/ps", "-ww", "-p", pid, "-o", "uid=,command="], timeout=4, check=False)
+        args = " ".join(map(str, self._launch_args(launch["window"])))
+        if not current or current.split(maxsplit=1) != [str(os.getuid()), args]:
+            return False
+        port = self.state["port"]
+        output = run(
+            ["/usr/sbin/lsof", "-nP", "-a", "-p", pid, f"-iTCP:{port}", "-sTCP:LISTEN", "-Fpn"],
+            timeout=4,
+            check=False,
+        )
+        return bool(output and re.fullmatch(rf"p{pid}\nf\d+\nn127\.0\.0\.1:{port}", output))
+
+    def status(self, *, connect=False):
         item = self.current()
         result = {"name": self.name, "state": "stopped", "target": None}
         if flag(item.get("isRunning")):
             serial = self.serial(item)
             matches = [d for d in targets(self.paths["hdc"]) if d["target"] == serial]
+            # Only at start, and only after proving that our own launcher owns the loopback listener.
+            if connect and not matches and self._owns_listener():
+                run([self.paths["hdc"], "tconn", serial], timeout=10, check=False)
+                matches = [d for d in targets(self.paths["hdc"]) if d["target"] == serial]
             if len(matches) != 1 or matches[0]["state"] != "Connected" or matches[0]["transport"] != "TCP":
                 blocked("The managed emulator has no unique authorized TCP target.")
             result.update(state="running", target=serial)
@@ -328,14 +381,11 @@ class Managed:
             blocked("No available local HDC port.")
         self.state["port"] = port
         write_json(self.file, self.state)
-        args = [self.tool, "-start", self.name, "-instancePath", self.instances, "-hdcport", str(port)]
         if self.state["imageRoot"]:
             image_root = Path(self.state["imageRoot"])
             require(image_root.resolve() == image_root, "unchanged image root")
             check_image_root(image_root, self.state["deviceType"])
-            args.extend(["-imageRoot", image_root])
-        if not window:
-            args.append("-noWindow")
+        args = self._launch_args(window)
         log = self.directory / ("start-" + secrets.token_hex(5) + ".log")
         # Some releases keep the simulator process attached to the launcher. Never signal an
         # unverified PID or send an answer to an interactive license prompt.
@@ -350,13 +400,14 @@ class Managed:
                 env=env,
             )
         threading.Thread(target=proc.wait, daemon=True).start()
-        deadline = time.monotonic() + 100
+        write_json(self.directory / ".launcher", {"pid": proc.pid, "window": window})
+        deadline = time.monotonic() + 240
         while time.monotonic() < deadline:
             if proc.poll() not in (None, 0):
                 blocked("Emulator exited. Inspect the local log and check licenses.", log=str(log))
             if flag(self.current().get("isRunning")):
                 try:
-                    return {**self.status(), "window": window, "log": str(log)}
+                    return {**self.status(connect=True), "window": window, "log": str(log)}
                 except Failure as exc:
                     if exc.code != "EMULATOR_BLOCKED":
                         raise
@@ -370,7 +421,7 @@ class Managed:
         if not flag(item.get("isRunning")):
             return {"name": self.name, "state": "stopped"}
         self.serial(item)
-        run([self.tool, "-stop", self.name], timeout=45)
+        run([self.tool, "-stop", self.name, "-instancePath", self.instances], timeout=45)
         deadline = time.monotonic() + 30
         while flag(self.current().get("isRunning")):
             if time.monotonic() >= deadline:

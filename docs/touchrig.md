@@ -2,6 +2,8 @@
 
 屏幕上的“已导出”只说明界面变了。实际验收还要知道剪辑项目有没有变、文件是否刚刚生成、下载下来的内容是不是这一版。SimHarbor 把这些检查分开做，再用同一份运行记录关联它们。用 Cutleaf 操作一次即可看到整个过程。
 
+[Animation Watch 指南](animation-watch.md)介绍 iOS、Android、HarmonyOS 的网页录制、同步回放和一致性对比。
+
 ## 启动实验室
 
 需要 Mac、Python 3.9+、Xcode 和 iOS 17+ 模拟器运行时。双端模式还需要 [Android 工具链](android.md) 和 Kotlin 2.0.21 构建依赖。验收需要 FFmpeg 和 ffprobe。首次使用项目专属 Linux 虚拟机需要联网，已有工具和缓存会复用。
@@ -80,6 +82,7 @@ print(receipt["requestId"], event["matchSeq"])
 | 读取两端进程、屏幕、存储、数据库、网络、通知 | `touchrig.inspect`、`android.touchrig.inspect`，参数 `kind` 为 `process / screen / storage / database / network / push` | 开启 Debug RuntimeKit，使用测试数据。通知服务超时时可能只返回部分字段 |
 | 实时状态、增量和条件等待 | `touchrig.stream`，`android.touchrig.stream.*` | 使用前一次 `processInstance` 和 `seq`。断线、换进程或历史缺口时重新读快照 |
 | 解释一次手势或 SDK 动作 | `touchrig.timeline`、`android.touchrig.timeline.*` | 结合动作 ID、时间线和对应状态，区分 SDK 明确报告的因果关系和基于时序的推断 |
+| Android 动画采样和判定 | `android.touchrig.watch.*`、`android.touchrig.motion` | 需要接入 Debug 观察器。先停止录制并导出，再删除 AVD |
 | iOS 动画采样和判定 | `touchrig.watch`、`touchrig.motion` | 采集后可关机再查。`failed` 和 `inconclusive` 都不能算通过 |
 | 业务动作和网络模拟 | `runtime.inspect / perform / mock / reset`，`android.touchrig.runtime.*` | 只允许应用注册的动作、字段及端点。`reset` 的业务含义由应用定义 |
 | 调试、日志和证据 | `debug`、`app.logs`、`android.logs`、`android.touchrig.diagnostics` | LLDB 只转发结构化操作。任意表达式和 Android JDI 留在宿主本地 |

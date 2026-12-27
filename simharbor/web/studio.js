@@ -1,4 +1,5 @@
 import { $, active, button, duration, el, field, icon, modal, notify, request, row, select } from './ui.js'
+import { animationWatch } from './motion.js'
 
 const local = (op, args = {}) =>
   request('/local/action', {
@@ -396,6 +397,7 @@ function acceptance(features, current) {
 export async function studio(current, perform, layout) {
   const features = await request('/local/features')
   current.lab = features.lab === true
+  if (features.motion) animationWatch(current, features, local)
   if (features.acceptance) acceptance(features, current)
   if (features.movie) {
     $('ios-movie').hidden = false
@@ -532,7 +534,7 @@ export async function studio(current, perform, layout) {
   $('android-expand').onclick = () => $('expand').click()
   async function frame() {
     try {
-      if (document.hidden || paused || !view.offsetWidth || busy) return
+      if (document.hidden || paused || !view.offsetWidth || busy || current.motionOpen) return
       if (current.checking) {
         state('Checking…', false)
         return

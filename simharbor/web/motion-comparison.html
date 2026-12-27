@@ -1,0 +1,587 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+  <title>三端动画对比 · SimHarbor</title>
+  <style>
+    * { box-sizing: border-box }
+    :root {
+      color-scheme: light dark;
+      --page: #f5f6f8; --panel: white; --ink: #1e2834; --dim: #5c6775; --line: #e0e5ea;
+      --ios: #2958cf; --android: #007963; --harmony: #9c4ca9;
+      --ok: #007351; --warn: #9c5800; --bad: #b63823;
+      font: 14px/1.55 system-ui, -apple-system, "PingFang SC", sans-serif;
+      font-variant-numeric: tabular-nums;
+      color: var(--ink); background: var(--page);
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --page: #14171b; --panel: #1e2329; --ink: #edf2f7; --line: #383f49; --dim: #b3bdc9;
+        --ios: #80acff; --android: #53d9b9; --harmony: #e19bf3;
+        --ok: #60d1a2; --warn: #f2bd6a; --bad: #ff927d;
+      }
+    }
+    body { max-width: 1100px; margin: auto; padding: 30px clamp(14px,4vw,38px); overflow-wrap: anywhere }
+    h1,h2,h3,p { margin: 0 }
+    h1 { font-size: clamp(24px,3vw,31px); letter-spacing: -.04em }
+    h2 { font-size: 17px }
+    h3 { font-size: 14px }
+    small, p, dt, summary { color: var(--dim); font-size: 13px }
+    .brand { letter-spacing: .1em; text-transform: uppercase; font-size: 11px; font-weight: 700 }
+    header, .line { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap }
+    header { margin: 4px 0 18px }
+    .badge { display: inline-block; border-radius: 30px; font-size: 12px; font-weight: 650; padding: 4px 10px; background: color-mix(in srgb,currentColor 10%,transparent) }
+    .passed { color: var(--ok) }
+    .failed { color: var(--bad) }
+    .inconclusive { color: var(--warn) }
+    section { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; margin-bottom: 16px; padding: clamp(14px,2.2vw,24px) }
+    .layout { display: grid; grid-template-columns: minmax(0,1fr) minmax(245px,28%); gap: 24px; margin-top: 12px }
+    .plot { min-width: 0 }
+    .layout + p { margin-top: 12px }
+    svg { display: block; width: 100%; touch-action: pan-y; cursor: crosshair }
+    svg text { font-size: 11px; fill: var(--dim) }
+    #graph { height: 276px }
+    #range { display: block; margin: 0 21px 0 54px; width: calc(100% - 75px); height: 36px; accent-color: var(--ink) }
+    .readings { border-left: 1px solid var(--line); padding-left: 20px; display: grid; align-content: space-evenly; gap: 12px }
+    .readings strong { font-size: 20px; letter-spacing: -.03em }
+    .readings h3:before { content: ""; display: inline-block; width: 19px; border-top: 3px var(--mark) var(--tone); vertical-align: middle; margin-right: 7px }
+    .readings h3 { color: var(--tone) }
+    .readings p { margin-top: 2px }
+    .readings article+article { padding-top: 12px; border-top: 1px solid var(--line) }
+    #progress { font-size: 18px; font-weight: 650 }
+    #limits { margin: 6px 0 16px }
+    #pairs { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 28px }
+    #pairs article { padding-top: 12px; border-top: 1px solid var(--line) }
+    dl { margin: 12px 0 4px; display: grid; grid-template-columns: 1fr auto; gap: 6px 8px }
+    dd { margin: 0; text-align: right }
+    button { font: inherit; font-size: 13px; padding: 0; border: 0; color: var(--ios); background: transparent; cursor: pointer; min-height: 36px; text-align: left }
+    button:hover { text-decoration: underline }
+    button:focus-visible, input:focus-visible, summary:focus-visible { outline: 2px solid var(--ios); outline-offset: 3px }
+    details { padding: 0 4px }
+    summary { cursor: pointer }
+    details p { margin-top: 8px }
+    code { user-select: all }
+    [hidden] { display: none !important }
+    #outcome, .actions, #visual-shots { display: flex; align-items: center; flex-wrap: wrap; gap: 8px }
+    #visual { --muted: color-mix(in srgb, var(--line) 38%, var(--panel)) }
+    #visual-info, #visual-reason { margin-top: 5px }
+    #visual-graph { height: 148px }
+    #visual-range { width: calc(100% - 72px); margin: 0 18px 0 54px; height: 22px; accent-color: var(--ink) }
+    #visual-selection, #visual-frames { margin-top: 10px }
+    #visual-selection output { font-weight: 650; font-size: 15px }
+    #visual label, #visual-current { display: flex; gap: 6px; align-items: center; flex-wrap: wrap }
+    #visual label { font-size: 13px; cursor: pointer }
+    #visual label input { margin: 0; accent-color: var(--bad) }
+    #visual-shots { margin: 10px 0; font-size: 13px }
+    #visual-shots button, #visual-peak {
+      padding: 3px 9px; min-height: 30px; border: 1px solid var(--line); border-radius: 7px;
+    }
+    #visual-shots [aria-pressed=true] { background: var(--ink); color: var(--panel); border-color: var(--ink) }
+    #visual-gallery {
+      display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0,1fr); gap: 8px;
+      padding: 12px 6px; background: var(--muted); border-radius: 12px; text-align: center;
+    }
+    figure { margin: 0; min-width: 0 }
+    figcaption small { display: block; font-size: 12px }
+    .frame { position: relative; display: inline-block; max-width: 100%; margin-top: 8px; vertical-align: top }
+    .frame img { display: block; max-width: 100%; max-height: 328px }
+    .frame .mask { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none }
+    .frame .region { position: absolute; outline: 1px solid white; box-shadow: 0 0 0 2px #0008; pointer-events: none }
+    #visual-gallery.unmarked .mask { display: none }
+    #visual-list { margin-top: 14px; border-top: 1px solid var(--line); padding: 12px 0 0 }
+    #visual-list summary { color: var(--ink); font-weight: 600 }
+    .table { overflow: auto; max-height: 280px; margin-top: 8px }
+    table { width: 100%; border-collapse: collapse; text-align: left; font-size: 12px; white-space: nowrap }
+    th, td { padding: 5px 8px; border-bottom: 1px solid var(--line) }
+    th { position: sticky; top: 0; background: var(--muted); font-weight: 600 }
+    tr[aria-current=true] { background: color-mix(in srgb,var(--ios) 8%,transparent) }
+    #visual-over button { min-height: 26px }
+    #visual-caption { margin-top: 8px }
+    @media (max-width: 810px) {
+      .layout { grid-template-columns: 1fr; gap: 12px }
+      .readings { padding: 0; border: 0; grid-template-columns: repeat(3,minmax(0,1fr)) }
+      .readings article+article { border: 0; padding: 0 }
+      .readings .line { display: block }
+      .readings strong { font-size: 18px }
+      .readings h3:before { width: 12px; margin-right: 4px }
+      #pairs { grid-template-columns: 1fr; gap: 12px }
+      button,#range { min-height: 44px }
+    }
+    @media (max-width: 480px) {
+      body { padding-top: 18px }
+      .readings { grid-template-columns: 1fr }
+      .readings .line { display: flex }
+      .readings article+article { border-top: 1px solid var(--line); padding-top: 9px }
+      #graph { height: 224px }
+      #range { margin-left: 48px; margin-right: 12px; width: calc(100% - 60px) }
+      #visual-gallery { gap: 4px; padding: 8px 4px }
+      #visual-gallery, figcaption small { font-size: 11px }
+      #visual-shots button, #visual-peak { min-height: 36px }
+      #visual-selection output { font-size: 13px }
+    }
+    @media print {
+      :root { color-scheme: light; --page: white; --panel: white; --ink: #182331; --dim: #4f5c67; --line: #dce1e6; --ios: #2958cf; --android: #007963; --harmony: #9c4ca9; --bad: #b63823; --ok: #007351; --warn: #9c5800 }
+      body { padding: 0; print-color-adjust: exact; -webkit-print-color-adjust: exact }
+      section, figure, tr { break-inside: avoid }
+      #visual-range, #range, #visual-shots, #visual label, #visual-peak, #pairs button { display: none }
+      .table { max-height: none; overflow: visible }
+      th, td { padding: 3px; font-size: 10px; white-space: normal }
+      #visual-over button { color: inherit; font-size: inherit }
+      .frame img { max-height: 230px }
+    }
+  </style>
+</head>
+<body>
+  <p class="brand">SimHarbor / Animation Watch</p>
+  <header><h1>三端动画对比</h1><div id="outcome"></div></header>
+  <section id="visual" hidden>
+    <div class="line">
+      <h2>画面差异</h2>
+      <div class="actions"><span id="visual-count"></span><button id="visual-peak" hidden></button></div>
+    </div>
+    <p id="visual-info"></p>
+    <p id="visual-sync" hidden></p>
+    <p id="visual-reason" class="inconclusive" hidden></p>
+    <div id="visual-data" hidden>
+      <svg id="visual-graph" role="img" aria-label="画面差异面积随时间的变化，红点为超标帧，虚线为阈值"></svg>
+      <input id="visual-range" aria-label="选择画面帧" type="range" min="0" max="1000000" step="1" value="0">
+      <p id="visual-caption">曲线显示各时刻差异最大的一组。虚线表示上限，红点表示超标，灰色区间缺少可比画面。聚焦滑块后按左右方向键逐帧查看。</p>
+      <div class="line" id="visual-selection">
+        <output id="visual-current" for="visual-range"></output>
+        <label hidden><input type="checkbox" checked id="visual-mask">高亮差异</label>
+      </div>
+      <div id="visual-shots"></div>
+      <div id="visual-gallery" hidden></div>
+      <p id="visual-frames" hidden></p>
+      <details id="visual-list" hidden>
+        <summary id="visual-summary"></summary>
+        <p>点击时间定位到对应帧。帧号后是各端录屏的显示时间戳，单位为毫秒。仅关键帧附截图。</p>
+        <div class="table">
+          <table>
+            <thead><tr id="visual-head"></tr></thead>
+            <tbody id="visual-over"></tbody>
+          </table>
+        </div>
+      </details>
+    </div>
+  </section>
+  <section>
+    <div class="line"><h2 id="axis"></h2><label for="range">动画进度 <output id="progress"></output></label></div>
+    <div class="layout">
+      <div class="plot">
+        <svg id="graph" role="img" aria-label="三端按运动起止时刻对齐的相对位移曲线"></svg>
+        <input id="range" type="range" min="0" max="1000" step="1" value="500">
+      </div>
+      <div class="readings" id="readings"></div>
+    </div>
+    <p>横轴为各端动画进度。纵轴为相对起点的变化量除以净变化量的绝对值。采样间按直线插值。</p>
+  </section>
+  <section>
+    <h2>逐对检查</h2>
+    <p id="limits"></p>
+    <div id="pairs"></div>
+  </section>
+  <details>
+    <summary>录制来源与采样信息</summary>
+    <div id="sources"></div>
+    <p>不同平台的观测时机可能不同。曲线反映采样值，无法确认屏幕实际呈现时刻。</p>
+  </details>
+  <script type="application/json" id="data">__MOTION_JSON__</script>
+  <script>
+    'use strict'
+    const byId = id => document.getElementById(id)
+    const result = JSON.parse(byId('data').textContent)
+    const { tracks, pairs, channel, limits, visual } = result
+    const labels = { ios: 'iOS', android: 'Android', harmony: 'HarmonyOS' }
+    const outcomes = { passed: '一致', failed: '不一致', inconclusive: '证据不足' }
+    const reasons = { curve: '曲线偏差超限', duration: '时长差超限', distance: '变化量差超限', direction: '方向相反', incomplete: '缺少完整轨迹', visual: '画面差异超限', screen: '画面差异超限' }
+    const channels = { x: '水平位移', y: '垂直位移', w: '宽度变化', h: '高度变化', opacity: '透明度变化', rotation: '旋转角度' }
+    const fmt = (n, suffix = '', digits = 2) => Number.isFinite(n) ? Number(n.toFixed(digits)) + suffix : '—'
+    const gaps = {
+      'Missing recording': '未提供录制文件',
+      'Incomplete recording': '录制不完整',
+      'Interrupted or partial recording': '录制中断或只覆盖了部分动作',
+      'Missing target samples': '缺少目标节点的采样',
+      'Initial or final value differs from goal': '起点或终点与目标值不符',
+      'No net displacement on selected channel': '所选属性没有净变化',
+      'No stationary sample after motion': '未采到动作结束后的静止状态',
+      'Too few samples or missed frames during motion': '运动期间采样过少或有漏帧',
+      'Sampling gap during motion': '运动期间存在采样缺口',
+    }
+    const pct = n => Number.isFinite(n) ? fmt(n * 100, '%', 2) : '—'
+    // Distinguish small overages that would round to the displayed threshold.
+    const areaPct = n => Number.isFinite(n) ? fmt(n * 100, '%', 4) : '—'
+    const el = (name, text, cls) => {
+      const node = document.createElement(name)
+      if (text != null) node.textContent = text
+      if (cls) node.className = cls
+      return node
+    }
+    const badge = (status, title = '') => el('span', title + outcomes[status], 'badge ' + status)
+    if (visual) byId('outcome').append(badge(result.traceOutcome, '属性 · '), badge(visual.outcome, '画面 · '))
+    byId('outcome').append(badge(result.outcome, visual ? '综合 · ' : ''))
+    const targets = new Set(Object.values(tracks).map(t => t.node).filter(Boolean))
+    byId('axis').textContent = (channels[channel] || channel) + (targets.size === 1 ? ' · ' + [...targets][0] : '')
+    byId('limits').textContent = [
+      '允许时长差 ' + fmt(limits.durationMs, ' ms'),
+      '允许曲线偏差 ' + pct(limits.curve),
+      Number.isFinite(limits.distance) ? '允许变化量差 ' + fmt(limits.distance) : '不比较绝对变化量',
+      Number.isFinite(limits.maxGapMs) ? '最大采样间隔 ' + fmt(limits.maxGapMs, ' ms') : '',
+      visual ? '允许画面差异 ' + areaPct(visual.limit) : '',
+    ].filter(Boolean).join(' · ')
+    const slider = byId('range')
+    let peak = -1
+    let progress = 0.5
+    for (const pair of pairs) {
+      const box = el('article')
+      const title = el('div', null, 'line')
+      title.append(el('h3', pair.platforms.map(k => labels[k]).join(' / ')), badge(pair.outcome))
+      const stats = el('dl')
+      function stat(name, text, code) {
+        stats.append(el('dt', name), el('dd', text, pair.reasons.includes(code) ? 'failed' : ''))
+      }
+      stat('时长差', fmt(pair.durationDeltaMs, ' ms'), 'duration')
+      stat('最大曲线偏差', pct(pair.maxCurveDelta), 'curve')
+      if (Number.isFinite(limits.distance)) stat('变化量差', fmt(pair.distanceDelta), 'distance')
+      if (pair.visual) {
+        const v = pair.visual
+        stats.append(el('dt', '属性判定'), el('dd', outcomes[pair.traceOutcome], pair.traceOutcome))
+        stats.append(el('dt', '画面判定'), el('dd', outcomes[v.outcome], v.outcome))
+        stats.append(el('dt', '最大画面差异'), el('dd', areaPct(v.peak), v.outcome))
+        stats.append(el('dt', '超标帧 / 可比帧'), el('dd', v.count ? v.over + ' / ' + v.count : '—'))
+      }
+      box.append(title, stats)
+      if (pair.reasons.length) box.append(el('p', pair.reasons.map(k => reasons[k] || k).join('、'), pair.outcome))
+      if (Number.isFinite(pair.atProgress) && pair.maxCurveDelta > 0) {
+        const jump = el('button', '查看曲线偏差峰值 · ' + pct(pair.atProgress) + ' →')
+        jump.onclick = () => {
+          move(pair.atProgress)
+          byId('axis').scrollIntoView({ block: 'start' })
+        }
+        box.append(jump)
+        if (pair.maxCurveDelta > peak) {
+          peak = pair.maxCurveDelta
+          progress = pair.atProgress
+        }
+      }
+      byId('pairs').append(box)
+    }
+
+    const series = []
+    for (const [index, key] of Object.keys(labels).entries()) {
+      const track = tracks[key]
+      const color = 'var(--' + key + ')'
+      const box = el('article')
+      box.style.setProperty('--tone', color)
+      box.style.setProperty('--mark', ['solid', 'dashed', 'dotted'][index])
+      const title = el('div', null, 'line')
+      title.append(el('h3', labels[key]))
+      box.append(title)
+      const unit = channel === 'opacity' ? '' : channel === 'rotation' ? '°' : ' ' + track.unit
+      const sample = el('strong')
+      const details = el('p')
+      if (track.points?.length && !track.reason) {
+        title.append(sample)
+        box.append(details, el('small', '全程 ' + fmt(track.delta, unit) + ' · ' + fmt(track.durationMs, ' ms')))
+        series.push({ sample, details, track, unit, color, dash: ['none', '9 5', '2 5'][index] })
+      } else {
+        title.append(el('span', '证据不足', 'inconclusive'))
+        box.append(el('p', gaps[track.reason] || track.reason || '无有效采样'))
+      }
+      byId('readings').append(box)
+      const source = el('p', [labels[key], track.node, track.source, track.samples != null ? track.samples + ' 个采样' : null].filter(Boolean).join(' · '))
+      if (track.recordingId) source.append(' · ', el('code', track.recordingId))
+      byId('sources').append(source)
+    }
+    const graph = byId('graph')
+    const svg = (kind, attrs, text, target = graph) => {
+      const node = document.createElementNS('http://www.w3.org/2000/svg', kind)
+      for (const [attr, value] of Object.entries(attrs)) node.setAttribute(attr, value)
+      if (text != null) node.textContent = text
+      target.append(node)
+      return node
+    }
+    function at(points, t) {
+      const i = points.findIndex(p => p[0] >= t)
+      if (i < 0) return points[points.length - 1][1]
+      if (i === 0) return points[0][1]
+      const [a, b] = points[i - 1], [c, d] = points[i]
+      return b + (d - b) * (t - a) / (c - a)
+    }
+    let update
+    function move(t) {
+      progress = Math.max(0, Math.min(1, t))
+      slider.value = Math.round(1000 * progress)
+      update()
+    }
+    function draw() {
+      graph.replaceChildren()
+      const width = graph.clientWidth, height = graph.clientHeight
+      const left = width < 420 ? 53 : 61, right = width - (width < 420 ? 19 : 28)
+      const top = 14, bottom = height - 28
+      const x = t => left + (right - left) * t
+      const position = event => move((event.clientX - graph.getBoundingClientRect().left - left) / (right - left))
+      graph.onpointerdown = event => { graph.setPointerCapture(event.pointerId); position(event) }
+      graph.onpointermove = event => { if (graph.hasPointerCapture(event.pointerId)) position(event) }
+      const values = series.flatMap(s => s.track.points.map(p => p[1]))
+      const low = Math.min(0, ...values), high = Math.max(0, ...values)
+      const step = Math.max(0.25, Math.ceil((high - low) / 1.5) * 0.25)
+      const min = Math.floor(low / step), max = Math.ceil(high / step)
+      const y = v => bottom - (bottom - top) * (v / step - min) / Math.max(max - min, 1)
+      for (let j = min; j <= max; j++) {
+        const v = j * step
+        svg('line', { x1: left, x2: right, y1: y(v), y2: y(v), stroke: j ? 'var(--line)' : 'var(--dim)' })
+        svg('text', { x: left - 8, y: y(v) + 4, 'text-anchor': 'end' }, pct(v))
+      }
+      for (const t of [0, 0.25, 0.5, 0.75, 1])
+        svg('text', { x: x(t), y: bottom + 20, 'text-anchor': 'middle' }, pct(t))
+      const cursor = svg('line', { y1: top, y2: bottom, stroke: 'var(--dim)', 'stroke-dasharray': '3 3' })
+      for (const s of series) {
+        svg('polyline', {
+          fill: 'none', stroke: s.color, 'stroke-width': 2.5, 'stroke-linecap': 'round',
+          'stroke-dasharray': s.dash, 'stroke-linejoin': 'round',
+          points: s.track.points.map(([t, v]) => x(t) + ',' + y(v)).join(' '),
+        })
+        s.marker = svg('circle', { r: 4.5, fill: s.color, stroke: 'var(--panel)', 'stroke-width': 1.5 })
+      }
+      update = () => {
+        const t = progress
+        byId('progress').textContent = pct(t)
+        slider.setAttribute('aria-valuetext', pct(t))
+        cursor.setAttribute('x1', x(t))
+        cursor.setAttribute('x2', x(t))
+        for (const s of series) {
+          const v = at(s.track.points, t)
+          s.marker.setAttribute('cx', x(t))
+          s.marker.setAttribute('cy', y(v))
+          s.sample.textContent = pct(v)
+          s.details.textContent = fmt(Math.abs(s.track.delta) * v, s.unit) + ' · ' + fmt(s.track.durationMs * t, ' ms')
+        }
+      }
+      slider.oninput = () => move(slider.valueAsNumber / 1000)
+      move(progress)
+    }
+    if (series.length) {
+      draw()
+      new ResizeObserver(draw).observe(graph)
+    } else {
+      graph.parentElement.replaceChildren(el('p', '暂无可绘制的轨迹。'))
+      byId('progress').parentElement.hidden = true
+    }
+
+    function renderVisual() {
+      const { limit, mode, region, normalized, durationMs, grid, states = [], shots = [] } = visual
+      const covered = states.filter(s => Number.isFinite(s.score))
+      const failures = covered.filter(s => s.score > limit)
+      const isPixel = mode === 'pixels'
+      const issues = {
+        missing: '缺少录屏，无法确认三端画面一致。',
+        incomplete: '录屏覆盖不足或有效帧过少，已保留可用的画面证据。',
+        decode: '无法读取录屏画面，请检查视频后重新对比。',
+        'no-overlap': '录屏缺少可供共同对比的时段。'
+      }
+      byId('visual').hidden = false
+      byId('visual-info').textContent = [
+        '差异面积上限 ' + areaPct(limit),
+        isPixel ? '直接比较画面颜色' : '比较相对各自首帧的变化区域',
+        normalized ? '按动画进度对齐' : '按原始时间对齐',
+        grid ? grid.width + ' × ' + grid.height + ' 网格' : '',
+        region ? '选区从 (' + pct(region.left) + ', ' + pct(region.top) + ') 到 (' + pct(region.right) + ', ' + pct(region.bottom) + ')' : '全屏',
+      ].filter(Boolean).join(' · ')
+      const sync = Object.entries(visual.sync || {})
+      if (sync.length) {
+        byId('visual-sync').hidden = false
+        byId('visual-sync').textContent = '录屏偏移（ms）　' + sync.map(([key, s]) =>
+          labels[key] + ' ' + fmt(s.offsetMs) +
+          (Number.isFinite(s.uncertaintyMs) ? ' ± ' + fmt(s.uncertaintyMs) : '') +
+          (s.adjustmentMs ? '（手动调整 ' + fmt(s.adjustmentMs, ' ms') + '）' : '')
+        ).join('　/　')
+      }
+      if (visual.reason || !covered.length) {
+        byId('visual-reason').hidden = false
+        byId('visual-reason').textContent = issues[visual.reason] || '画面证据不足，无法确认一致。'
+      }
+      if (!covered.length) return
+      byId('visual-data').hidden = false
+      byId('visual-count').textContent = '超标 ' + failures.length + ' / ' + covered.length + ' 个可比时刻'
+      byId('visual-count').className = failures.length ? 'failed' : ''
+      const peakIndex = states.indexOf(covered.reduce((a, b) => b.score > a.score ? b : a))
+      const when = s => normalized ? pct(s.at) : fmt(s.at * durationMs, ' ms', 2)
+      const pairName = s => s.platforms.map(k => labels[k]).join(' / ')
+      const frameLabel = f => f ? '#' + f.number + ' · ' + fmt(f.ptsMs, ' ms') : '—'
+      const evidence = new Map(shots.map(shot => [shot.index, shot]))
+      const range = byId('visual-range')
+      const gallery = byId('visual-gallery')
+      const mask = byId('visual-mask')
+      const peakButton = byId('visual-peak')
+      const chart = byId('visual-graph')
+      const rows = new Map()
+      const buttons = new Map()
+      const keys = Object.keys(labels)
+      function seekFrame(t) {
+        const i = states.findIndex(s => s.at > t)
+        selectFrame(i === -1 ? states.length - 1 : Math.max(0, i - 1))
+      }
+      // Match the spacing of the real timeline during a drag. Keyboard steps
+      // still advance one frame state at a time, even at a variable frame rate.
+      range.oninput = () => seekFrame(range.valueAsNumber / range.max)
+      range.onkeydown = event => {
+        if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(event.key)) return
+        event.preventDefault()
+        const step = ['ArrowRight', 'ArrowUp'].includes(event.key) ? 1 : -1
+        selectFrame(Math.max(0, Math.min(states.length - 1, active + step)))
+      }
+      mask.onchange = () => gallery.classList.toggle('unmarked', !mask.checked)
+      peakButton.textContent = '峰值 ' + areaPct(states[peakIndex].score) + ' · ' + when(states[peakIndex])
+      peakButton.hidden = false
+      peakButton.onclick = () => selectFrame(peakIndex)
+
+      // Only raster images embedded by the exporter can appear in the report.
+      function image(data, alt, cls) {
+        if (typeof data !== 'string' || !/^data:image\/(jpeg|png);base64,[A-Za-z0-9+/]+=*$/.test(data)) return
+        const img = el('img', null, cls)
+        img.alt = alt
+        img.src = data
+        return img
+      }
+      function showShot(state, shot) {
+        gallery.replaceChildren()
+        let hasMask = false
+        for (const key of keys) {
+          const screen = image(shot?.images[key], labels[key] + ' 录屏截图')
+          if (!screen) continue
+          const caption = el('figcaption', labels[key])
+          caption.append(el('small', frameLabel(state.frames[key])))
+          const frame = el('div', null, 'frame')
+          frame.append(screen)
+          const layer = state.platforms.includes(key) && image(shot.mask, '', 'mask')
+          if (layer) {
+            frame.append(layer)
+            hasMask = true
+          }
+          if (region) {
+            const area = el('div', null, 'region')
+            Object.assign(area.style, {
+              left: pct(region.left), top: pct(region.top),
+              width: pct(region.right - region.left), height: pct(region.bottom - region.top),
+            })
+            frame.append(area)
+          }
+          const figure = el('figure')
+          figure.append(caption, frame)
+          gallery.append(figure)
+        }
+        mask.parentNode.hidden = !hasMask
+        gallery.hidden = !gallery.children.length
+        const note = byId('visual-frames')
+        note.hidden = !gallery.hidden
+        note.textContent = ['此刻没有附图', ...keys.map(k => labels[k] + ' ' + frameLabel(state.frames[k]))].join('　')
+      }
+      if (shots.length) byId('visual-shots').append('查看截图')
+      for (const { index } of shots) {
+        const button = el('button', (index === peakIndex ? '峰值 · ' : '') + when(states[index]))
+        button.onclick = () => selectFrame(index)
+        buttons.set(index, button)
+        byId('visual-shots').append(button)
+      }
+      if (failures.length) {
+        byId('visual-list').hidden = false
+        byId('visual-summary').textContent = '超标帧明细 · ' + failures.length + ' 个时刻'
+        for (const name of [normalized ? '进度' : '时间', '面积占比', '最大差异组合', ...Object.values(labels)]) {
+          byId('visual-head').append(el('th', name))
+        }
+        const body = byId('visual-over')
+        for (const [i, state] of states.entries()) {
+          if (!(state.score > limit)) continue
+          const row = el('tr')
+          const time = el('td')
+          const button = el('button', when(state) + (evidence.has(i) ? ' · 图' : ''))
+          button.onclick = () => {
+            selectFrame(i)
+            chart.scrollIntoView({ block: 'start' })
+          }
+          time.append(button)
+          row.append(time, el('td', areaPct(state.score), 'failed'), el('td', pairName(state)))
+          for (const k of keys) row.append(el('td', frameLabel(state.frames[k])))
+          rows.set(i, row)
+          body.append(row)
+        }
+      }
+
+      let active = -1, updateCursor
+      function selectFrame(index) {
+        const state = states[index]
+        rows.get(active)?.removeAttribute('aria-current')
+        rows.get(index)?.setAttribute('aria-current', 'true')
+        active = index
+        range.value = Math.round(state.at * range.max)
+        const status = Number.isFinite(state.score)
+          ? areaPct(state.score) + ' · ' + pairName(state)
+          : '缺少共同画面'
+        const current = byId('visual-current')
+        current.textContent = when(state) + '　' + status
+        if (state.score > limit) current.append(el('span', '超标', 'badge failed'))
+        range.setAttribute('aria-valuetext', current.textContent)
+        for (const [i, button] of buttons) button.setAttribute('aria-pressed', String(i === index))
+        showShot(state, evidence.get(index))
+        updateCursor()
+        if (normalized && series.length) move(state.at)
+      }
+      function drawScores() {
+        chart.replaceChildren()
+        const left = 60, right = Math.max(left + 1, chart.clientWidth - 23)
+        const bottom = chart.clientHeight - 23
+        const ceiling = Math.max(0.01, limit, states[peakIndex].score)
+        const x = t => left + (right - left) * t
+        const y = v => bottom - (bottom - 15) * v / ceiling
+        const add = (kind, attrs, text) => svg(kind, attrs, text, chart)
+        for (const t of [0, 0.5, 1]) {
+          add('text', { x: x(t), y: bottom + 17, 'text-anchor': 'middle' }, when({ at:t }))
+        }
+        for (const v of [0, ceiling]) {
+          add('line', { x1:left, x2:right, y1:y(v), y2:y(v), stroke:'var(--line)' })
+          add('text', { x:left-6, y:y(v)+4, 'text-anchor':'end' }, pct(v))
+        }
+        // Draw held intervals as steps. A gap never connects two measured points.
+        let gaps = '', normal = '', failed = '', dots = ''
+        for (const [i, state] of states.entries()) {
+          const next = states[i+1]
+          const start = x(state.at), end = x(next?.at ?? 1)
+          if (!Number.isFinite(state.score)) {
+            gaps += 'M' + start + ',15H' + end + 'V' + bottom + 'H' + start + 'Z'
+            continue
+          }
+          const line = 'M' + start + ',' + y(state.score) + 'H' + end + (Number.isFinite(next?.score) ? 'V' + y(next.score) : '')
+          if (state.score > limit) {
+            failed += line
+            dots += 'M' + start + ',' + y(state.score) + 'h0.01'
+          } else normal += line
+        }
+        add('path', { d:gaps, fill:'var(--muted)' })
+        add('line', { x1:left, x2:right, y1:y(limit), y2:y(limit), stroke:'var(--bad)', 'stroke-dasharray':'4 4' })
+        for (const [d, color, width] of [[normal,'ios',2],[failed,'bad',2],[dots,'bad',6]]) {
+          add('path', { d, stroke:'var(--'+color+')', 'stroke-width':width, 'stroke-linecap':'round', fill:'none' })
+        }
+        const cursor = add('line', { y1:7, y2:bottom, stroke:'var(--ink)' })
+        const point = add('circle', { r:4, stroke:'var(--panel)', fill:'var(--ink)' })
+        updateCursor = () => {
+          const state = states[active]
+          cursor.setAttribute('x1', x(state.at))
+          cursor.setAttribute('x2', x(state.at))
+          point.setAttribute('cx', x(state.at))
+          point.setAttribute('cy', y(state.score))
+          point.setAttribute('visibility', Number.isFinite(state.score) ? 'visible' : 'hidden')
+        }
+        if (active >= 0) updateCursor()
+        chart.onpointerdown = event => seekFrame((event.clientX - chart.getBoundingClientRect().left - left) / (right - left))
+      }
+      drawScores()
+      new ResizeObserver(drawScores).observe(chart)
+      selectFrame(evidence.has(peakIndex) ? peakIndex : shots[0]?.index ?? peakIndex)
+    }
+    if (visual) renderVisual()
+  </script>
+</body>
+</html>

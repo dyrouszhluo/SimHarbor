@@ -3,7 +3,7 @@
 import base64
 import sys
 
-from . import mcp
+from . import harmony_watch, mcp
 from .common import locked
 from .contract import OPS, integer, schema, string, validate
 from .errors import Failure, require
@@ -49,7 +49,15 @@ INPUTS = {
 
 class Session:
     def __init__(
-        self, device, *, read_only=False, hap=None, flow=None, replace=False, allow_unsigned_emulator=False
+        self,
+        device,
+        *,
+        read_only=False,
+        touchrig=False,
+        hap=None,
+        flow=None,
+        replace=False,
+        allow_unsigned_emulator=False,
     ):
         require(not (read_only and (hap or flow)), "no installation or flow in read-only mode")
         require(hap or not (replace or allow_unsigned_emulator), "a local HAP for installation options")
@@ -75,6 +83,21 @@ class Session:
             if (not read_only or op in READ_ONLY) and (op not in ("install", "verify") or op in self.digests)
         }
 
+        self.watch = {}
+        if touchrig:
+            for op, description in harmony_watch.DESCRIPTIONS.items():
+                write = op in harmony_watch.WRITES
+                if write and read_only:
+                    continue
+                name = "harmony_touchrig_" + op.replace(".", "_")
+                self.watch[name] = op
+                self.tools[name] = {
+                    "name": name,
+                    "description": description + " ArkUI application samples in vp.",
+                    "inputSchema": harmony_watch.inputs(op),
+                    "annotations": {"readOnlyHint": not write},
+                }
+
     def invoke(self, name, args):
         spec = self.tools.get(name)
         if not spec:
@@ -97,6 +120,10 @@ class Session:
         if op in ("tap", "type"):
             require(("target" in args) != ("label" in args), "one target or label")
         with locked("harmony"):
+            if name in self.watch:
+                return mcp.content(
+                    harmony_watch.execute(device, self.watch[name], args, allow_writes=not self.read_only)
+                )
             if op == "screenshot":
                 data, info = device.screen()
                 result = mcp.content({**info, "format": "png", "bytes": len(data)})
@@ -152,6 +179,8 @@ def invoke(session, name, args):
             "code": exc.code,
             "message": str(exc) if exc.code in safe else "Check the local HarmonyOS session and arguments.",
         }
+        if exc.details.get("written") == "unknown":
+            error["written"] = "unknown"
         report = exc.details.get("report")
         if report:
             error.update(phase=report["phase"], completed=len(report["steps"]), assertions=report["assertions"])
@@ -176,6 +205,7 @@ def main(args):
         session = Session(
             device,
             read_only=args.read_only,
+            touchrig=getattr(args, "touchrig", False),
             hap=args.allow_install,
             flow=args.allow_verify,
             replace=args.replace,

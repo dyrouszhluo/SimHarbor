@@ -2,6 +2,8 @@
 
 `./harbor harmony` 在本机构建受信任的 Stage 工程，也能直接安装已有 HAP。构建不需要连接设备。连接已有目标前请自行核对设备身份、解锁并授权调试。准备好本地镜像后，也可以创建独立的测试模拟器。**请用专门的测试目标**，关闭通知和无关窗口，避免输入真实账号、口令或其他敏感信息。
 
+调试原生 ArkUI 动画时，用 [Animation Watch](animation-watch.md) 录制已登记属性，或将[本地 HAR](../providers/harmony-watch/README.md) 接入既有调试工程。
+
 ## 工具链与构建
 
 按华为的 [Command Line Tools 安装说明](https://developer.huawei.com/consumer/en/doc/HarmonyOS-Guides/ide-commandline-get/) 获取与主机架构相符的工具并核对完整性。也可以使用已安装的 DevEco Studio。按所用版本的 [命令行构建指南](https://developer.huawei.com/consumer/en/doc/doccenter-deveco-studio/ide-command-line-building-app/) 准备 JDK、Node.js 和依赖源。避免在以点开头的隐藏目录内构建 Hvigor 工程。
@@ -50,8 +52,8 @@ export DEVECO_SDK_HOME="$SIMHARBOR_HARMONY_TOOLS/sdk"
 - 先检查 `doctor` 返回的 `headless`、`create`、`start`。如果没有官方 Emulator 工具，则创建、启动和管理操作返回 `EMULATOR_BLOCKED`。只有 devecocli 时仍可查询已下载的镜像。镜像查询可能由厂商工具访问镜像目录服务。请把示例产品、系统版本替换为 `images` 里已下载的 Release 镜像。许可证由使用者在官方工具里确认。只有显式执行 `download` 才下载镜像，没有自动接受许可、覆盖镜像或更改全局配置的操作。
 - 参照[华为模拟器命令行说明](https://developer.huawei.com/consumer/cn/doc/harmonyos-guides/ide-emulator-command-line/)，创建实例需要支持 `-create` 的 Emulator。每个数据根只创建一个随机命名的实例，使用专属 `-instancePath`，核对创建前后的名称、UUID 和实例文件。不会覆盖旧实例或修改 DevEco 的全局模拟器路径。工具无法从 `-list -details` 返回可核对的实例时会停止，检查本机记录后再决定下一步。
 - 默认 `start` 显式传入 `-noWindow`，华为从模拟器 26.0.0 开始支持。若工具帮助未声明该能力，会停止启动。愿意在本机显示模拟器窗口时可以改用 `./harbor harmony emulator start --window`。这需要工具支持 `-start`、`-instancePath` 和 `-hdcport`。启动使用 10000 到 16555 之间的本地空闲端口。若未能确认启动结果，先检查 `status` 和本地日志，避免重复创建或启动。
-- `--target @managed` 绑定当前数据根自行创建的实例。每次访问都复核所有权记录、实例名称与 UUID、运行状态、回环端口及 HDC 授权。若 Emulator 未报告端口，会再查询 `devecocli emulator list`，要求名称与序列号唯一对应。不能核对时拒绝操作，不能以另一台在线设备替代。MCP 也支持这个目标。
-- 完成后执行 `./harbor harmony emulator stop`，只停止所有权和端口匹配的实例，保留应用和镜像。若设备工具无法验证绑定，检查官方工具和本地日志。SimHarbor 不会强制终止未知进程、删除镜像或重置设备。
+- `--target @managed` 绑定当前数据根自行创建的实例。每次访问都复核所有权记录、实例名称与 UUID、运行状态、回环端口及 HDC 授权。若 Emulator 未报告端口且安装了 devecocli，会再查询 `devecocli emulator list`，要求名称与序列号唯一对应。部分 6.1 版本把端口标作 `notset`，没有可用序列号时可在 macOS 上核对本次启动的进程、完整参数与监听端口。不能核对时拒绝操作，不能以另一台在线设备替代。MCP 也支持这个目标。
+- 完成后执行 `./harbor harmony emulator stop`，只停止所有权和端口匹配的实例，保留应用和镜像。在 6.1.1 上，官方停止命令可能无法定位自定义实例目录。若停止失败，先检查实例状态和本地日志。SimHarbor 不会强制终止未知进程、删除镜像或重置设备。
 
 ### 获取一份独立的手机镜像
 
@@ -145,6 +147,7 @@ harmony_app swipe --x1 450 --y1 1250 --x2 450 --y2 480 --velocity 900
 | --- | --- |
 | 只读 | `harmony_discover`、`harmony_status`、`harmony_tree`、`harmony_screenshot`、`harmony_wait`、`harmony_logs` |
 | 默认控制 | 只读工具及 `harmony_launch`、`harmony_stop`、`harmony_tap`、`harmony_type`、`harmony_point`、`harmony_swipe` |
+| `--touchrig` | 开放 [Animation Watch](animation-watch.md) 查询和检查。仅在有写权限时开放开始、停止与触发示例动画 |
 | `--allow-install HAP` | 额外开放 `harmony_install`，覆盖更新另需本地指定 `--replace` |
 | `--allow-verify FLOW` | 额外开放 `harmony_verify` 执行一份本地认可的流程 |
 
