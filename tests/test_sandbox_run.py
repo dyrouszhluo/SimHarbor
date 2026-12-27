@@ -130,6 +130,7 @@ class NativeRunTests(unittest.TestCase):
             invoke.return_value.stdout = encode({"ok": True, "data": job}).encode()
             sandbox_run._work(job, env)
             argv = invoke.call_args.args[0]
+            self.assertEqual(invoke.call_args.kwargs["env"]["PYTHONDONTWRITEBYTECODE"], "1")
             self.assertEqual(argv[2:6], ["work", job["jobId"], "--at", REV])
             self.assertNotIn("private-value", str(argv))
             invoke.return_value.stdout = b"not a receipt"

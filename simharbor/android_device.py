@@ -10,20 +10,21 @@ import subprocess
 import time
 from pathlib import Path
 
+from . import mobile_tools
 from .common import home, mkdir, parse_json, run, tail, write_json
 from .errors import Failure, require
 
 GRADLE_VERSION = "8.11.1"
-TOOLS = Path(__file__).resolve().parents[1] / ".tools/android"
 PACKAGE = re.compile(r"[A-Za-z][A-Za-z0-9_]*(?:\.[A-Za-z][A-Za-z0-9_]*)+")
 AVD = re.compile(r"harbor_[0-9a-f]{16}")
 MODULE = re.compile(r"[A-Za-z][A-Za-z0-9_-]{0,63}")
 
 
 def tools():
-    sdk = Path(os.getenv("ANDROID_HOME") or os.getenv("ANDROID_SDK_ROOT") or TOOLS / "sdk").resolve()
-    jdk = Path(os.getenv("JAVA_HOME") or TOOLS / "jdk/Contents/Home").resolve()
-    gradle = TOOLS / f"gradle-{GRADLE_VERSION}/bin/gradle"
+    root = mobile_tools.directory() / "android"
+    sdk = Path(os.getenv("ANDROID_HOME") or os.getenv("ANDROID_SDK_ROOT") or root / "sdk").resolve()
+    jdk = Path(os.getenv("JAVA_HOME") or root / "jdk/Contents/Home").resolve()
+    gradle = root / f"gradle-{GRADLE_VERSION}/bin/gradle"
     if not gradle.exists():
         gradle = Path(shutil.which("gradle") or gradle)
     avdmanager = sdk / "cmdline-tools/19.0/bin/avdmanager"
@@ -66,7 +67,7 @@ def doctor():
             if not version[1].split(".")[0].isdigit() or int(version[1].split(".")[0]) < 17:
                 missing.append("JDK 17+")
     if not {"gradle", "java", "javac", "JDK 17+"}.intersection(missing):
-        env = {"JAVA_HOME": str(paths["jdk"]), "GRADLE_USER_HOME": str(TOOLS / "gradle-home")}
+        env = {"JAVA_HOME": str(paths["jdk"]), "GRADLE_USER_HOME": mobile_tools.gradle_home()}
         try:
             report = run(
                 [paths["gradle"], "--offline", "--no-scan", "--version"], env=env, check=False, timeout=15
@@ -77,14 +78,15 @@ def doctor():
         versions["gradle"] = version[1] if version else "unknown"
         if versions["gradle"] != GRADLE_VERSION:
             missing.append(f"Gradle {GRADLE_VERSION}")
+    source = "PATH"
+    if paths["gradle"] == mobile_tools.directory() / f"android/gradle-{GRADLE_VERSION}/bin/gradle":
+        source = "repository" if mobile_tools.directory() == mobile_tools.DEFAULT else "external"
     return {
         "ready": not missing,
         "apkReady": not set(missing).difference({"gradle", f"Gradle {GRADLE_VERSION}", "javac", "platform"}),
-        "gradleSource": None
-        if "gradle" in missing
-        else ("repository" if paths["gradle"] == TOOLS / f"gradle-{GRADLE_VERSION}/bin/gradle" else "PATH"),
+        "gradleSource": None if "gradle" in missing else source,
         "versions": versions,
-        "cutleafOffline": (TOOLS / "offline-maven").is_dir(),
+        "cutleafOffline": mobile_tools.maven().is_dir(),
         "missing": missing,
         "paths": {k: str(v) for k, v in paths.items()},
         "setup": "scripts/android-setup",
@@ -216,7 +218,7 @@ class Device:
             "ANDROID_HOME": str(self.paths["sdk"]),
             "ANDROID_SDK_ROOT": str(self.paths["sdk"]),
             "JAVA_HOME": str(self.paths["jdk"]),
-            "GRADLE_USER_HOME": os.getenv("GRADLE_USER_HOME") or str(TOOLS / "gradle-home"),
+            "GRADLE_USER_HOME": mobile_tools.gradle_home(),
             "ANDROID_USER_HOME": str(user),
             "ANDROID_EMULATOR_HOME": str(user),
             "ANDROID_AVD_HOME": str(user / "avd"),

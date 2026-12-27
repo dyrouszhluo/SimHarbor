@@ -22,6 +22,8 @@ Use Python 3.9+ and a local Docker engine on Linux. A Mac defaults to a private 
 
 The self-test runs two clients through branching, inspection, merge and conflict checks. For native work, install the matching SDKs and simulators on the Mac. Only build trusted projects. Native build scripts run with the operator's privileges. The two HarmonyOS flags below allow a visible emulator and an unsigned debug HAP on that disposable emulator.
 
+To [reuse native tools across source upgrades](docs/standalone.md#跨版本复用移动工具链), set `export SIMHARBOR_MOBILE_TOOLS="$HOME/.simharbor-cloud/toolchains"` before installation and in every new checkout. Without this setting, the installers keep using `.tools` in the checkout.
+
 ```sh
 demo="$(mktemp -d)"
 ./harbor trio new "$demo/PocketStart" --name PocketStart --template blank

@@ -1,6 +1,8 @@
 """Exercise Android host boundaries and evidence without touching SDK tools."""
 
 import hashlib
+import os
+from pathlib import Path
 from unittest.mock import Mock, call, patch
 
 from simharbor import android, android_apk, android_files, android_record
@@ -63,15 +65,21 @@ class ActionTests(Case):
         apk.parent.mkdir(parents=True)
         apk.write_bytes(b"debug")
         with (
-            patch.object(android, "TOOLS", self.root / "tools"),
+            patch.dict(os.environ, SIMHARBOR_MOBILE_TOOLS=str(self.root / "tools")),
             patch.object(android, "run") as gradle,
             patch.object(android_apk, "inspect"),
         ):
             self.raises("OFFLINE_MISSING", android.build, self.device, offline=True)
             gradle.assert_not_called()
-            (android.TOOLS / "offline-maven").mkdir(parents=True)
+            (self.root / "tools/android/offline-maven").mkdir(parents=True)
+            self.device.state["touchrig"] = True
             self.assertEqual(android.build(self.device, offline=True)["task"], ":mobile:assembleDebug")
-            self.assertIn("--offline", gradle.call_args.args[0])
+            args = gradle.call_args.args[0]
+            self.assertIn("--offline", args)
+            self.assertIn(f"-Dsimharbor.mavenDir={self.root / 'tools/android/offline-maven'}", args)
+            repo = Path(android.__file__).resolve().parents[1]
+            self.assertIn(repo / "deploy/android-offline.gradle", args)
+            self.assertIn(f"-Psimharbor.touchrigSdk={repo / 'vendor/touchrig/providers/android-runtime'}", args)
 
     def test_link_stays_in_the_registered_package_and_is_shell_quoted(self):
         for link in (

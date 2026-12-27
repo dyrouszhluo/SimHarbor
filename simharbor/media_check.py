@@ -8,6 +8,7 @@ import shutil
 import sys
 from pathlib import Path
 
+from . import mobile_tools
 from .common import parse_json, run
 from .errors import Failure, require
 
@@ -22,11 +23,7 @@ def tool(name):
     if explicit:
         return explicit
     bundled = (
-        Path(__file__).resolve().parents[1]
-        / ".tools/media/node_modules"
-        / ("@" + name + "-installer")
-        / "darwin-arm64"
-        / name
+        mobile_tools.directory() / "media/node_modules" / ("@" + name + "-installer") / "darwin-arm64" / name
     )
     return str(bundled) if os.access(bundled, os.X_OK) else name
 

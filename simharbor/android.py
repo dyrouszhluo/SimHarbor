@@ -8,8 +8,8 @@ import time
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-from . import android_actions, android_apk, android_touchrig
-from .android_device import TOOLS, Device, doctor
+from . import android_actions, android_apk, android_touchrig, mobile_tools
+from .android_device import Device, doctor
 from .common import locked, mkdir, now, parse_json, run, write_json
 from .contract import OPS, validate
 from .errors import Failure, require
@@ -108,17 +108,17 @@ def build(device, test=False, *, offline=False):
     folder = mkdir(device.base / "builds" / secrets.token_hex(8))
     task = f":{module}:testDebugUnitTest" if test else f":{module}:assembleDebug"
     log = folder / "gradle.log"
+    repo = Path(__file__).resolve().parents[1]
     flags = ["--console=plain", "--no-scan", "-Pandroid.builder.sdkDownload=false"]
     if device.state.get("touchrig") is True:
         flags.extend(
             [
                 "-Psimharbor.touchrig=true",
                 "-Pkotlin.compiler.execution.strategy=in-process",
-                f"-Psimharbor.touchrigSdk={TOOLS.parents[1] / 'vendor/touchrig/providers/android-runtime'}",
+                f"-Psimharbor.touchrigSdk={repo / 'vendor/touchrig/providers/android-runtime'}",
             ]
         )
-    mirror = TOOLS / "offline-maven"
-    repo = TOOLS.parents[1]
+    mirror = mobile_tools.maven()
     require(type(offline) is bool, "offline flag")
     if offline and not mirror.is_dir():
         raise Failure("OFFLINE_MISSING", "Prepare the Maven snapshot with ./scripts/android-offline first.", 3)

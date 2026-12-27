@@ -13,6 +13,7 @@ from contextvars import ContextVar
 from pathlib import Path, PurePosixPath
 from urllib.parse import unquote, urlparse
 
+from . import mobile_tools
 from .common import home, mkdir, now, parse_json, run, tail, write_json
 from .devices import path_for, save
 from .errors import Failure, require
@@ -196,8 +197,8 @@ def _xcode(state, root, output, test):
 
 
 def bazel_tool():
-    local = Path(__file__).resolve().parent.parent / ".tools/bin/bazelisk"
-    command = shutil.which("bazelisk") or shutil.which("bazel") or (str(local) if local.is_file() else None)
+    local = mobile_tools.directory() / "bin/bazelisk"
+    command = shutil.which("bazelisk") or shutil.which("bazel") or shutil.which(str(local))
     if not command:
         raise Failure("BAZEL_MISSING", "Run ./scripts/setup-bazelisk on the Mac or choose the Xcode profile.", 3)
     return command

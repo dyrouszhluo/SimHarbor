@@ -3,13 +3,14 @@
 set -eu
 umask 077
 root=$(cd "$(dirname "$0")/.." && pwd)
-tools="$root/.tools/android"
-sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$tools/sdk}}"
 if [ "$#" -gt 1 ] || [ "${1:-}" = "--help" ]; then
     echo "Usage: scripts/android-setup [path/to/commandlinetools-mac-..._latest.zip]"
     echo "Read https://developer.android.com/studio#command-tools before downloading Google's archive."
     exit 0
 fi
+mobile=$(cd "$root" && python3 -B -m simharbor.mobile_tools)
+tools="$mobile/android"
+sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$tools/sdk}}"
 if "$root/harbor" android doctor >/dev/null; then
     exec "$root/harbor" android doctor
 fi
@@ -60,7 +61,7 @@ if [ ! -x "$JAVA_HOME/bin/java" ] || [ "${major:-0}" -lt 17 ]; then
 fi
 if [ ! -x "$tools/gradle-8.11.1/bin/gradle" ]; then
     if [ -e "$tools/gradle-8.11.1" ]; then
-        echo "Move the incomplete .tools/android/gradle-8.11.1 directory aside and retry." >&2
+        echo "Move the incomplete $tools/gradle-8.11.1 directory aside and retry." >&2
         exit 3
     fi
     curl --fail --location --retry 3 -o "$stage/gradle.zip" https://services.gradle.org/distributions/gradle-8.11.1-bin.zip

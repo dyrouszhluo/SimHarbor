@@ -10,7 +10,8 @@ if [ "$(uname -s)-$(uname -m)" != Darwin-arm64 ]; then
   echo 'Install ffmpeg and ffprobe with your OS package manager or set FFMPEG and FFPROBE.' >&2
   exit 3
 fi
-base=.tools/media
+mobile=$(python3 -B -m simharbor.mobile_tools)
+base="$mobile/media"
 verify() {
   printf '%s  %s\n' \
     a2ad6f0fc42a3c8f5183ef1d53e906d6bb35478d14a6b67175c30ce6c17e9214 "$base/node_modules/@ffmpeg-installer/darwin-arm64/ffmpeg" \
@@ -26,4 +27,4 @@ fi
 for tool in ffmpeg ffprobe; do
   chmod u+x "$base/node_modules/@$tool-installer/darwin-arm64/$tool"
 done
-echo 'MP4 diagnostics are ready in .tools/media.'
+echo "MP4 diagnostics are ready in $base."

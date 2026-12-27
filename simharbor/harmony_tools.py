@@ -10,6 +10,7 @@ import zipfile
 import zlib
 from pathlib import Path
 
+from . import mobile_tools
 from .common import atomic, home, mkdir, parse_json, run
 from .errors import Failure, require
 
@@ -38,7 +39,7 @@ def tools(*, extra_roots=()):
         [Path(custom).expanduser()]
         if custom
         else [
-            ROOT / ".tools/harmony/command-line-tools",
+            mobile_tools.directory() / "harmony/command-line-tools",
             *extra_roots,
             Path("/Applications/DevEco-Studio.app/Contents"),
             Path("/Applications/DevEco Studio.app/Contents"),

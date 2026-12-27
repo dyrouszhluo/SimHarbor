@@ -12,8 +12,9 @@ case "$(uname -s)-$(uname -m)" in
     digest=27d346ae674aed387a9b6b8f3b6ebd2aca43af9cf0f751b9544def0c95aeda67 ;;
   *) echo "The iOS build worker needs a Mac." >&2; exit 1 ;;
 esac
-mkdir -p .tools/bin
-target=.tools/bin/bazelisk
+mobile=$(python3 -B -m simharbor.mobile_tools)
+mkdir -p "$mobile/bin"
+target="$mobile/bin/bazelisk"
 verify() {
   printf '%s  %s\n' "$digest" "$1" | shasum -a 256 -c - >/dev/null
 }
@@ -21,7 +22,7 @@ if [ -x "$target" ] && verify "$target"; then
   echo "$target $version is ready."
   exit 0
 fi
-part="$(mktemp .tools/bin/bazelisk.XXXXXXXX)"
+part="$(mktemp "$mobile/bin/bazelisk.XXXXXXXX")"
 trap 'rm -f "$part"' EXIT
 curl --fail --show-error --location --retry 2 --proto '=https' --proto-redir '=https' \
   "https://github.com/bazelbuild/bazelisk/releases/download/$version/bazelisk-$platform" -o "$part"

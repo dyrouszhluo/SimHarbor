@@ -124,6 +124,7 @@ class SandboxTests(unittest.TestCase):
         ):
             sandbox.main(args)
             executable, command, env = execute.call_args.args
+            self.assertEqual(env["PYTHONDONTWRITEBYTECODE"], "1")
             self.assertEqual(executable, sys.executable)
             self.assertEqual(command, [executable, str(sandbox.ROOT / "scripts" / script), *forwarded])
             self.assertNotIn("SIMHARBOR_CLOUD_PROFILE", env)

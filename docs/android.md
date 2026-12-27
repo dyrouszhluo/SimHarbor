@@ -8,6 +8,8 @@
 
 ## 准备工具
 
+可在安装前设置 [`SIMHARBOR_MOBILE_TOOLS`](standalone.md#跨版本复用移动工具链)。设置后，本文的 `.tools/` 都指这个绝对目录，工具安装脚本、Gradle 缓存和离线 Maven 快照共用此设置。诊断里的 `gradleSource` 用 `external` 标记这一目录下的 Gradle。
+
 先运行 `./harbor android doctor`。它报告已找到的路径、SDK 修订号及缺项。缺少工具时退出码为 3。检查会读取安装文件，并运行 `gradle --offline --no-scan --version`。联网能力、硬件加速和应用依赖需要在首次启动及构建时确认。
 
 - 若已有工具链，设置 `JAVA_HOME` 指向 JDK 17、`ANDROID_HOME` 指向 SDK、把 Gradle 8.11.1 的 `bin` 放入 `PATH`。本机也可以直接用仓库忽略目录中的 `.tools/android/jdk/Contents/Home`、`.tools/android/sdk`、`.tools/android/gradle-8.11.1`。

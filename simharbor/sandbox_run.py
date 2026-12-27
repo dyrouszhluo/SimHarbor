@@ -108,6 +108,7 @@ def _source(client, args):
 
 def _environment(args):
     env = os.environ.copy()
+    env["PYTHONDONTWRITEBYTECODE"] = "1"
     env["SIMHARBOR_SHOW_STAGES"] = "1"
     for key in (
         "SIMHARBOR_CLOUD_PROFILE",

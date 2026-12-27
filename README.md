@@ -24,6 +24,8 @@
 
 这三步验证两个客户端改代码、排队检查、合并和处理冲突。`--workers` 控制容器内的检查并发数。运行真实应用还需[准备相应的 SDK 和模拟器](docs/standalone.md)。**只执行可信项目**，原生构建脚本拥有 Mac 上当前账号的权限。
 
+换版本时可以保留已安装的工具。安装前设置 `export SIMHARBOR_MOBILE_TOOLS="$HOME/.simharbor-cloud/toolchains"`，以后在任意一份源码里设置同一个值。见[复用移动工具链](docs/standalone.md#跨版本复用移动工具链)。
+
 **从零开发一个应用。** 下例生成 PocketStart，把一份本地页面装入三个原生工程。每端都要启动、进入调试器、恢复执行、点击 Start 并等到 Ready。最后打开 `$demo/review/index.html`。
 
 ```sh

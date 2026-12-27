@@ -7,7 +7,7 @@ import zipfile
 import zlib
 from pathlib import Path
 
-from . import android, android_apk, build, devices, harmony, harmony_tools, trio_journey
+from . import android, android_apk, build, devices, harmony, harmony_tools, mobile_tools, trio_journey
 from .common import home, locked, mkdir, parse_json, run, write_json
 from .errors import Failure, require
 from .session import Session, manage, provision
@@ -161,7 +161,7 @@ def droid(project, args, folder, expected, flow, result):
             if persistent:
                 remember("android", identity)
             result.update(device=identity, runtime="AOSP 35")
-            receipt = android.build(device, offline=args.offline or (android.TOOLS / "offline-maven").is_dir())
+            receipt = android.build(device, offline=args.offline or mobile_tools.maven().is_dir())
             result["log"] = keep_log(folder, "android", receipt["log"])
             dest = folder / f"{project.name}.apk"
             shutil.copyfile(receipt["apk"], dest)

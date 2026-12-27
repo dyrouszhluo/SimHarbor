@@ -9,7 +9,7 @@ import tempfile
 import time
 from pathlib import Path
 
-from . import cloud_jobs, harmony_emulator, harmony_tools
+from . import cloud_jobs, harmony_emulator, harmony_tools, mobile_tools
 from .common import encode, mkdir, run, stop_process
 from .errors import Failure, require
 from .harmony_device import Device, private_server
@@ -21,7 +21,7 @@ VERSION = "HarmonyOS 6.1.1(24)"
 
 def settings():
     """Read operator settings. Job input never selects an executable, device or image path."""
-    root = harmony_tools.ROOT / ".tools"
+    root = mobile_tools.directory()
     depot = Path(os.environ.get("SIMHARBOR_CLOUD_HOME", "~/.simharbor-cloud")).expanduser()
     depot = depot / "toolchains/harmony-6.1.1"
     tools = harmony_tools.tools(extra_roots=(depot / "command-line-tools",))

@@ -8,7 +8,7 @@ import shutil
 import sys
 from pathlib import Path
 
-from . import android_device, cloud_lab, media_check
+from . import android_device, cloud_lab, media_check, mobile_tools
 from .common import encode
 from .errors import Failure
 
@@ -43,8 +43,6 @@ def _jdk(root):
 
 def doctor():
     """Inspect only fixed paths and JDK metadata. Do not invoke any installed tool."""
-    from .cloud_harmony import settings
-
     mac = sys.platform == "darwin"
     try:
         config = cloud_lab.engine_config()
@@ -145,12 +143,35 @@ def doctor():
         ),
         "Restore examples/Cutleaf from the same distribution.",
     )
+    try:
+        mobile_tools.directory()
+    except Failure as exc:
+        check("Mobile tools directory", False, str(exc))
+    else:
+        _native_checks(check, mac)
+    return {
+        "ok": all(c["found"] for c in checks.values() if c["required"]),
+        "static": True,
+        "engine": config.kind if config else "unknown",
+        "checks": checks,
+    }
+
+
+def _native_checks(check, mac):
+    from .build import bazel_tool
+    from .cloud_harmony import settings
+
     check(
         "FFmpeg and ffprobe",
         media_check.available(),
         "Install both tools or run ./scripts/setup-media on Apple Silicon.",
     )
     check("Native worker host", mac, "Run native app jobs on a trusted Mac with the matching SDK.")
+    try:
+        bazel = bazel_tool()
+    except Failure:
+        bazel = None
+    check("Bazel launcher", bazel, "For the optional iOS Bazel profile, run ./scripts/setup-bazelisk on Mac.")
     developer = Path(os.getenv("DEVELOPER_DIR") or "/Applications/Xcode.app/Contents/Developer").expanduser()
     check(
         "Xcode and simctl",
@@ -172,7 +193,11 @@ def doctor():
         and all(android[key].is_file() for key in ("platform", "image")),
         "Review Google's SDK terms. Install API 35 and its system image following docs/android.md.",
     )
-    engine_name = config.kind if config else "unknown"
+    check(
+        "Offline Maven directory",
+        mobile_tools.maven().is_dir(),
+        "For Android --offline, prepare the selected tool directory with ./scripts/android-offline.",
+    )
     try:
         config = settings()
     except (Failure, OSError, ValueError):
@@ -197,12 +222,6 @@ def doctor():
         images and (Path(images) / "system-image").is_dir(),
         "Set SIMHARBOR_HARMONY_IMAGE_ROOT to the licensed root containing system-image/.",
     )
-    return {
-        "ok": all(c["found"] for c in checks.values() if c["required"]),
-        "static": True,
-        "engine": engine_name,
-        "checks": checks,
-    }
 
 
 def _show(report):
@@ -253,6 +272,7 @@ def main(argv=None):
 
     # Always select this installation's owner, even in a shell configured for a remote agent.
     env = os.environ.copy()
+    env["PYTHONDONTWRITEBYTECODE"] = "1"
     env.pop("SIMHARBOR_CLOUD_PROFILE", None)
     command = [sys.executable, str(ROOT / "scripts/cloud"), args.action]
     if args.action == "smoke":

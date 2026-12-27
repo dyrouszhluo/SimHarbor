@@ -68,7 +68,7 @@ export SIMHARBOR_ENGINE_HOME="$SIMHARBOR_CLOUD_HOME"
 | 视频解码与验收 | 安装 FFmpeg 和 ffprobe，或在 Apple Silicon 上运行 `./scripts/setup-media`。 |
 | TouchRig | 用 `./scripts/check-touchrig` 离线核验随附版本。应用端还需集成对应的 Debug SDK，见 [TouchRig](touchrig.md)。 |
 
-HarmonyOS Worker 会在所选云端配置目录下查找 `toolchains/harmony-6.1.1/command-line-tools` 和 `toolchains/harmony-6.1.1/images`。未设置 `JAVA_HOME` 时可使用当前源码目录的 `.tools/android/jdk/Contents/Home`。已有外部安装时，在执行原生任务的终端内显式指定位置。
+HarmonyOS Worker 会在所选云端配置目录下查找 `toolchains/harmony-6.1.1/command-line-tools` 和 `toolchains/harmony-6.1.1/images`。未设置 `JAVA_HOME` 时可使用移动工具目录里的 `android/jdk/Contents/Home`。已有外部安装时，在执行原生任务的终端内显式指定位置。
 
 ```sh
 export SIMHARBOR_HARMONY_TOOLS="/path/to/command-line-tools"
@@ -79,6 +79,26 @@ export SIMHARBOR_HARMONY_IMAGE_ROOT="/path/to/images"
 显式设置 `SIMHARBOR_HARMONY_TOOLS` 后，Worker 只在该工具根目录中查找模拟器。如果模拟器另外安装在 DevEco Studio 中，还需设置 `HARMONY_EMULATOR`，指向实际的 `Emulator` 可执行文件。PocketStart 和 Cutleaf 均使用 `installDeps:true`，需要 `ohpm`。
 
 镜像根目录应直接包含 `system-image/`。默认版本为 `HarmonyOS 6.1.1(24)`，其他版本可设置 `SIMHARBOR_HARMONY_VERSION`。需要隔离工具配置时，用 `SIMHARBOR_HARMONY_PROFILE` 指定 Worker 的私有 HOME。仅在 Emulator 要求显示窗口且本机允许时设置 `SIMHARBOR_HARMONY_WINDOW=1`。仅在专用本机模拟器上测试受信任的未签名 Debug HAP 时设置 `SIMHARBOR_HARMONY_UNSIGNED=1`。
+
+## 跨版本复用移动工具链
+
+例如，先把工具安装在自己的 Mac 上，再下载新版 SimHarbor。每次在源码根目录运行下面两行，检查新版本能否找到上次准备的工具。
+
+```sh
+export SIMHARBOR_MOBILE_TOOLS="$HOME/.simharbor-cloud/toolchains"
+./scripts/sandbox doctor
+```
+
+首次安装前也要设置该变量。使用自己控制的绝对路径，放在应用工程之外。已有安装可以直接指向原来的 `.tools` 目录。未设置时仍使用当前源码下的 `.tools`。切换目录不会自动复制 SDK，也不会安装缺失的依赖。
+
+| 目录内的相对位置 | 如何准备 |
+| --- | --- |
+| `android/sdk`、`android/jdk/Contents/Home`、`android/gradle-8.11.1` | 按 [Android 指引](android.md)安装。显式设置的 `ANDROID_HOME` 和 `JAVA_HOME` 优先。 |
+| `android/gradle-home`、`android/offline-maven` | Gradle 缓存需要可写，或用 `GRADLE_USER_HOME` 另选。联网编译和单测通过后用 `./scripts/android-offline` 生成依赖快照。 |
+| `media`、`bin/bazelisk` | 可选的 `./scripts/setup-media` 和 `./scripts/setup-bazelisk`。已指定的 FFmpeg、ffprobe 和 PATH 上的 Bazel 命令优先。 |
+| `harmony/command-line-tools`、`harmony/images` | 按前述许可和安装流程准备。也可保留已有的 `toolchains/harmony-6.1.1`，或分别指定工具和镜像。 |
+
+诊断只确认离线目录存在，内容能否满足应用依赖需要实际构建。已有的 TouchRig 源码、Gradle 初始化脚本和模板始终随当前源码版本一起使用。工作区数据、Lima 和 Docker 引擎的选择仍遵循[部署配置](engine.md)。使用只读源码目录时，请将待编辑的项目、缓存和 `--out` 放在可写位置。
 
 ## 从零开发一个三端应用
 
