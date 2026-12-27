@@ -11,7 +11,15 @@ const { framePlan, compareScreens } = await load('pixels')
 const { judgeScreens } = await load('verdict')
 const keys = ['ios', 'android', 'harmony']
 const ticks = Array.from({ length: 11 }, (_, i) => 20 * i)
-function run({ lag = ticks, clock = 0, flash = [], trace = 'passed', mode = 'pixels', limit = 0.01 } = {}) {
+function run({
+  lag = ticks,
+  clock = 0,
+  flash = [],
+  flashAt = 80,
+  trace = 'passed',
+  mode = 'pixels',
+  limit = 0.01,
+} = {}) {
   const sources = keys.map((key, i) => ({
     key,
     origin: 0,
@@ -24,7 +32,7 @@ function run({ lag = ticks, clock = 0, flash = [], trace = 'passed', mode = 'pix
       new Map(
         movie.ptsMs.map((t, i) => [
           i,
-          new Uint8Array([flash.includes(key) && t === 80 ? 255 : 0, 0, 0, 255]),
+          new Uint8Array([flash.includes(key) && t === flashAt ? 255 : 0, 0, 0, 255]),
         ]),
       ),
   )
@@ -56,6 +64,14 @@ test('clock uncertainty and held frames are independent of trusted trace violati
   const r = run({ lag: [0, 20, 100, 120, 140, 160, 180, 200], flash: ['ios', 'android'] })
   assert.equal(r.visual.states.find((s) => s.score === 1).issue, 'stale')
   assert.equal(r.outcome, 'inconclusive')
+})
+test('only change detection depends on the timing of its reference frame', () => {
+  const delayed = { lag: [0, 120, 140, 160, 180, 200], flash: ['harmony'], flashAt: 140 }
+  const changes = run({ ...delayed, mode: 'changes' })
+  assert.equal(changes.visual.states.find((s) => s.score === 1).issue, 'reference')
+  assert.equal(changes.outcome, 'inconclusive')
+  assert.equal(run(delayed).outcome, 'failed')
+  assert.equal(run({ clock: 50 }).outcome, 'passed')
 })
 test('timely one-frame flash fails, including when another source is unreliable', () => {
   for (const mode of ['pixels', 'changes']) {

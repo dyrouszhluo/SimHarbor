@@ -17,6 +17,10 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from simharbor import host, motion_compare  # noqa: E402
+from simharbor.android_device import Device as AndroidDevice  # noqa: E402
+from simharbor.common import locked  # noqa: E402
+from simharbor.errors import Failure  # noqa: E402
+from simharbor.harmony_device import Device  # noqa: E402
 from simharbor.local_console import LocalConsole  # noqa: E402
 
 BUNDLE = "dev.simharbor.motionlab"
@@ -31,6 +35,19 @@ def harbor(*args):
     if run.returncode or not response["ok"]:
         raise RuntimeError(response.get("error", "native operation failed"))
     return response["data"]
+
+
+def wait_for_harmony(device):
+    # On cold boot HDC accepts connections before the bundle manager can list apps.
+    deadline = time.monotonic() + 180
+    while True:
+        try:
+            device.status()
+            return
+        except Failure as exc:
+            if exc.code not in {"HDC_ERROR", "BUNDLE_LIST"} or time.monotonic() >= deadline:
+                raise
+            time.sleep(2)
 
 
 def record(local, platform, folder):
@@ -90,6 +107,11 @@ def main():
         harbor("stop", IOS)
         with ExitStack() as android:
             android.callback(harbor, "android", "down")
+            # Keep the software renderer and screen recorder on the same 1x framebuffer.
+            with locked("android"):
+                AndroidDevice(home).create(
+                    ROOT / "examples/Cutleaf/android", "dev.simharbor.cutleaf", compact=True
+                )
             harbor(
                 "android",
                 "up",
@@ -100,6 +122,7 @@ def main():
                 "--touchrig",
                 "--run",
             )
+            time.sleep(8)
             traces["android"] = record(LocalConsole(session, android_home=home), "android", args.out)
         hap = harbor("harmony", "build", "-p", "examples/MotionLab/harmony", "--install-deps")["hap"]
         harbor(
@@ -115,6 +138,7 @@ def main():
         )
         stack.callback(harbor, "harmony", "emulator", "stop")
         harbor("harmony", "emulator", "start", *(["--window"] if args.window else []))
+        wait_for_harmony(Device("@managed", BUNDLE))
         harbor("harmony", "install", *ARK, "--hap", hap, "--allow-unsigned-emulator")
         harbor("harmony", "launch", *ARK)
         time.sleep(3)

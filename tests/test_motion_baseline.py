@@ -1,8 +1,10 @@
 """Regression examples driven by the shared design, judged by the separately reviewed baseline."""
 
 import json
+import runpy
 import unittest
 from pathlib import Path
+from unittest.mock import Mock, patch
 
 from simharbor import motion_compare as motion
 from simharbor.errors import Failure
@@ -52,6 +54,25 @@ def sample(platform, scene="sheet", node="lab-sheet", **changes):
 
 def trio(*args, **kwargs):
     return {p: sample(p, *args, **kwargs) for p in motion.PLATFORMS}
+
+
+class MotionBootTests(unittest.TestCase):
+    def test_managed_device_waits_for_bundle_manager_only(self):
+        script = Path(__file__).resolve().parents[1] / "scripts/motion-live"
+        wait = runpy.run_path(str(script))["wait_for_harmony"]
+        device = Mock()
+        cold = Failure("HDC_ERROR", "bundle manager starting")
+        device.status.side_effect = [cold, Failure("BUNDLE_LIST", "empty"), {"installed": False}]
+        with patch("time.sleep") as sleep:
+            wait(device)
+            self.assertEqual(sleep.call_count, 2)
+        for error in (Failure("INVALID_ARGUMENT", "changed identity"), cold):
+            device.status.side_effect = error
+            with patch("time.monotonic", side_effect=[0, 181]), patch("time.sleep") as sleep:
+                with self.assertRaises(Failure) as exc:
+                    wait(device)
+                self.assertIs(exc.exception, error)
+                sleep.assert_not_called()
 
 
 class MotionBaselineTests(unittest.TestCase):

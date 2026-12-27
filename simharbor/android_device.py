@@ -229,7 +229,7 @@ class Device:
             "ANDROID_SERIAL": self.serial,
         }
 
-    def create(self, project, package, *, module="app", apk_digest=None):
+    def create(self, project, package, *, module="app", apk_digest=None, compact=False):
         require(PACKAGE.fullmatch(package), "package")
         require(MODULE.fullmatch(module), "module")
         path = Path(project).expanduser().resolve()
@@ -289,9 +289,9 @@ class Device:
             )
             config = Path(self.env["ANDROID_AVD_HOME"]) / (self.state["avd"] + ".avd") / "config.ini"
             settings = {
-                "hw.lcd.width": "1080",
-                "hw.lcd.height": "2340",
-                "hw.lcd.density": "420",
+                "hw.lcd.width": "384" if compact else "1080",
+                "hw.lcd.height": "832" if compact else "2340",
+                "hw.lcd.density": "160" if compact else "420",
                 "hw.keyboard": "yes",
                 "hw.ramSize": "3072",
                 "disk.dataPartition.size": "4G",
