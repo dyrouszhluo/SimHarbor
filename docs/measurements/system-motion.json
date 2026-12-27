@@ -4,7 +4,7 @@
   "trials": {
     "ios": {
       "system": "iOS 27.3",
-      "referenceRecording": "e3983cc930e30448ea0ff5012e00a029",
+      "referenceRecording": "ff1094d9db8c822c93c7dc5857c921ac",
       "playbackSha256": "cb363945eb7ed4c78cfc60bf99fc37df917d29127da5a997a76ba847197ea462",
       "model": "cubic-bezier",
       "parameters": {
@@ -18,12 +18,12 @@
         "status": "passed",
         "unit": "pt",
         "discarded": 0,
-        "systemRepeatPeak": 0.0084,
-        "linearControlPeak": 17.99127,
+        "systemRepeatPeak": 0.0,
+        "linearControlPeak": 17.88556,
         "replayPeaks": [
-          0.3382,
-          0.3382,
-          0.33667
+          0.2154,
+          0.2154,
+          0.2154
         ]
       },
       "initialRun": {
@@ -43,34 +43,128 @@
           7.9957
         ],
         "peakPx": [
-          4.0177,
-          5.2472,
-          5.2472
+          0.8494,
+          0.8494,
+          0.8494
         ],
-        "overOnePx": 18,
-        "testedFrames": 19,
-        "exampleVideoSha256": "801e7d2addc3297c6b9729692d585f5cef9ee1abec4705d1691934cbb14d26bb"
+        "replayIds": [
+          "5c277210b9a48621a7e84be8e244e88b",
+          "7e5a7f1dd2c32d1e4bfd6e800b19de71",
+          "4da07e130202ac1572d2a035e7799086"
+        ],
+        "videoSha256": [
+          "c63557f777a1e553959e726a13f4b9e521c21f909eb8fdb2a70b045df6da484b",
+          "95e4468b3e7c51b8503c416c43ee478d75ca894d2b457c54833a02430ba3de62",
+          "63259698c75e5dcc6c33480a90cd9491f5988825f080881cc39a62adf3614c6d"
+        ],
+        "peakWithinOnePx": [
+          true,
+          true,
+          true
+        ],
+        "overOnePx": 0,
+        "testedFrames": 18,
+        "exampleVideoSha256": "c63557f777a1e553959e726a13f4b9e521c21f909eb8fdb2a70b045df6da484b",
+        "decodedRGB": {
+          "outcome": "failed",
+          "region": [
+            0,
+            708,
+            1206,
+            1206
+          ],
+          "pixelsPerHalf": 727218,
+          "framesCompared": 20,
+          "framesDifferent": 20,
+          "maxChangedPixels": 35178,
+          "peakPtsMs": 0.0
+        },
+        "events": [
+          {
+            "outcome": "passed",
+            "radiusPx": [
+              1.5829,
+              1.5829
+            ],
+            "lagFrames": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "lagMs": [
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ]
+          },
+          {
+            "outcome": "passed",
+            "radiusPx": [
+              1.5829,
+              1.5829
+            ],
+            "lagFrames": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "lagMs": [
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ]
+          },
+          {
+            "outcome": "passed",
+            "radiusPx": [
+              1.5829,
+              1.5829
+            ],
+            "lagFrames": [
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "lagMs": [
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        ]
       }
     },
     "android": {
       "system": "Android API 35",
-      "referenceRecording": "3c6d480303f7f120291206c91e55e38a",
+      "referenceRecording": "ec6448928cb8ee2160e3b6f59a82a24a",
       "playbackSha256": "de099d0c8155f4862e772412c8ee63ddf07b42b8a9d9e47ed37ed567a3ffcd49",
       "model": "viscous",
       "parameters": {
         "decay": 6.413837891
       },
-      "durationMs": 200.0,
+      "durationMs": 199.99999,
       "independent": {
         "status": "passed",
         "unit": "dp",
         "discarded": 2,
         "systemRepeatPeak": 0.0,
-        "linearControlPeak": 74.667,
+        "linearControlPeak": 74.6,
         "replayPeaks": [
-          1.787,
-          1.787,
-          1.787
+          0.747,
+          0.747,
+          0.747
         ]
       },
       "initialRun": {
@@ -83,20 +177,114 @@
         "method": "screenrecord",
         "width": 412,
         "height": 892,
-        "discarded": 1,
+        "discarded": 0,
         "limitsPx": [
           3.9751,
           3.9751,
           3.9751
         ],
         "peakPx": [
-          1.7674,
-          0.962,
-          0.962
+          0.7951,
+          0.7202,
+          0.7964
         ],
-        "overOnePx": 4,
-        "testedFrames": 12,
-        "exampleVideoSha256": "e8d976d0a8ad5191515900ba20c9520826d127458892b0bf6880e7b410e98bc4"
+        "replayIds": [
+          "4311b78094e5d505bc2eeda9a0677434",
+          "a24e7617e3cafe7686fe8e6d75b054c7",
+          "28fa2816def15827dfb1b93f7371faf0"
+        ],
+        "videoSha256": [
+          "af9d6fa1c1876005006a28b1202bb5624ae3eb84d595a8e740f7aea794d4c7e1",
+          "62e9f402d82474c383522d95266f5fb623b2bdd01c52704a9f11b90c0b86f95d",
+          "32ab54f255a57d2aad6068ece37f4af594bb5c5c3310f1da78a16864a873f2f2"
+        ],
+        "peakWithinOnePx": [
+          true,
+          true,
+          true
+        ],
+        "overOnePx": 0,
+        "testedFrames": 9,
+        "exampleVideoSha256": "32ab54f255a57d2aad6068ece37f4af594bb5c5c3310f1da78a16864a873f2f2",
+        "decodedRGB": {
+          "outcome": "failed",
+          "region": [
+            0,
+            240,
+            412,
+            412
+          ],
+          "pixelsPerHalf": 84872,
+          "framesCompared": 11,
+          "framesDifferent": 11,
+          "maxChangedPixels": 6194,
+          "peakPtsMs": 1462.722
+        },
+        "events": [
+          {
+            "outcome": "failed",
+            "radiusPx": [
+              1.0,
+              1.0
+            ],
+            "lagFrames": [
+              0,
+              0,
+              0,
+              0,
+              -1
+            ],
+            "lagMs": [
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              -7.244
+            ]
+          },
+          {
+            "outcome": "failed",
+            "radiusPx": [
+              1.0,
+              1.0
+            ],
+            "lagFrames": [
+              0,
+              0,
+              0,
+              0,
+              -2
+            ],
+            "lagMs": [
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              -42.266
+            ]
+          },
+          {
+            "outcome": "failed",
+            "radiusPx": [
+              1.0,
+              1.0
+            ],
+            "lagFrames": [
+              0,
+              0,
+              0,
+              0,
+              -1
+            ],
+            "lagMs": [
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              -42.344
+            ]
+          }
+        ]
       }
     },
     "harmony": {
@@ -110,7 +298,7 @@
         "x2": 0.321310009,
         "y2": 0.986017311
       },
-      "durationMs": 752.1824,
+      "durationMs": 752.18235,
       "independent": {
         "status": "passed",
         "unit": "vp",
@@ -142,13 +330,107 @@
           5.0729
         ],
         "peakPx": [
-          0.6865,
-          0.6839,
-          0.6987
+          0.7024,
+          0.6928,
+          0.7007
+        ],
+        "replayIds": [
+          "c6cfade0afb05b4ab6dc2ecfca9b0da5",
+          "27c9607faf9b6ccef6e07b8522fd827b",
+          "f905597cddc385230c591179a860cd88"
+        ],
+        "videoSha256": [
+          "5f8b8f36ef18c6a289fb47ee7703ae89f7854763b7960af527dad15d955ef32f",
+          "84e88d719c232ef410158f5a3d853e9a7cf10a0fb934bd7d856a9f6b15e5f1f3",
+          "e297828ac8f97a90582b4f3dae082ce736ab021a777539044941d89930255af7"
+        ],
+        "peakWithinOnePx": [
+          true,
+          true,
+          true
         ],
         "overOnePx": 0,
-        "testedFrames": 45,
-        "exampleVideoSha256": "e297828ac8f97a90582b4f3dae082ce736ab021a777539044941d89930255af7"
+        "testedFrames": 53,
+        "exampleVideoSha256": "5f8b8f36ef18c6a289fb47ee7703ae89f7854763b7960af527dad15d955ef32f",
+        "decodedRGB": {
+          "outcome": "failed",
+          "region": [
+            0,
+            344,
+            590,
+            590
+          ],
+          "pixelsPerHalf": 174050,
+          "framesCompared": 55,
+          "framesDifferent": 55,
+          "maxChangedPixels": 18009,
+          "peakPtsMs": 2733.4
+        },
+        "events": [
+          {
+            "outcome": "failed",
+            "radiusPx": [
+              1.0,
+              1.0
+            ],
+            "lagFrames": [
+              0,
+              0,
+              0,
+              0,
+              2
+            ],
+            "lagMs": [
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              33.35
+            ]
+          },
+          {
+            "outcome": "failed",
+            "radiusPx": [
+              1.0,
+              1.0
+            ],
+            "lagFrames": [
+              0,
+              0,
+              0,
+              0,
+              5
+            ],
+            "lagMs": [
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              51.667
+            ]
+          },
+          {
+            "outcome": "failed",
+            "radiusPx": [
+              1.0,
+              1.0
+            ],
+            "lagFrames": [
+              0,
+              0,
+              0,
+              0,
+              1
+            ],
+            "lagMs": [
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              8.75
+            ]
+          }
+        ]
       }
     }
   },
@@ -156,55 +438,66 @@
     "playbackSha256": "6c7b5d4d22838f6201e3923000e886f84b2112041fd5516403aadd7a894cf874",
     "before": [
       {
-        "peakPx": 33.2256,
+        "peakPx": 33.0485,
         "firstCrossingLagFrames": [
           1,
           1,
           1
-        ]
+        ],
+        "videoSha256": "f53a2142d2c402e26323d0ff059d344d4f2620cfb24c51cf199054869a628698"
       },
       {
-        "peakPx": 40.7398,
+        "peakPx": 40.955,
         "firstCrossingLagFrames": [
           1,
           1,
           1
-        ]
+        ],
+        "videoSha256": "36ebba7c167aef2782058535b8ae1e80cf5e979205c97d9e915adeddb62bb397"
       },
       {
-        "peakPx": 41.9999,
+        "peakPx": 42.0024,
         "firstCrossingLagFrames": [
           1,
           1,
           1
-        ]
+        ],
+        "videoSha256": "c65aa372c964760ea004e374f7504ba44e6126353d9e6d3983085f1b0c72ba14"
       }
     ],
     "after": [
       {
-        "peakPx": 3.2019,
+        "peakPx": 2.9304,
         "firstCrossingLagFrames": [
           0,
           0,
           0
-        ]
+        ],
+        "videoSha256": "774c1be264fdf8405780ff15ffbfc0219604301788969fd4c676f337a0804bd2"
       },
       {
-        "peakPx": 5.2273,
+        "peakPx": 5.0492,
         "firstCrossingLagFrames": [
           0,
           0,
           0
-        ]
+        ],
+        "videoSha256": "984bae441d85fe047da1b7d5aaae7d9b068e01d7ff94c9c47657f60e1e817cd2"
       },
       {
-        "peakPx": 3.2709,
+        "peakPx": 3.0514,
         "firstCrossingLagFrames": [
           0,
           0,
           0
-        ]
+        ],
+        "videoSha256": "b3ca46fa3df37ff797c72bc638e7784315d8e4772306efa48408089813bd5a25"
       }
     ]
+  },
+  "analysis": {
+    "events": "Onset, 25%, 50%, 75%, sustained arrival within the detection radius. Positive means replay is later.",
+    "center": "Original video rows, luma edges, px",
+    "decodedRGB": "Full-resolution central square, equal halves, includes the nearest stationary bookends, no alignment."
   }
 }

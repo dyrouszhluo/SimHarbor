@@ -53,6 +53,10 @@ case "$1" in
         test "$6" = 'HarmonyOS 6.1.1(24)'
         test "$7" = -instancePath
         test -d "$8"
+        if [ "$#" -gt 8 ] && [ "$9" = -screen ]; then
+            test "$#" = 10
+            echo "${10}" > screen
+        fi
         test ! -e created
         mkdir "$8/$2"
         echo "$8" > location
@@ -122,6 +126,10 @@ class EmulatorTests(Case):
     def create(self):
         return self.action("create", "--os-version", VERSION)
 
+    def test_compact_phone_passes_one_screen_argument_to_private_emulator(self):
+        harmony_emulator.create(harmony_emulator.tools(), "phone", VERSION, compact=True)
+        self.assertEqual((self.base / "screen").read_text().strip(), "720 1280 320 5.2")
+
     def test_cli_help_and_missing_emulator_stay_off_user_targets(self):
         with patch.dict(os.environ, HARMONY_EMULATOR=str(self.root / "missing")):
             result = subprocess.run([HARBOR, "harmony", "emulator", "doctor"], capture_output=True, timeout=15)
@@ -142,6 +150,7 @@ class EmulatorTests(Case):
 
     def test_owned_lifecycle_cannot_mutate_another_target(self):
         result = self.create()
+        self.assertFalse((self.base / "screen").exists())
         self.assertRegex(result["name"], r"^Harbor[a-f0-9]{16}$")
         self.raises("EMULATOR_BLOCKED", self.create)
         self.assertEqual(self.action("status")["state"], "stopped")

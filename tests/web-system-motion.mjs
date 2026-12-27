@@ -177,10 +177,22 @@ test('system motion review opens offline and compares actual local videos', asyn
     endPtsMs: 400,
     peakPx: 7,
     peakPtsMs: 200,
+    centerOutcome: 'failed',
+    sameFrame: true,
+    timing: {
+      systemBandPx: 1, replayBandPx: 1,
+      onset: { systemPtsMs: 100, replayPtsMs: 100, frameDifference: 0, timeDifferenceMs: 0 },
+      settle: { systemPtsMs: 400, replayPtsMs: 366.667, frameDifference: -1, timeDifferenceMs: -33.333 },
+    },
+    exactPixels: true,
+    pixels: {
+      region: [0, 32, 96, 96], pixelsPerHalf: 4608, framesCompared: 12, framesDifferent: 10,
+      maxChangedPixels: 90, peakPtsMs: 200, samples: [[166.667, 0], [200, 90]],
+    },
     rmsePx: 3.5,
     crossings: [
       { percent: 25, frameDifference: -1, timeDifferenceMs: -33.33 },
-      { percent: 50, frameDifference: 0, timeDifferenceMs: 0 },
+      { percent: 50, systemPtsMs: 300, replayPtsMs: 300, frameDifference: 0, timeDifferenceMs: 0 },
       { percent: 75, frameDifference: 1, timeDifferenceMs: 33.33 },
     ],
     overLimitFrames: 1,
@@ -215,12 +227,32 @@ test('system motion review opens offline and compares actual local videos', asyn
   const pairedVideo = page.locator('#pairedVideo')
   const pairedSeek = page.locator('#pairedSeek')
   const mediaTime = () => pairedVideo.evaluate((v) => Math.round(v.currentTime * 1000))
+  async function detailAt(i) {
+    const canvas = page.locator('#pairedDetail[data-sample="' + i + '"]')
+    await canvas.waitFor({ state: 'visible' })
+    assert.equal(await canvas.evaluate((e) => e.getContext('2d').imageSmoothingEnabled), false)
+    const t = await pairedVideo.evaluate((v) => 1000 * v.currentTime)
+    const pts = Number((await pairedSeek.getAttribute('aria-valuetext')).split(' ')[0])
+    assert.ok(t >= pts - .01 && t < pts + .15)
+  }
+  assert.match(await page.innerText('#timingSummary'), /同帧验收.*起步同帧.*到位早1 帧/)
+  await page.locator('#timingSummary').click()
+  for (const [label, sample] of [['左到位', 9], ['右到位', 8], ['50%', 6], ['起步', 0]]) {
+    await page.locator('#timingJumps').getByRole('button', { name: label, exact: true }).click()
+    await detailAt(sample)
+  }
   await page.locator('#pairedPeak').click()
+  await detailAt(3)
+  assert.match(await page.innerText('#pixelSummary'), /严格像素验收.*10\/12/)
+  assert.match(await page.innerText('#pixelCount'), /90 \/ 4608/)
   assert.equal(await mediaTime(), 200)
   assert.match(await page.textContent('#pairedValue'), /-7 px/)
   await page.locator('#pairedPrev').click()
+  await detailAt(2)
+  assert.match(await page.innerText('#pixelCount'), / 0 \/ 4608/)
   assert.equal(await mediaTime(), 167)
   await page.locator('#pairedNext').click()
+  await detailAt(3)
   assert.equal(await mediaTime(), 200)
   await page.locator('#peak').click()
   assert.deepEqual(await times(), [288, 588])
@@ -290,6 +322,7 @@ test('system motion review opens offline and compares actual local videos', asyn
   await open({ ...data, paired: { outcome: 'inconclusive', reasons: ['missing frames'] } })
   assert.equal(await page.locator('#screens').isVisible(), false)
   assert.equal(await page.locator('#pairedTools').isVisible(), false)
+  assert.equal(await page.locator('#detail').isVisible(), false)
   assert.ok(await pairedVideo.evaluate((v) => v.controls))
   assert.match(await page.textContent('#pairedReason'), /missing frames/)
   await open({
@@ -349,9 +382,11 @@ test('system motion review opens offline and compares actual local videos', asyn
     await page.locator('#pairedPeak').click()
     assert.equal(await mediaTime(), Math.round(peakPtsMs))
     const index = points.findIndex(([pts]) => pts === peakPtsMs)
+    await detailAt(index)
     assert.equal(Number(await pairedSeek.inputValue()), index)
     if (index > 0) {
       await page.locator('#pairedPrev').click()
+      await detailAt(index - 1)
       assert.equal(await mediaTime(), Math.round(points[index - 1][0]))
     }
     await page.waitForFunction(() => {

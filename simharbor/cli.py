@@ -42,7 +42,7 @@ def parser():
     root.add_argument("--version", action="version", version=__version__)
     root.add_argument("--pretty", action="store_true", help="indent JSON results")
     commands = root.add_subparsers(dest="cmd", required=True)
-    from . import android, harmony, ios_files, motion_compare, motion_fit, scan, trio, workspace_cli
+    from . import android, harmony, ios_files, motion_compare, motion_fit, motion_sync, scan, trio, workspace_cli
 
     android.register(commands)
     harmony.register(commands)
@@ -61,6 +61,7 @@ def parser():
     rig.register(cmd, OPS)
     motion_compare.register(cmd)
     motion_fit.register(cmd)
+    motion_sync.register(cmd)
     cmd("doctor", "Check the Mac toolchain", box=False)
     p = cmd("check-video", "Independently decode a short H.264 MP4 using local ffmpeg and ffprobe", box=False)
     p.add_argument("file")
@@ -345,6 +346,10 @@ def operation(args):
 
 def handle(args, remainder):
     command = args.cmd
+    if command == "motion-sync":
+        from . import motion_sync
+
+        return motion_sync.handle(args)
     if command in ("motion-fit", "motion-verify"):
         from . import motion_fit
 
@@ -642,7 +647,7 @@ def main(argv=None):
         if args.cmd in ("matrix", "check-video") and not data["passed"]:
             exit_code = 1
         if (
-            args.cmd in ("motion-check", "motion-compare", "motion-fit", "motion-verify")
+            args.cmd in ("motion-check", "motion-compare", "motion-fit", "motion-verify", "motion-sync")
             or getattr(args, "op", None) in ("touchrig.motion", "android.touchrig.motion")
             or (args.cmd in ("android", "harmony") and getattr(args, "operation", None) == "motion")
         ):

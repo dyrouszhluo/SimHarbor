@@ -27,6 +27,7 @@ internal class MotionLab(private val editor: EditorActivity, kit: RuntimeKit) : 
     private val density = editor.resources.displayMetrics.density
     private val names = listOf("lab-sheet", "lab-pair-a", "lab-pair-b")
     private val scrollTarget = "lab-scroll"
+    private val replayTarget = "lab-replay"
     private var scroll: ScrollView? = null
     private val cards = mutableMapOf<String, Card>()
     private val goals = mutableMapOf<String, Float>()
@@ -35,11 +36,14 @@ internal class MotionLab(private val editor: EditorActivity, kit: RuntimeKit) : 
     private val watch = AnimationWatch(editor, kit, names + listOf("timeline", "playhead"), ::prepare, ::clear)
 
     init {
+        // ScrollView can update its scroll position during draw. Observe both
+        // cards together after traversal when comparing them on the same clock.
+        watch.afterTraversalFor(replayTarget)
         watch.register("playhead", { editor.findViewById<Timeline>(R.id.timeline) }, localBounds = { view, rect ->
             val x = (view as Timeline).playheadX()
             rect.set(x - density, 20 * density, x + density, view.height.toFloat())
         })
-        for (name in names + scrollTarget) {
+        for (name in names + scrollTarget + replayTarget) {
             watch.register(name, { cards[name]?.takeIf { it.painted } }, goal = { view, value ->
                 val offset = if (name == scrollTarget) scroll?.scrollY ?: 0 else 0
                 value[1] += (goals[name] ?: 0f) + (offset - view.translationY) / density
@@ -55,7 +59,7 @@ internal class MotionLab(private val editor: EditorActivity, kit: RuntimeKit) : 
 
     private fun px(dp: Int) = (dp * density).roundToInt()
 
-    private inner class Card(private val fill: Int) : View(editor) {
+    private inner class Card(private val fill: Int, private val marker: Boolean = false) : View(editor) {
         private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
         var painted = false
             set(value) {
@@ -66,14 +70,16 @@ internal class MotionLab(private val editor: EditorActivity, kit: RuntimeKit) : 
         override fun onDraw(canvas: Canvas) {
             if (!painted) return
             paint.color = fill
-            canvas.drawRoundRect(0f, 0f, width.toFloat(), height.toFloat(), 12 * density, 12 * density, paint)
+            val radius = (if (marker) 12 else MotionSpec.radius) * density
+            canvas.drawRoundRect(0f, 0f, width.toFloat(), height.toFloat(), radius, radius, paint)
             paint.color = Color.WHITE
-            canvas.drawCircle(width / 2f, height / 2f, 6 * density, paint)
+            val dot = (if (marker) 12 else MotionSpec.dot) * density
+            canvas.drawCircle(width / 2f, height / 2f, dot / 2, paint)
         }
     }
 
     private fun prepare(targets: List<String>) {
-        val fixtures = (names + scrollTarget).filter { it in targets }
+        val fixtures = (names + scrollTarget + replayTarget).filter { it in targets }
         if (fixtures.isEmpty()) return
         // An explicit scene owns the whole window. Mixed/default watches leave the editor visible.
         val isolated = fixtures.size == targets.size
@@ -86,21 +92,30 @@ internal class MotionLab(private val editor: EditorActivity, kit: RuntimeKit) : 
             restoreNavigation = ViewCompat.getRootWindowInsets(decor)?.isVisible(bars) == true
             if (restoreNavigation) WindowCompat.getInsetsController(editor.window, decor).hide(bars)
         }
-        stage.setBackgroundColor(if (isolated) 0xfff2f6fc.toInt() else Color.TRANSPARENT)
+        stage.setBackgroundColor(when {
+            !isolated -> Color.TRANSPARENT
+            scrollTarget in fixtures -> 0xfff2f6fc.toInt()
+            else -> MotionSpec.background
+        })
         decor.addView(stage, FrameLayout.LayoutParams(-1, -1))
         for (name in fixtures) {
+            if (name == replayTarget) continue
             if (name == scrollTarget) {
                 if (isolated && fixtures.size == 1) prepareScroll()
+                if (isolated && fixtures.size == 2 && replayTarget in fixtures) {
+                    prepareScroll()
+                    cards[replayTarget] = addReplayCard(cards.getValue(scrollTarget))
+                }
                 continue
             }
             val sheet = name == "lab-sheet"
-            val params = FrameLayout.LayoutParams(px(if (sheet) 176 else 72), px(40), Gravity.CENTER)
-            params.bottomMargin = px(80)
-            val card = Card(if (name == "lab-pair-b") 0xff0d9488.toInt() else 0xff2563eb.toInt())
+            val params = FrameLayout.LayoutParams(px(if (sheet) MotionSpec.cardWidth else MotionSpec.pairWidth), px(MotionSpec.height), Gravity.CENTER)
+            params.bottomMargin = px(MotionSpec.travel / 2)
+            val card = Card(if (name == "lab-pair-b") MotionSpec.secondary else MotionSpec.primary)
             card.painted = isolated && (sheet || "lab-sheet" !in fixtures)
             card.translationX = when (name) {
-                "lab-pair-a" -> -48 * density
-                "lab-pair-b" -> 48 * density
+                "lab-pair-a" -> -(MotionSpec.pairWidth + MotionSpec.pairGap) * density / 2
+                "lab-pair-b" -> (MotionSpec.pairWidth + MotionSpec.pairGap) * density / 2
                 else -> 0f
             }
             stage.addView(card, params)
@@ -109,7 +124,7 @@ internal class MotionLab(private val editor: EditorActivity, kit: RuntimeKit) : 
     }
 
     private fun prepareScroll() {
-        val card = Card(0xff2563eb.toInt()).apply { painted = true }
+        val card = Card(0xff2563eb.toInt(), marker = true).apply { painted = true }
         cards[scrollTarget] = card
         val content = FrameLayout(editor)
         content.addView(card, FrameLayout.LayoutParams(px(176), px(40), Gravity.CENTER))
@@ -131,9 +146,9 @@ internal class MotionLab(private val editor: EditorActivity, kit: RuntimeKit) : 
     // lab-scroll remains the native card. The second card is a sibling of
     // the viewport, so it cannot inherit the ScrollView's changing offset.
     private fun addReplayCard(systemCard: Card): Card {
-        val offset = stage.width / 4f
+        val offset = decor.width / 4f
         systemCard.translationX = -offset
-        val replay = Card(0xff2563eb.toInt()).apply {
+        val replay = Card(0xff2563eb.toInt(), marker = true).apply {
             painted = true
             translationX = offset
         }
@@ -153,9 +168,10 @@ internal class MotionLab(private val editor: EditorActivity, kit: RuntimeKit) : 
             "linear-scroll" -> runCatching { ScrollPlayback.read(editor.filesDir) }.getOrNull()
             else -> null
         }
-        val animatedCard = if (paired) addReplayCard(card) else card
+        val animatedCard = if (paired) cards[replayTarget] ?: addReplayCard(card) else card
         val distance = px(160)
-        goals[scrollTarget] = -distance / density
+        // The stationary paired pre-roll has no pending scroll yet.
+        goals[scrollTarget] = if (paired) 0f else -distance / density
         val clock = Choreographer.getInstance()
         // Only the duration is shared with the linear control.
         val values = if (paired || scene == "fitted-scroll") {
@@ -186,6 +202,10 @@ internal class MotionLab(private val editor: EditorActivity, kit: RuntimeKit) : 
                         return
                     }
                     start = frameTimeNanos
+                    if (paired) {
+                        goals[scrollTarget] = -distance / density
+                        goals[replayTarget] = -distance / density
+                    }
                     // Paired playback starts both tracks on this same callback, without
                     // selecting a clock phase or consulting the native scroll position.
                     if (paired || scene == "system-scroll") {
@@ -196,8 +216,11 @@ internal class MotionLab(private val editor: EditorActivity, kit: RuntimeKit) : 
                         }
                     }
                 }
-                // Preserve subpixel progress until the last frame.
-                val t = ((frameTimeNanos - start) / 1e6 / duration).coerceIn(0.0, 1.0)
+                // ScrollView starts and ticks on the animation clock. Truncate
+                // each timestamp separately so 16.9 -> 33.1 ms spans 17 ms,
+                // retaining subpixel positions throughout the interpolation.
+                val elapsedMs = frameTimeNanos / 1_000_000L - start / 1_000_000L
+                val t = (elapsedMs / duration).coerceIn(0.0, 1.0)
                 val x = t * (values.size - 1)
                 val i = minOf(x.toInt(), values.size - 2)
                 animatedCard.translationY = -distance * (values[i] + (values[i + 1] - values[i]) * (x - i).toFloat())
@@ -214,18 +237,21 @@ internal class MotionLab(private val editor: EditorActivity, kit: RuntimeKit) : 
         val moving = if (pair) names.drop(1) else names.take(1)
         check(moving.all { it in cards } && goals.isEmpty()) { "Start a fresh watch for the scene's targets" }
         for ((name, card) in cards) card.painted = name in moving
-        for (name in moving) goals[name] = 160f
+        val dy = MotionSpec.travel.toFloat()
+        for (name in moving) goals[name] = dy
         animation = ValueAnimator.ofFloat(0f, 1f).apply {
-            duration = 800
+            duration = MotionSpec.durationMs
             interpolator = LinearInterpolator()
             addUpdateListener {
                 val t = it.animatedValue as Float
                 val first = if (scene == "sheet-wrong-way") {
-                    if (t < 0.2f) -20f * t / 0.2f else -20f + 180f * (t - 0.2f) / 0.8f
-                } else 160f * t
+                    val at = MotionSpec.reverseAt
+                    val y = MotionSpec.reverseY
+                    if (t < at) y * t / at else y + (dy - y) * (t - at) / (1 - at)
+                } else if (MotionSpec.easingQuadratic) dy * t * t else dy * t
                 cards.getValue(moving.first()).translationY = first * density
                 if (pair) {
-                    val second = if (scene == "pair-drift") 160f * t * t else 160f * t
+                    val second = if (scene != "pair-drift") first else if (MotionSpec.pairLagEasingQuadratic) dy * t * t else dy * t
                     cards.getValue(moving.last()).translationY = second * density
                 }
             }

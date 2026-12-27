@@ -19,7 +19,7 @@ fun main(args: Array<String>) {
     fun record(name: String, targets: List<String>, body: (WatchStream) -> Unit) {
         val done = CountDownLatch(1)
         val result = File(dir, "$name.json")
-        val stream = WatchStream(result, id, targets, region) { done.countDown() }
+        val stream = WatchStream(result, id, targets, region, name == "late") { done.countDown() }
         if (name != "backlog") stream.start()
         body(stream)
         if (name == "backlog") stream.start()
@@ -28,6 +28,13 @@ fun main(args: Array<String>) {
         check(dir.listFiles()!!.none { it.extension == "tmp" })
     }
     record("empty", listOf("box")) { it.finish("stopped") }
+    record("late", listOf("native", "replica")) { stream ->
+        val frame = sample(0, 2)
+        frame.nodes[0] = point(1f)
+        frame.nodes[1] = point(2f)
+        check(stream.offer(frame))
+        stream.finish("stopped")
+    }
     record("delta", listOf("box")) { stream ->
         for (i in 0..60) {
             val frame = if (i == 10) Snapshot(1_100_000_000L, 1, missed = 2) else sample(i)

@@ -51,14 +51,15 @@ class AnimationWatch(
             recording.lastRefresh = frameTimeNanos
             if (recording.pending != null) recording.missed++
             recording.pending = frameTimeNanos
-            // Request a traversal even for a resting endpoint. This observes the View
-            // tree before drawing, not hardware presentation or compositor timing.
+            // Request a traversal even for a resting endpoint. This observes the
+            // UI thread, independent of hardware presentation or compositor timing.
             if (!root.isDirty) root.invalidate()
             refresh.postFrameCallback(this)
         }
     }
     private val timeout = Runnable { finish("duration") }
     private val registered = mutableMapOf<String, Target>()
+    private val lateTargets = mutableSetOf<String>()
     private val matrix = Matrix()
     private val rect = RectF()
     private val bounds = Rect()
@@ -98,6 +99,16 @@ class AnimationWatch(
     ) {
         require(NAME.matches(name) && name !in registered)
         registered[name] = Target(view, localBounds, goal)
+    }
+
+    /**
+     * Some views advance their offset during drawing. If any of these targets
+     * is present, read the entire recording after traversal on the UI thread.
+     * A superseded refresh is missed, never shifted to another clock tick.
+     */
+    fun afterTraversalFor(vararg names: String) {
+        require(active == null && names.all { NAME.matches(it) })
+        lateTargets.addAll(names)
     }
 
     private fun resolve(name: String): Target? {
@@ -140,7 +151,8 @@ class AnimationWatch(
                             error("WATCH_TARGET_NOT_FOUND")
                         } else {
                             onStart(names)
-                            val stream = WatchStream(fileFor(id), id, names, region) { completed ->
+                            val afterTraversal = names.any { it in lateTargets }
+                            val stream = WatchStream(fileFor(id), id, names, region, afterTraversal) { completed ->
                                 main.post { if (active?.stream === completed) finish("limit") }
                             }
                             active = Recording(id, targets, region, stream, duration)
@@ -217,10 +229,21 @@ class AnimationWatch(
     override fun onPreDraw(): Boolean {
         val recording = active ?: return true
         val timestamp = recording.pending ?: return true
+        if (recording.stream.afterTraversal) {
+            main.post {
+                if (active === recording && recording.pending == timestamp) sample(recording, timestamp)
+            }
+        } else {
+            sample(recording, timestamp)
+        }
+        return true
+    }
+
+    private fun sample(recording: Recording, timestamp: Long) {
         recording.pending = null
         if (System.nanoTime() >= recording.deadline) {
             finish("duration")
-            return true
+            return
         }
         val frame = Snapshot(timestamp + recording.elapsedOffset, recording.targets.size, recording.missed)
         recording.missed = 0
@@ -246,7 +269,6 @@ class AnimationWatch(
             }
         }
         if (!recording.stream.offer(frame)) finish("limit")
-        return true
     }
 
     private fun fileFor(id: String) = File(directory, "simharbor-watch-$id.json")

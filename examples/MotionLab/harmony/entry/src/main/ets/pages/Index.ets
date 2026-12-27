@@ -1,3 +1,4 @@
+import { MotionSpec } from './MotionSpec';
 import { common } from '@kit.AbilityKit';
 import { AnimatorOptions, AnimatorResult, FrameCallback } from '@kit.ArkUI';
 import { AnimationWatch, Observation } from '@simharbor/watch';
@@ -6,7 +7,7 @@ import { decodePlayback, interpolate, Playback, ReplayClock, scrollPixels } from
 import { DEBUG } from 'BuildProfile';
 import { FrameBurst } from './FrameBurst';
 
-const NAMES: string[] = ['lab-sheet', 'lab-pair-a', 'lab-pair-b', 'lab-scroll'];
+const NAMES: string[] = ['lab-sheet', 'lab-pair-a', 'lab-pair-b', 'lab-scroll', 'lab-replay'];
 const SCENES: string[] = ['sheet', 'sheet-wrong-way', 'pair', 'pair-drift', 'system-scroll', 'fitted-scroll', 'linear-scroll', 'paired-scroll'];
 
 class ScrollFrame extends FrameCallback {
@@ -52,6 +53,7 @@ struct Index {
         this.reset();
         this.targets = targets;
         this.scene = targets.includes(NAMES[0]) ? 'sheet' :
+          targets.includes(NAMES[3]) && targets.includes(NAMES[4]) ? 'paired-scroll' :
           targets.includes(NAMES[3]) ? 'linear-scroll' : 'pair';
         this.recording = true;
       },
@@ -72,16 +74,18 @@ struct Index {
   }
 
   private observe(index: number): Observation | undefined {
-    const node = this.getUIContext().getAttachedFrameNodeById(NAMES[index]);
+    const node = this.getUIContext().getAttachedFrameNodeById(NAMES[index === 4 ? 3 : index]);
     if (!node) return undefined;
     // Measure the untransformed registration anchor in window vp.
     const origin = node.getPositionToWindow();
-    if (index === 3) {
+    if (index === 3 || index === 4) {
       if (!this.scene.endsWith('-scroll')) return undefined;
+      if (index === 4 && this.scene !== 'paired-scroll') return undefined;
       // Read the rendered card, including its actual parent scroll or translation.
       // Neither the planned position nor a fitted sample is an observation.
       const card = this.getUIContext().getAttachedFrameNodeById(
-        this.scene === 'system-scroll' || this.scene === 'paired-scroll' ? 'system-card' : 'replay-card');
+        index === 3 && (this.scene === 'system-scroll' || this.scene === 'paired-scroll') ?
+          'system-card' : 'replay-card');
       if (!card) return undefined;
       const actual = card.getPositionToWindowWithTransform();
       const x = Number(actual.x) + 88;
@@ -92,13 +96,13 @@ struct Index {
       };
     }
     if (this.scene.endsWith('-scroll')) return undefined;
-    const width = index === 0 ? 176 : 72;
+    const width = index === 0 ? MotionSpec.cardWidth : MotionSpec.pairWidth;
     const x = Number(origin.x) + width / 2;
-    const y = Number(origin.y) + 20;
+    const y = Number(origin.y) + MotionSpec.height / 2;
     const visible = this.scene.startsWith('pair') === (index !== 0) ? 1 : 0;
     return {
-      value: [x, y + this.offsets[index], width, 40, visible, 0],
-      goal: [x, y + this.goals[index], width, 40, visible, 0]
+      value: [x, y + this.offsets[index], width, MotionSpec.height, visible, 0],
+      goal: [x, y + this.goals[index], width, MotionSpec.height, visible, 0]
     };
   }
 
@@ -156,7 +160,8 @@ struct Index {
       const ctx = this.getUIContext().getHostContext() as common.UIAbilityContext;
       this.burst = FrameBurst.open(this.getUIContext(), ctx.getApplicationContext().filesDir);
     }
-    this.goals = scroll ? [0, 0, 0, -160] : pair ? [0, 160, 160, 0] : [160, 0, 0, 0];
+    const dy = MotionSpec.travel;
+    this.goals = scroll ? [0, 0, 0, paired ? 0 : -160] : pair ? [0, dy, dy, 0] : [dy, 0, 0, 0];
     if (scene === 'system-scroll') {
       // A boolean selects the ArkUI default spring, with no supplied curve or duration.
       this.moving = true;
@@ -169,7 +174,7 @@ struct Index {
       return true;
     }
     const options: AnimatorOptions = {
-      duration: 800, delay: 0, easing: 'linear', fill: 'forwards',
+      duration: MotionSpec.durationMs, delay: 0, easing: 'linear', fill: 'forwards',
       direction: 'normal', iterations: 1, begin: 0, end: 1
     };
     const player = this.getUIContext().createAnimator(options);
@@ -177,9 +182,13 @@ struct Index {
     this.moving = true;
     player.onFrame = (t: number) => {
       if (this.player !== player) return;
+      const at = MotionSpec.reverseAt;
+      const y = MotionSpec.reverseY;
+      const down = MotionSpec.easingQuadratic ? dy * t * t : dy * t;
+      const lag = MotionSpec.pairLagEasingQuadratic ? dy * t * t : dy * t;
       const sheet = scene === 'sheet-wrong-way' ?
-        (t < 0.2 ? -20 * t / 0.2 : -20 + 180 * (t - 0.2) / 0.8) : 160 * t;
-      this.offsets = pair ? [0, 160 * t, scene === 'pair-drift' ? 160 * t * t : 160 * t] : [sheet, 0, 0];
+        (t < at ? y * t / at : y + (dy - y) * (t - at) / (1 - at)) : down;
+      this.offsets = pair ? [0, down, scene === 'pair-drift' ? lag : down] : [sheet, 0, 0];
     };
     player.onFinish = () => {
       if (this.player !== player) return;
@@ -204,7 +213,10 @@ struct Index {
       }
       // Issue the native command and replay sample zero on the same refresh.
       // From here the right card uses only the clock and the loaded table.
-      if (paired && elapsed === 0) this.scroller.scrollTo({ xOffset: 0, yOffset: 160, animation: true });
+      if (paired && elapsed === 0) {
+        this.goals[3] = -160;
+        this.scroller.scrollTo({ xOffset: 0, yOffset: 160, animation: true });
+      }
       const t = elapsed / duration;
       this.scrollY = -context.px2vp(scrollPixels(interpolate(progress, t), travel));
       if (t < 1) context.postFrameCallback(driver);
@@ -228,9 +240,9 @@ struct Index {
   @Builder
   private card(index: number) {
     Stack() {
-      Circle().width(12).height(12).fill(Color.White)
-    }.width(index === 0 ? 176 : 72).height(40).borderRadius(12)
-      .backgroundColor(index === 2 ? '#0D9488' : '#2563EB')
+      Circle().width(MotionSpec.dot).height(MotionSpec.dot).fill(Color.White)
+    }.width(index === 0 ? MotionSpec.cardWidth : MotionSpec.pairWidth).height(MotionSpec.height).borderRadius(MotionSpec.radius)
+      .backgroundColor(index === 2 ? MotionSpec.secondary : MotionSpec.primary)
       .id(NAMES[index]).translate({ y: this.offsets[index] })
       .opacity(!this.scene.endsWith('-scroll') && this.scene.startsWith('pair') === (index !== 0) ? 1 : 0)
   }
@@ -247,11 +259,11 @@ struct Index {
       // Keep the registration anchors attached for the baseline before play().
       Stack() {
         this.card(0)
-        Row({ space: 24 }) {
+        Row({ space: MotionSpec.pairGap }) {
           this.card(1)
           this.card(2)
         }
-      }.offset({ y: -80 })
+      }.offset({ y: -MotionSpec.travel / 2 })
 
       // Both cards start 240 vp below the viewport top, 80 vp below center.
       Stack() {
@@ -282,7 +294,7 @@ struct Index {
         Text(this.connected ? '已启用动画观测' : '仅本地预览').fontSize(14).fontColor('#186A5D')
         Blank()
         Text(this.invalidFile ? '请先导入有效的 SimHarborMotion.json' :
-          this.scene.endsWith('-scroll') ? '上移 160 vp' : '下移 160 vp  ·  800 ms').fontSize(14).fontColor('#4C6274')
+          this.scene.endsWith('-scroll') ? '上移 160 vp' : '下移 ' + MotionSpec.travel + ' vp  ·  ' + MotionSpec.durationMs + ' ms').fontSize(14).fontColor('#4C6274')
         Row({ space: 12 }) {
           this.action('单向下移', 'sheet')
           this.action('先上移再下移', 'sheet-wrong-way')
@@ -298,7 +310,7 @@ struct Index {
         }.width('100%')
       }.width('100%').height('100%').padding({ top: 48, bottom: 48, left: 22, right: 22 })
         .opacity(this.recording ? 0 : 1)
-    }.width('100%').height('100%').backgroundColor('#F2F6FC')
+    }.width('100%').height('100%').backgroundColor(this.scene.endsWith('-scroll') ? '#F2F6FC' : MotionSpec.background)
       .onAreaChange((_old: Area, area: Area) => { this.quarterWidth = Number(area.width) / 4; })
   }
 }

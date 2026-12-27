@@ -97,6 +97,11 @@ class MotionConsoleTests(MotionConsoleCase):
         self.assertEqual(len(fitted["sources"]), 3)
         self.assertIn("SimHarbor", fitted["html"])
         self.assertNotIn(str(self.root), fitted["html"])
+        calibrated = self.call("motion.fit", **args, calibrate="display")
+        self.assertEqual(calibrated["report"]["calibration"]["clock"], "display")
+        self.assertEqual(calibrated["report"]["model"], fitted["report"]["model"])
+        self.assertEqual(calibrated["report"]["calibration"]["knots"], len(calibrated["playback"]["progress"]))
+        self.raises("INVALID_ARGUMENT", self.call, "motion.fit", calibrate="custom", **args)
         other = {**REF, "recordingId": key}
         result = self.call("motion.verify", candidate=other, **args)
         self.assertEqual(result["report"]["outcome"], "passed")

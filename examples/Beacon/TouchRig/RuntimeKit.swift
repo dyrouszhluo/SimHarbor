@@ -127,6 +127,12 @@ public final class RuntimeKit {
     private var activeTraceID: String?
     #if canImport(UIKit)
     private var watch: AnimationWatchRecorder?
+    // Internal to the instrumented app. Sidecar probes use the same display
+    // time base without exposing the system uptime on the control channel.
+    var watchClock: (id: String, origin: CFTimeInterval)? {
+        guard let watch, watch.isRecording else { return nil }
+        return watch.clock
+    }
     private var pastWatches: [String: [String: Any]] = [:]
     #endif
 

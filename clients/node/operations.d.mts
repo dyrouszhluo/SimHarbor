@@ -226,22 +226,22 @@ export interface Operations {
   'android.touchrig.diagnostics': { checkpointId?: string; pid?: number; limit?: number }
   /** Mark this Android package and boot before reproducing a failure. */
   'android.touchrig.diagnostics.checkpoint': Record<string,never>
-  /** Record up to eight registered targets in a Debug app. Trigger the animation after start. Android OnPreDraw, dp. Samples do not establish display timing. */
+  /** Record up to eight registered targets in a Debug app. Trigger the animation after start. Android UI thread, dp. Check source for sampling phase. No display timing. */
   'android.touchrig.watch.start': { durationMs?: number; targets?: Array<string>; region?: Array<number> }
-  /** Finish and retain the recording with a motion report. Call after the animation has settled. Android OnPreDraw, dp. Samples do not establish display timing. */
+  /** Finish and retain the recording with a motion report. Call after the animation has settled. Android UI thread, dp. Check source for sampling phase. No display timing. */
   'android.touchrig.watch.stop': { recordingId?: string }
-  /** Read the last known recording state without starting or stopping an animation. Android OnPreDraw, dp. Samples do not establish display timing. */
+  /** Read the last known recording state without starting or stopping an animation. Android UI thread, dp. Check source for sampling phase. No display timing. */
   'android.touchrig.watch.status': { recordingId?: string }
-  /** List retained local recordings, newest first. Android OnPreDraw, dp. Samples do not establish display timing. */
+  /** List retained local recordings, newest first. Android UI thread, dp. Check source for sampling phase. No display timing. */
   'android.touchrig.watch.list': Record<string,never>
-  /** Page through one target's sampled geometry. A null model means its goal was unknown. Android OnPreDraw, dp. Samples do not establish display timing. */
+  /** Page through one target's sampled geometry. A null model means its goal was unknown. Android UI thread, dp. Check source for sampling phase. No display timing. */
   'android.touchrig.watch.frames': { after?: number; limit?: number; node: string; recordingId?: string }
-  /** Read the watched nodes at a given time in milliseconds. Android OnPreDraw, dp. Samples do not establish display timing. */
+  /** Read the watched nodes at a given time in milliseconds. Android UI thread, dp. Check source for sampling phase. No display timing. */
   'android.touchrig.watch.tree': { atMs: number; recordingId?: string }
-  /** Compare two targets, optionally from different recordings on the same platform. Android OnPreDraw, dp. Samples do not establish display timing. */
+  /** Compare two targets, optionally from different recordings on the same platform. Android UI thread, dp. Check source for sampling phase. No display timing. */
   'android.touchrig.watch.compare': { nodes: Array<string>; otherRecordingId?: string; recordingId?: string; tolerance?: number }
-  /** Summarize motion segments, wrong-way movement, jumps and overshoot. Android OnPreDraw, dp. Samples do not establish display timing. */
+  /** Summarize motion segments, wrong-way movement, jumps and overshoot. Android UI thread, dp. Check source for sampling phase. No display timing. */
   'android.touchrig.watch.report': { recordingId?: string }
-  /** Evaluate motion checks. Only outcome=passed is a pass. Display smoothness is not sampled. Android OnPreDraw, dp. Samples do not establish display timing. */
+  /** Evaluate motion checks. Only outcome=passed is a pass. Display smoothness is not sampled. Android UI thread, dp. Check source for sampling phase. No display timing. */
   'android.touchrig.motion': { recordingId: string; checks: Array<Record<string,unknown>> }
 }

@@ -223,3 +223,105 @@ def fit(points, family="auto"):
 def render(model, count):
     require(type(count) is int and 2 <= count <= 601, "playback resolution")
     return [round(value(model["family"], model["parameters"], i / (count - 1)), 8) for i in range(count)]
+
+
+def pixel_clock(anchors, duration, travel):
+    """Recover a viscous scroll whose whole-ms offsets round to the observed pixels.
+
+    The first observed endpoint may precede the physical curve's asymptote.
+    Fit its gain independently instead of normalizing to that last sample.
+    """
+    require(50 <= duration <= 600, "50 to 600 ms for whole-pixel playback")
+    require(abs(travel - round(travel)) < 1e-6 and travel >= 2, "integer pixel travel of at least two pixels")
+    distance = round(travel)
+    samples = [(round(t * duration), round(p * distance)) for t, p in anchors]
+    require(
+        samples[0] == (0, 0)
+        and samples[-1] == (duration, distance)
+        and all(abs(p * travel - row[1]) < 1e-6 for (_, p), row in zip(anchors, samples))
+        and all(a < b and x <= y for (a, x), (b, y) in zip(samples, samples[1:])),
+        "increasing whole-ms clock and monotone, whole-pixel offsets",
+    )
+
+    def response(t, k):
+        return k * _viscous(t / duration, k, 1 / k)
+
+    def bounds(k):
+        # Each measurement permits any hidden position in a one-pixel bin.
+        # Intersect the gain intervals implied by all nonzero clock readings.
+        low, high = (0, 0), (math.inf, 0)
+        for t, pixel in samples[1:]:
+            y = response(t, k)
+            low = max(low, ((pixel - 0.5) / y, t))
+            high = min(high, ((pixel + 0.5) / y, t))
+        return low, high
+
+    left, right = _SEARCH["viscous"][0]["decay"]
+    for _ in range(56):
+        k = (left + right) / 2
+        (lo, a), (hi, b) = bounds(k)
+        if lo < hi:
+            break
+        # The earlier response grows faster relative to the later one
+        # as decay increases. The binding samples tell us which way to go.
+        if a < b:
+            left = k
+        else:
+            right = k
+    require(lo < hi, "a viscous response consistent with every measured pixel")
+
+    def boundary(other):
+        valid = k
+        for _ in range(48):
+            test = (valid + other) / 2
+            lower, upper = bounds(test)
+            if lower[0] < upper[0]:
+                valid = test
+            else:
+                other = test
+        return valid
+
+    limits = [boundary(left), boundary(right)]
+    decay = sum(limits) / 2
+    (lo, _), (hi, _) = bounds(decay)
+    gain = (lo + hi) / 2
+    pixels = [math.floor(response(i, decay) * gain + 0.5) for i in range(duration + 1)]
+    require(all(pixels[t] == x for t, x in samples), "matching calibrated pixel offsets")
+    return [x / distance for x in pixels], {
+        "decay": decay,
+        "decayRange": limits,
+        "gainPx": gain,
+        "gainRangeAtDecayPx": [lo, hi],
+    }
+
+
+def calibrate(model, anchors, intervals):
+    """Adapt a validated easing curve to a single measured control at a fixed travel.
+
+    Preserve the observed positions at interval boundaries. Within each
+    interval use the relative advance of the curve, clipped to its endpoint
+    range. Flat intervals stay flat. Never inspect a verification recording.
+    """
+    require(1 <= intervals <= 600, "bounded calibration table")
+    require(anchors[0] == (0, 0) and anchors[-1] == (1, 1), "normalized calibration endpoints")
+    require(all(a[0] < b[0] for a, b in zip(anchors, anchors[1:])), "distinct playback clock ticks")
+
+    def easing(t):
+        return value(model["family"], model["parameters"], t)
+
+    samples = [(t, pos, easing(t)) for t, pos in anchors]
+    result = [0.0]
+    i = 0
+    for tick in range(1, intervals):
+        t = tick / intervals
+        while t > samples[i + 1][0]:
+            i += 1
+        a, p, left = samples[i]
+        b, q, right = samples[i + 1]
+        if abs(right - left) < 1e-8 or (right - left) * (q - p) <= 0:
+            fraction = (t - a) / (b - a)
+        else:
+            fraction = min(1, max(0, (easing(t) - left) / (right - left)))
+        result.append(round(p + fraction * (q - p), 8))
+    result.append(1.0)
+    return result

@@ -117,6 +117,7 @@ test('three-way capture, manual continuation, geometry playback, report, offline
       const fit = op === 'motion.fit'
       const report = {
         mode: fit ? 'fit' : 'verify',
+        calibration: args.calibrate && { clock: args.calibrate, knots: 501 },
         channel: args.channel,
         unit: 'pt',
         reference: { platform: args.platform, ...args.reference },
@@ -290,6 +291,11 @@ test('three-way capture, manual continuation, geometry playback, report, offline
   const compare = requests.find((r) => r.op === 'motion.compare')
   for (const p of platforms) assert.deepEqual(compare.args[p], { recordingId: ids[p], node })
   assert.equal(compare.args.curve, 0.08)
+  assert.equal(compare.args.baseline, 'sheet')
+  assert.deepEqual(
+    await page.getByLabel('Design baseline').locator('option').evaluateAll((rows) => rows.map((r) => r.value)),
+    ['auto', 'off', 'sheet', 'sheet-wrong-way', 'pair', 'pair-drift'],
+  )
   assert.equal(await page.locator('.mp-lane').count(), 3)
   await page.locator('.mw-jump').first().click()
   assert.equal(await page.getByLabel('Playback position').inputValue(), '5000')
@@ -342,6 +348,11 @@ test('three-way capture, manual continuation, geometry playback, report, offline
     assert.equal(await file('Kotlin', 'SimHarborMotion.kt'), 'kotlin text')
     assert.equal(await file('TypeScript', 'SimHarborMotion.ts'), 'ts text')
     assert.equal(await result.locator('button').count(), 5)
+    await page.getByLabel('Playback export').selectOption('display')
+    await fit.click()
+    await ready()
+    assert.equal(requests.at(-1).args.calibrate, 'display')
+    assert.match(await result.textContent(), /display ticks.*501 knots.*fresh recording/)
     await page.setViewportSize({ width: 360, height: 800 })
     assert.ok(await page.locator('dialog').evaluate((d) => d.scrollWidth === d.clientWidth))
     await device.selectOption('android')
@@ -470,6 +481,8 @@ test('three-way capture, manual continuation, geometry playback, report, offline
       requests.length = 0
       await click('Record all')
       await ready()
+      const scrollComparison = requests.find((r) => r.op === 'motion.compare')
+      assert.ok(scrollComparison && !('baseline' in scrollComparison.args))
       const captures = requests.filter((r) => r.op.startsWith('motion.capture.'))
       assert.deepEqual(
         captures.map((r) => [r.op, r.args.platform]),

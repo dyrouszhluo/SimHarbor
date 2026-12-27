@@ -41,9 +41,32 @@ On a busy Mac add `--device-limit 1` or `--device-limit 2` to `run` or `cutleaf`
 
 ## Reproduce a system animation
 
+The offline review includes three calibrated passes on each of two simulators. It compares the full measured region in each frame. All 63 iOS offscreen layer frames and all 174 Android raw screen frames in the complete passes matched. Five other Android paired captures lacked coverage and remain in the report. The HarmonyOS counterexample shows a large observed offset despite the cards ending at the same position.
+
+Run `./scripts/motion-demo --out /tmp/motion-review` with Python alone, then open `/tmp/motion-review/index.html`. Choose a new folder for each run. The offline lab refits three real system scrolls, checks independent renders, and verifies that the known defects are detected. Switch between iOS samples at a fixed frame to see the exact pixel mask. Open each platform's review for timing, control runs and standalone Swift, Kotlin and TypeScript exports. This rechecks the archive without launching a simulator.
+
 Run `./scripts/system-motion ios --out /tmp/scroll-review` to measure a system scroll, fit ten families of timing functions, then check three independent renders on a new simulator. A second system run measures variability. A linear control should fail. Open `index.html` to inspect errors in elapsed milliseconds. With FFmpeg installed, add `--paired` to catch startup lag. It starts a native control and an independent replay side by side and checks their positions in the same video frames. Add `--max-paired-px 1` to fail on any measured center Y difference over one video pixel. Use `--screens` for separate silent recordings. The experiment also works with Android and HarmonyOS.
 
-Without a device, try `./scripts/system-motion ios --example --out /tmp/scroll-sample` and open `index.html`. Add `--paired` to remeasure the included video with FFmpeg. The [sample traces and commands](docs/system-motion.md) work with all three platforms. `harbor motion-fit` produces a numeric table and reusable Swift, Kotlin and TypeScript functions. `harbor motion-verify` needs a fresh capture from the same platform. The measurements describe the observed property over this movement. They do not establish a universal system curve or exact pixel identity.
+Without a device, try `./scripts/system-motion ios --example --out /tmp/scroll-sample` and open `index.html`. Add `--paired` to remeasure the included video with FFmpeg. Jump to the peak and compare the magnified markers at the same height. `--exact-pixels` also requires both halves of the central video square to match in every decoded RGB pixel. The Android example passes the 1 px position check and fails pixel identity. Compression alone can affect RGB values. The [sample traces and commands](docs/system-motion.md) work with all three platforms. `harbor motion-fit` produces a numeric table and reusable Swift, Kotlin and TypeScript functions. `harbor motion-verify` needs a fresh capture from the same platform. The results apply to the measured property and movement.
+
+To check the start, 25%, 50%, 75% and sustained arrival in the same recorded frames, run the following. The bundled iOS clip passes. The Android and HarmonyOS clips stay within one pixel of the system while reaching the final detection band on different frames. Check the time stamps and the detection radius in the report.
+
+```sh
+sample="$(mktemp -d)"
+./scripts/system-motion ios --example --paired --max-paired-px 1 --same-frame --out "$sample/ios"
+```
+
+For fresh tests without video capture, add `--paired-probes` to the live experiment. For your app, export two distinct nodes from one recording and run `./harbor motion-sync system.json replica.json --channel y --peak 1 --same-frame`. It compares absolute positions on the shared clock. Use `--calibrate display` or `--calibrate milliseconds` with `motion-fit` for a device-specific table. Calibration uses the full reference after validating the model. Always test that table on another recording.
+
+To check an Android scroll before video compression, run `./scripts/system-motion android --calibrate pixel-ms --android-rgb --attempts 6 --out /tmp/new-motion`. On the API 35, 160 dpi emulator, three complete trials of a 160 dp scroll matched across all 174 captured central crops and all five timing events. Five additional paired attempts lacked coverage. [Recheck the stored lossless frames](docs/system-motion.md#android-无损验收) with Python alone. Replace `match` with `mismatch` in all three input paths for a real one-pixel displacement that changes 486 pixels in a single frame.
+
+```sh
+src=examples/MotionLab/traces/android/rgb
+./harbor motion-sync "$src/match-system.json" "$src/match-replay.json" \
+  --rgb-frames "$src/match-frames.json" --html /tmp/android-motion.html
+```
+
+To test iOS presentation layers, use the command above with `src=examples/MotionLab/traces/ios/layers` and a new output path. In one sample all 21 offscreen frames match. In the other, all five events agree but 16 frames differ. A live run uses `./scripts/system-motion ios --calibrate display --ios-layer-rgb --out /tmp/ios-layers`. Compare the first scroll after relaunch with a rehearsed scroll using `--ios-start cold` and `--ios-start warm`. [Check screen video separately](docs/system-motion.md#ios-图层与首次滚动) because this probe cannot observe the final compositor.
 
 ## Develop one app with several agents
 

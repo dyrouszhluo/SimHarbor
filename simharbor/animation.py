@@ -20,6 +20,7 @@ from .errors import Failure, require
 LIMIT = 2 * 1024 * 1024
 PLATFORMS = {"android": ("dp", "OnPreDraw"), "harmony": ("vp", "UIContext.postFrameCallback")}
 LEGACY_HARMONY = ("vp", "Animator.onFrame")
+AFTER_TRAVERSAL = ("dp", "UIThread.afterTraversal")
 TARGET = re.compile(r"[A-Za-z][A-Za-z0-9_.-]{0,63}")
 READS = (*watch_store.READS, "motion")
 DESCRIPTIONS = {
@@ -112,6 +113,9 @@ def decode(data, identity, platform):
         _check(_number(epoch, 1, 1e13))
     version = raw.get("version")
     _check(type(version) is int and version in (1, 2))
+    after_traversal = "phase" in raw
+    if after_traversal:
+        _check(platform == "android" and version == 2 and raw.pop("phase") == "afterTraversal")
     region = raw.pop("region", watch_format.WINDOW) if version == 2 else None
     _check(version == 1 or watch_format.valid_region(region))
     _check(set(raw) == {"version", "recordingId", "reason", "targets", "frames"})
@@ -122,6 +126,8 @@ def decode(data, identity, platform):
     _check(all(type(k) is str and TARGET.fullmatch(k) for k in targets) and len(set(targets)) == len(targets))
     _check(type(frames) is list and 1 <= len(frames) <= motion.MAX_SAMPLES)
     unit, source = LEGACY_HARMONY if platform == "harmony" and version == 1 else PLATFORMS[platform]
+    if after_traversal:
+        unit, source = AFTER_TRAVERSAL
     rec = motion.Recording({"recordingId": identity, "targets": targets, "unit": unit, "source": source})
     rec.start_uptime_ms = uptime
     rec.start_epoch_ms = epoch
@@ -167,6 +173,7 @@ def decode(data, identity, platform):
 def _summary(rec):
     return {
         "recordingId": rec.recording_id,
+        "source": rec.header["source"],
         "targets": rec.targets,
         "durationMs": round(rec.end_ms, 2),
         "reason": rec.reason,

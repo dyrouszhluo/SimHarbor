@@ -3,6 +3,7 @@ import io
 import json
 import math
 import unittest
+from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
@@ -156,6 +157,91 @@ class FitCLI(Case):
         write_json(path, trace(key, *args, **options))
         return path
 
+    def test_calibration_is_postfit_and_never_relabels_training_as_verification(self):
+        raw = trace()
+        raw["samples"][4]["value"]["y"] -= 0.5
+        path = self.root / "measured.json"
+        write_json(path, raw)
+        original, calibrated = self.root / "curve", self.root / "calibrated"
+        code, before = self.run_command("motion-fit", path, "--out", original)
+        self.assertEqual(code, 0)
+        code, after = self.run_command("motion-fit", path, "--out", calibrated, "--calibrate", "display")
+        self.assertEqual(code, 0)
+        self.assertEqual(after["model"], before["model"])
+        self.assertEqual(after["errors"], before["errors"])
+        self.assertNotIn("calibration", before)
+        self.assertTrue(after["calibration"]["usesAllReferenceSamples"])
+        self.assertLess(after["calibration"]["referencePeak"], 0.00001)
+        self.assertGreater(after["errors"]["peak"], 0.4)
+        self.assertNotEqual(
+            (original / "playback.json").read_bytes(), (calibrated / "playback.json").read_bytes()
+        )
+        bad = self.root / "bad-fit"
+        code, result = self.run_command(
+            "motion-fit", path, "--family", "linear", "--calibrate", "display", "--out", bad
+        )
+        self.assertEqual(code, 1)
+        self.assertNotIn("calibration", result)
+        self.assertFalse((bad / "playback.json").exists())
+
+    def test_calibration_respects_plateaus_reverse_travel_and_the_target_clock(self):
+        model = {"family": "cosine", "parameters": {}}
+        anchors = [(0, 0), (0.25, 0.6), (0.5, 0.6), (0.75, 1.1), (1, 1)]
+        table = motion_curve.calibrate(model, anchors, 20)
+        self.assertEqual(table[5:11], [0.6] * 6)
+        self.assertEqual(table[15], 1.1)
+        self.assertEqual(max(table), 1.1)
+        self.assertEqual(table[-1], 1)
+        with self.assertRaises(Failure):
+            motion_curve.calibrate(model, [(0, 0), (0, 0.1), (1, 1)], 120)
+        path = self.ref(step=1000 / 60, n=12)
+        out = self.root / "whole-ms"
+        code, result = self.run_command("motion-fit", path, "--calibrate", "milliseconds", "--out", out)
+        self.assertEqual(code, 0)
+        progress = json.loads((out / "playback.json").read_text())["progress"]
+        self.assertEqual(len(progress), 201)
+        self.assertAlmostEqual(progress[17], motion_curve.value("cosine", {}, 1 / 12))
+        self.assertEqual(result["calibration"]["clock"], "milliseconds")
+
+    def test_varying_phase_viscous_fit_respects_rounding_and_keeps_holdouts_frozen(self):
+        path = Path(__file__).resolve().parents[1] / "examples/MotionLab/traces/android/system.json"
+        original = self.root / "before-calibration"
+        out = self.root / "integers"
+        self.assertEqual(self.run_command("motion-fit", path, "--out", original)[0], 0)
+        code, result = self.run_command("motion-fit", path, "--out", out, "--calibrate", "pixel-ms")
+        self.assertEqual(code, 0)
+        raw, calibrated = [json.loads((base / "fit.json").read_bytes()) for base in (original, out)]
+        for key in ("model", "candidates", "heldIndices", "errors"):
+            self.assertEqual(raw[key], calibrated[key])
+        fit = result["calibration"]
+        self.assertEqual(fit["referencePeak"], 0)
+        low, high = fit["pixelModel"]["decayRange"]
+        self.assertTrue(low < fit["pixelModel"]["decay"] < high)
+        table = json.loads((out / "playback.json").read_bytes())
+        steps = [round(v * 160) for v in table["progress"]]
+        # Adjacent whole-ms phases absent from the reference were captured
+        # during new paired runs. One pixel matters at 84 ms and 116 ms.
+        self.assertEqual([steps[i] for i in (16, 34, 66, 84, 116)], [18, 67, 127, 141, 153])
+        self.assertEqual(steps, sorted(steps))
+        for t, y in raw["reference"]["points"]:
+            self.assertAlmostEqual(steps[round(t)], -y)
+        self.assertNotEqual(
+            self.run_command("motion-fit", self.ref(), "--out", self.root / "wrong", "--calibrate", "pixel-ms")[
+                0
+            ],
+            0,
+        )
+
+    def test_pixel_bins_require_consistent_discrete_motion(self):
+        for anchors in (
+            [(0, 0), (0.25, 0.5), (0.4, 0.3), (1, 1)],
+            [(0, 0), (0.2, 0.1234), (1, 1)],
+            [(0, 0), (0.1, 0.32), (0.1, 0.45), (1, 1)],
+            [(0, 0), (0.25, 0.9), (0.75, 0.9), (1, 1)],
+        ):
+            with self.assertRaises(Failure):
+                motion_curve.pixel_clock(anchors, 250, 100)
+
     def test_fit_exports_data_only_table_and_a_safe_report(self):
         path = self.ref()
         raw = json.loads(path.read_text())
@@ -201,6 +287,27 @@ class FitCLI(Case):
             if "step" in options and "n" not in options:
                 self.assertLess(report["errors"]["normalizedPeak"], 1e-10)
                 self.assertGreater(report["errors"]["peak"], 4)
+
+    def test_gap_before_first_move_counts_only_after_a_known_trigger(self):
+        for kind in ("gap", "missed", "idle", "held", "other-channel"):
+            with self.subTest(kind=kind):
+                raw = trace(platform="ios" if kind == "held" else "harmony")
+                rows = raw["samples"]
+                if kind != "idle":
+                    goal = {**rows[1]["value"], "x" if kind == "other-channel" else "y": 340}
+                    rows[1]["goal"] = rows[2]["goal"] = goal
+                if kind == "missed":
+                    rows[2]["missed"] = 1
+                else:
+                    for row in rows[2:]:
+                        row["t"] += 16.02
+                    rows[2]["held"] = kind == "held"
+                points = motion_compare._track(raw, "y", 25)
+                if kind in ("gap", "missed"):
+                    self.assertEqual(points["reason"], "Sampling gap after trigger before motion")
+                    self.assertFalse(points["points"])
+                else:
+                    self.assertEqual(points["durationMs"], 384)
 
     def test_gaps_stationary_false_start_and_interrupted_cannot_be_accepted(self):
         reference = self.ref()
@@ -266,6 +373,14 @@ class FitCLI(Case):
         self.assertEqual(report["unit"], "ratio")
         self.assertEqual(report["limits"]["peak"], 0.02)
         self.assertEqual(report["limits"]["distance"], 0.01)
+
+    def test_different_sampling_phases_cannot_verify_each_other(self):
+        for platform, source in (("harmony", "Animator.onFrame"), ("android", "UIThread.afterTraversal")):
+            ref = trace(platform=platform)
+            candidate = {**trace("b", platform=platform), "source": source}
+            motion_compare.validate_trace(candidate, platform)
+            with self.assertRaises(Failure):
+                motion_fit.evaluate(ref, candidate, "y", motion_fit.limits_for("y", max_gap_ms=25))
 
     def test_legacy_harmony_source_survives_import(self):
         data = trace(platform="harmony")

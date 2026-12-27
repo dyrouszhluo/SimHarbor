@@ -1,0 +1,19 @@
+{
+  "revision": "motion-lab-v1",
+  "durationMs": 800,
+  "limits": {"durationMs": 80, "travel": 1, "curve": 0.08, "size": 1, "maxGapMs": 100},
+  "appearance": {"cardWidth": 176, "pairWidth": 72, "height": 40, "pairGap": 24, "radius": 12, "dot": 12,
+                 "background": "#F2F6FC", "primary": "#2563EB", "secondary": "#0D9488"},
+  "scenes": {
+    "sheet": {"lab-sheet": "down"},
+    "sheet-wrong-way": {"lab-sheet": "reverse"},
+    "pair": {"lab-pair-a": "down", "lab-pair-b": "down"},
+    "pair-drift": {"lab-pair-a": "down", "lab-pair-b": "catchUp"}
+  },
+  "curves": {
+    "down": [[0, 0], [1, 160]],
+    "reverse": [[0, 0], [0.2, -20], [1, 160]],
+    "catchUp": [[0, 0], [0.1, 1.6], [0.2, 6.4], [0.3, 14.4], [0.4, 25.6], [0.5, 40],
+                [0.6, 57.6], [0.7, 78.4], [0.8, 102.4], [0.9, 129.6], [1, 160]]
+  }
+}

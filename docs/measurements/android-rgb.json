@@ -1,0 +1,543 @@
+{
+  "format": "simharbor-android-rgb-measurements/v1",
+  "device": "Android API 35 412x892 160dpi managed emulator",
+  "scene": "160 dp upward ScrollView vs independently driven sibling",
+  "region": [
+    0,
+    240,
+    412,
+    412
+  ],
+  "colors": "RGB888",
+  "pixelsPerHalf": 84872,
+  "timestampSource": "UIThread.afterTraversal. screenrecord frames have no timestamps. Compare ordered positions. No alignment.",
+  "eventOrder": [
+    "onset",
+    "25%",
+    "50%",
+    "75%",
+    "settle"
+  ],
+  "live": {
+    "referenceId": "e309f5dfd1f6231c38596406dac2f704",
+    "playbackSha256": "bad5a14aba58183296109755047f0872ed7a7ceb63ef596a4a6613a15c7ff45d",
+    "calibration": {
+      "clock": "pixel-ms",
+      "pixelModel": {
+        "decay": 6.397795571215909,
+        "decayRange": [
+          6.386471213354442,
+          6.4091199290773755
+        ],
+        "gainPx": 160.17336807287813,
+        "gainRangeAtDecayPx": [
+          160.0566973104631,
+          160.29003883529313
+        ]
+      },
+      "durationMs": 200,
+      "usesAllReferenceSamples": true,
+      "samples": 13,
+      "knots": 201,
+      "referencePeak": 0.0
+    },
+    "outcome": "passed",
+    "attemptsPerCapture": 6,
+    "maxGapMs": 25,
+    "peakLimitDp": 2,
+    "single": [
+      {
+        "name": "reference-1",
+        "scene": "system-scroll",
+        "outcome": "passed",
+        "reasons": [],
+        "recordingId": "e309f5dfd1f6231c38596406dac2f704",
+        "peakDp": 1.7866911199996451
+      },
+      {
+        "name": "system-repeat-1",
+        "scene": "system-scroll",
+        "outcome": "passed",
+        "reasons": [],
+        "recordingId": "048bc76fd105f4e83f82eaf6c6113345",
+        "peakDp": 6.039613253960852e-13
+      },
+      {
+        "name": "linear-1",
+        "scene": "linear-scroll",
+        "outcome": "failed",
+        "reasons": [
+          "peak",
+          "curve"
+        ],
+        "recordingId": "8e71af9c6647f9e8f1c34e06b1604091",
+        "peakDp": 74.6000000000002
+      },
+      {
+        "name": "replay-1-1",
+        "scene": "fitted-scroll",
+        "outcome": "passed",
+        "reasons": [],
+        "recordingId": "0066a28d2f38b48a269a9d1e97054893",
+        "peakDp": 6.039613253960852e-13
+      },
+      {
+        "name": "replay-2-1",
+        "scene": "fitted-scroll",
+        "outcome": "inconclusive",
+        "reasons": [
+          "Sampling gap during motion"
+        ],
+        "recordingId": "f8d4ddcbb2b2587a5181f5e3456f6889",
+        "peakDp": null
+      },
+      {
+        "name": "replay-2-2",
+        "scene": "fitted-scroll",
+        "outcome": "passed",
+        "reasons": [],
+        "recordingId": "82bf85a7bc64591a9e339225cabb42bc",
+        "peakDp": 6.004086117172847e-13
+      },
+      {
+        "name": "replay-3-1",
+        "scene": "fitted-scroll",
+        "outcome": "inconclusive",
+        "reasons": [
+          "Sampling gap during motion"
+        ],
+        "recordingId": "90eaafa14a99e1e7ad3403312b0ee329",
+        "peakDp": null
+      },
+      {
+        "name": "replay-3-2",
+        "scene": "fitted-scroll",
+        "outcome": "passed",
+        "reasons": [],
+        "recordingId": "ea326b54842e0216642236bcd7d7dcd8",
+        "peakDp": 6.039613253960852e-13
+      }
+    ],
+    "paired": [
+      {
+        "name": "probes-1-1",
+        "recordingId": "c17ccca753e7a2be583b437dedd06ff9",
+        "outcome": "passed",
+        "reasons": [],
+        "peakDp": 0,
+        "observedPeakDp": null,
+        "events": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "framesCompared": 56,
+        "framesDifferent": 0,
+        "maxChangedPixels": 0,
+        "pathMatched": true,
+        "rgbFramesSha256": "90f0bf9fd29e9cd47325509c6ee390bd9bd6516a50f9e1579fce8f4c32c5329d"
+      },
+      {
+        "name": "probes-2-1",
+        "recordingId": "9ccba8f696d7b102dc8fb128a1e91c93",
+        "outcome": "inconclusive",
+        "reasons": [
+          "System: Too few samples or missed frames during motion",
+          "Replay: Too few samples or missed frames during motion"
+        ],
+        "peakDp": null,
+        "observedPeakDp": 0,
+        "events": [],
+        "framesCompared": 47,
+        "framesDifferent": 0,
+        "maxChangedPixels": 0,
+        "pathMatched": true,
+        "rgbFramesSha256": "d28d354357548c811cf94ac01de8c7aa9cf3839f264ac112727367607c0e0730"
+      },
+      {
+        "name": "probes-2-2",
+        "recordingId": "9891eab6ac7cfcbb5be8e0e00857b3bf",
+        "outcome": "passed",
+        "reasons": [],
+        "peakDp": 0,
+        "observedPeakDp": null,
+        "events": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "framesCompared": 57,
+        "framesDifferent": 0,
+        "maxChangedPixels": 0,
+        "pathMatched": true,
+        "rgbFramesSha256": "3a84849f9b3e7d98a5db51193d20bb256622eb4c5f5309ee5f70eaf9d5ba7338"
+      },
+      {
+        "name": "probes-3-1",
+        "recordingId": "e248285f85919cd159650b3b7aa69f9d",
+        "outcome": "inconclusive",
+        "reasons": [
+          "System: Sampling gap during motion",
+          "Replay: Sampling gap during motion"
+        ],
+        "peakDp": null,
+        "observedPeakDp": 0,
+        "events": [],
+        "framesCompared": 59,
+        "framesDifferent": 0,
+        "maxChangedPixels": 0,
+        "pathMatched": true,
+        "rgbFramesSha256": "e5bb8ed5edd372f1e03a0d521afda3c8cc92588e6888994aaa0caced939a99c5"
+      },
+      {
+        "name": "probes-3-2",
+        "recordingId": "c7ceeaa751c2b48354a12ba83c9dfc70",
+        "outcome": "inconclusive",
+        "reasons": [
+          "System: Sampling gap during motion",
+          "Replay: Sampling gap during motion",
+          "rgb-coverage"
+        ],
+        "peakDp": null,
+        "observedPeakDp": 0,
+        "events": [],
+        "framesCompared": 55,
+        "framesDifferent": 0,
+        "maxChangedPixels": 0,
+        "pathMatched": false,
+        "rgbFramesSha256": "e4ae2d7cfdb44f078f28b10156a7dbd8185dcfff024333237e9f3ced785c4f88"
+      },
+      {
+        "name": "probes-3-3",
+        "recordingId": "7d883cc743bcd85311ef1e1c1ecb5419",
+        "outcome": "inconclusive",
+        "reasons": [
+          "System: Sampling gap during motion",
+          "Replay: Sampling gap during motion"
+        ],
+        "peakDp": null,
+        "observedPeakDp": 0,
+        "events": [],
+        "framesCompared": 58,
+        "framesDifferent": 0,
+        "maxChangedPixels": 0,
+        "pathMatched": true,
+        "rgbFramesSha256": "5d6390dcceb026fe0854b6f27dad2eea2683e0c0e81bf65710634285b5b9259b"
+      },
+      {
+        "name": "probes-3-4",
+        "recordingId": "c243a8cdf1f1c8b209c26979f4997fd8",
+        "outcome": "inconclusive",
+        "reasons": [
+          "System: Sampling gap during motion",
+          "Replay: Sampling gap during motion"
+        ],
+        "peakDp": null,
+        "observedPeakDp": 0,
+        "events": [],
+        "framesCompared": 53,
+        "framesDifferent": 0,
+        "maxChangedPixels": 0,
+        "pathMatched": true,
+        "rgbFramesSha256": "95b0c3fd890bbc51f9d5284cb2fd939cc015a9ef7f0db26d70b8190522f405da"
+      },
+      {
+        "name": "probes-3-5",
+        "recordingId": "99a8e58ba409477478f806f57838fe84",
+        "outcome": "passed",
+        "reasons": [],
+        "peakDp": 0,
+        "observedPeakDp": null,
+        "events": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "framesCompared": 61,
+        "framesDifferent": 0,
+        "maxChangedPixels": 0,
+        "pathMatched": true,
+        "rgbFramesSha256": "1fc06ef1d640ee8f38f1732e04de70ea9a30a9ebc3b27a761e8db10d830ea9a3"
+      }
+    ]
+  },
+  "frozen": {
+    "referenceId": "ec6448928cb8ee2160e3b6f59a82a24a",
+    "playbackSha256": "bad5a14aba58183296109755047f0872ed7a7ceb63ef596a4a6613a15c7ff45d",
+    "calibration": {
+      "clock": "pixel-ms",
+      "pixelModel": {
+        "decay": 6.397795571215909,
+        "decayRange": [
+          6.386471213354442,
+          6.4091199290773755
+        ],
+        "gainPx": 160.17336807287813,
+        "gainRangeAtDecayPx": [
+          160.0566973104631,
+          160.29003883529313
+        ]
+      },
+      "durationMs": 200,
+      "usesAllReferenceSamples": true,
+      "samples": 13,
+      "knots": 201,
+      "referencePeak": 0.0
+    },
+    "outcome": "passed",
+    "attemptsPerCapture": 6,
+    "maxGapMs": 25,
+    "peakLimitDp": 2,
+    "single": [
+      {
+        "name": "reference-1",
+        "scene": "saved-scroll",
+        "outcome": "passed",
+        "reasons": [],
+        "recordingId": "ec6448928cb8ee2160e3b6f59a82a24a",
+        "peakDp": 1.7866911199996451
+      }
+    ],
+    "paired": [
+      {
+        "name": "probes-1-1",
+        "recordingId": "f429d91127ae28f45176990ceeb512c9",
+        "outcome": "inconclusive",
+        "reasons": [
+          "System: Sampling gap during motion",
+          "Replay: Sampling gap during motion"
+        ],
+        "peakDp": null,
+        "observedPeakDp": 0,
+        "events": [],
+        "framesCompared": 64,
+        "framesDifferent": 0,
+        "maxChangedPixels": 0,
+        "pathMatched": true,
+        "rgbFramesSha256": "c6211bdfae325e2270f5c2ebb38c6e3ee199e56ab500a9575d30aff9c28597aa"
+      },
+      {
+        "name": "probes-1-2",
+        "recordingId": "777a605c382771de7b544bd47fbe4967",
+        "outcome": "inconclusive",
+        "reasons": [
+          "System: Sampling gap during motion",
+          "Replay: Sampling gap during motion"
+        ],
+        "peakDp": null,
+        "observedPeakDp": 0,
+        "events": [],
+        "framesCompared": 62,
+        "framesDifferent": 0,
+        "maxChangedPixels": 0,
+        "pathMatched": true,
+        "rgbFramesSha256": "3bc69853a3816f7a244b14d944a6404a1f733fb42e16e23ae722743ce461b51d"
+      },
+      {
+        "name": "probes-1-3",
+        "recordingId": "9c852a6cf18fa893aaf1e6fb1b8316ae",
+        "outcome": "inconclusive",
+        "reasons": [
+          "System: Sampling gap during motion",
+          "Replay: Sampling gap during motion"
+        ],
+        "peakDp": null,
+        "observedPeakDp": 0,
+        "events": [],
+        "framesCompared": 64,
+        "framesDifferent": 0,
+        "maxChangedPixels": 0,
+        "pathMatched": true,
+        "rgbFramesSha256": "64efd607cc5068c47bb5ebeeedabae444bbabc1e4c575963765762cf882cb65d"
+      },
+      {
+        "name": "probes-1-4",
+        "recordingId": "43a62714e6447ca48bcbdb0aa8cc9d39",
+        "outcome": "passed",
+        "reasons": [],
+        "peakDp": 0,
+        "observedPeakDp": null,
+        "events": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "framesCompared": 67,
+        "framesDifferent": 0,
+        "maxChangedPixels": 0,
+        "pathMatched": true,
+        "rgbFramesSha256": "8427e8092c0285fec28a03eef78fa3a80d1aeb883828a648a6dc0ce9034da1fd"
+      },
+      {
+        "name": "probes-2-1",
+        "recordingId": "57c512ad04dfbe3562ab30518d73c7df",
+        "outcome": "passed",
+        "reasons": [],
+        "peakDp": 0,
+        "observedPeakDp": null,
+        "events": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "framesCompared": 65,
+        "framesDifferent": 0,
+        "maxChangedPixels": 0,
+        "pathMatched": true,
+        "rgbFramesSha256": "d286776aece4d5653608639dde812b74cdf0c188ead972e15fb8e85464a15847"
+      },
+      {
+        "name": "probes-3-1",
+        "recordingId": "cfcf0143b5143fd1dfb06e1e8b555214",
+        "outcome": "inconclusive",
+        "reasons": [
+          "System: Sampling gap during motion",
+          "Replay: Sampling gap during motion"
+        ],
+        "peakDp": null,
+        "observedPeakDp": 0,
+        "events": [],
+        "framesCompared": 58,
+        "framesDifferent": 0,
+        "maxChangedPixels": 0,
+        "pathMatched": true,
+        "rgbFramesSha256": "87d2798056e49a951b6da07b3ec18adab8a225d8ba2052d481f8019bd616f36c"
+      },
+      {
+        "name": "probes-3-2",
+        "recordingId": "fc96a0390032e89d028bfad83b0f766c",
+        "outcome": "inconclusive",
+        "reasons": [
+          "System: Sampling gap during motion",
+          "Replay: Sampling gap during motion"
+        ],
+        "peakDp": null,
+        "observedPeakDp": 0,
+        "events": [],
+        "framesCompared": 55,
+        "framesDifferent": 0,
+        "maxChangedPixels": 0,
+        "pathMatched": true,
+        "rgbFramesSha256": "76b73aa5a2aca0d278a3ad789b99518cdbf91f3612068b313dfc4292fa88a8f8"
+      },
+      {
+        "name": "probes-3-3",
+        "recordingId": "9534e8dcba03d5e2dd834423153ec2d2",
+        "outcome": "inconclusive",
+        "reasons": [
+          "System: Sampling gap during motion",
+          "Replay: Sampling gap during motion"
+        ],
+        "peakDp": null,
+        "observedPeakDp": 0,
+        "events": [],
+        "framesCompared": 63,
+        "framesDifferent": 0,
+        "maxChangedPixels": 0,
+        "pathMatched": true,
+        "rgbFramesSha256": "9f36aa8c19af278a4c43958485795516ad7ea05a3dc9219ce4df0bf436a3d743"
+      },
+      {
+        "name": "probes-3-4",
+        "recordingId": "e0fd3319e6453350243b87ee0c76c91f",
+        "outcome": "inconclusive",
+        "reasons": [
+          "System: Sampling gap during motion",
+          "Replay: Sampling gap during motion"
+        ],
+        "peakDp": null,
+        "observedPeakDp": 0,
+        "events": [],
+        "framesCompared": 56,
+        "framesDifferent": 0,
+        "maxChangedPixels": 0,
+        "pathMatched": true,
+        "rgbFramesSha256": "e9d0a32446d58de3b0433714ae1acb177a3ade1a711eb856a89a29cdc51b328e"
+      },
+      {
+        "name": "probes-3-5",
+        "recordingId": "d1e2f1d06fded46cd3aeaeaf89c32d1d",
+        "outcome": "passed",
+        "reasons": [],
+        "peakDp": 0,
+        "observedPeakDp": null,
+        "events": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "framesCompared": 64,
+        "framesDifferent": 0,
+        "maxChangedPixels": 0,
+        "pathMatched": true,
+        "rgbFramesSha256": "b6d650394f4d3d411ebee67f30e58b2fab7c9640cac055ec91298d8702fc956d"
+      }
+    ]
+  },
+  "bundled": {
+    "match": {
+      "recordingId": "43a62714e6447ca48bcbdb0aa8cc9d39",
+      "outcome": "passed",
+      "peakDp": 0,
+      "checksums": {
+        "match-frames.json": "8427e8092c0285fec28a03eef78fa3a80d1aeb883828a648a6dc0ce9034da1fd",
+        "match-replay.json": "7366a32da2a2024a32a2cdf87f2acf172131116c4981f2cd304e455decdf8e5f",
+        "match-system.json": "b55c8f77878d0b72f8ba0ea544caa914caf5df84352cfafa3cbe19041654e69b"
+      },
+      "rgb": {
+        "outcome": "passed",
+        "region": [
+          0,
+          240,
+          412,
+          412
+        ],
+        "pixelsPerHalf": 84872,
+        "framesCompared": 67,
+        "framesDifferent": 0,
+        "maxChangedPixels": 0,
+        "pathMatched": true,
+        "uniquePositions": 12,
+        "probeOutcome": "passed"
+      }
+    },
+    "mismatch": {
+      "recordingId": "aebd8ef8d502c3225d8127c782fe4af6",
+      "outcome": "failed",
+      "peakDp": 1,
+      "checksums": {
+        "mismatch-frames.json": "863ac5ab8feae87d667c1443aae622f8b579d9cfd6999ff98019c810ede3d748",
+        "mismatch-replay.json": "67f4f41492eaee351e5043cd0f92285e846fc83f98dfeb217877124641be934e",
+        "mismatch-system.json": "958ab402c183d2d4064ebf0ebeb85aaba090ba984813d730d150ac4caf9c1a2a"
+      },
+      "rgb": {
+        "outcome": "failed",
+        "region": [
+          0,
+          240,
+          412,
+          412
+        ],
+        "pixelsPerHalf": 84872,
+        "framesCompared": 58,
+        "framesDifferent": 1,
+        "maxChangedPixels": 486,
+        "pathMatched": true,
+        "uniquePositions": 12,
+        "probeOutcome": "passed"
+      }
+    }
+  }
+}

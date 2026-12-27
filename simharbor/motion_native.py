@@ -33,8 +33,22 @@ def _harbor(*args):
 
 
 @contextlib.contextmanager
-def _screen(device, destination):
+def _screen(device, destination, *, rgb=None):
     """The second, optional pass records only after the demo has covered the editor."""
+    if rgb is not None:
+        from .android_device import Device
+        from .android_screen import AndroidCapture
+
+        require(device.platform == "android" and destination is None, "separate Android RGB pass")
+        capture = AndroidCapture(Device(), rgb, 5, rgb=True)
+        try:
+            time.sleep(0.05)
+            yield
+            capture.stop()
+        except BaseException:
+            capture.cancel()
+            raise
+        return
     if destination is None:
         yield
         return
@@ -67,21 +81,48 @@ def _screen(device, destination):
         motion_video.prepare(path, destination)
 
 
+def _targets(device, scene, screen):
+    # The optional probe-only pass registers both targets before the trigger.
+    # The video pass continues to measure pixels without using a replica probe.
+    if scene == "paired-scroll" and screen is None:
+        return [device.node, "lab-replay"]
+    return [device.node]
+
+
 class IOS:
     platform = "ios"
     node = "lab-sheet"
     screen_method = "simctl"
+    paired_start = None
 
-    def capture(self, scene, settle, *, screen=None):
-        def action(name):
-            _harbor("call", BOX, "runtime.perform", encode({"name": name, "args": {"scene": scene}}))
+    def stop(self):
+        # The cross-platform console needs the session binding after the
+        # simulator has stopped. The enclosing context removes it on exit.
+        _harbor("stop", BOX)
 
+    def capture(self, scene, settle, *, screen=None, layers=False):
+        def action(name, target=scene):
+            _harbor("call", BOX, "runtime.perform", encode({"name": name, "args": {"scene": target}}))
+
+        require(not layers or (scene == "paired-scroll" and screen is None), "separate iOS layer pass")
+        if scene == "paired-scroll" and self.paired_start:
+            # Separate the first scroll of a process from steady-state timing.
+            # Neither preparation reads a system position or changes playback.
+            _harbor("launch", BOX)
+            time.sleep(1.45)
+            if self.paired_start == "warm":
+                action("prepareMotion", "system-scroll")
+                action("animate", "system-scroll")
+                time.sleep(0.5)
         action("prepareMotion")
-        start = _harbor("watch", BOX, "start", "--targets", self.node)
+        start = _harbor("watch", BOX, "start", "--targets", *_targets(self, scene, screen))
         key = start["recordingId"]
         try:
             with _screen(self, screen):
-                action("animate")
+                if not layers:
+                    action("animate")
+                else:
+                    _harbor("call", BOX, "runtime.perform", encode({"name": "animateLayerPair", "args": {}}))
                 time.sleep(settle)
                 if screen:
                     _harbor("call", BOX, "runtime.perform", encode({"name": "markMotionEnd", "args": {}}))
@@ -92,6 +133,11 @@ class IOS:
 
         return motion_compare.ios_recording(devices.load(BOX), key)
 
+    def get_layers(self, key, path):
+        # The system temporary root may use the /var symlink on macOS.
+        # Files accepts only canonical paths outside the sandbox data.
+        _harbor("files", BOX, "get", f"Documents/lab-{key}.json", path.parent.resolve() / path.name)
+
     def put(self, path):
         _harbor("files", BOX, "put", path, "Documents/" + PLAYBACK)
 
@@ -101,14 +147,14 @@ class Android:
     node = "lab-scroll"
     screen_method = "screenrecord"
 
-    def capture(self, scene, settle, *, screen=None):
+    def capture(self, scene, settle, *, screen=None, rgb=None):
         def call(action, **opts):
             return _harbor("android", "touchrig", action, encode(opts))
 
-        key = call("watch.start", targets=[self.node])["recordingId"]
+        key = call("watch.start", targets=_targets(self, scene, screen))["recordingId"]
         try:
             time.sleep(0.2)
-            with _screen(self, screen):
+            with _screen(self, screen, rgb=rgb):
                 call("runtime.perform", name="animate", args={"scene": scene})
                 time.sleep(settle)
         finally:
@@ -149,7 +195,7 @@ class Harmony:
         def call(action, **opts):
             return harmony_watch.execute(self.device, "watch." + action, opts, allow_writes=True)
 
-        key = call("start", targets=[self.node])["recordingId"]
+        key = call("start", targets=_targets(self, scene, screen))["recordingId"]
         self.component_timing = None
         with contextlib.ExitStack() as cleanup:
             component = None
@@ -213,7 +259,7 @@ def _android(work):
 
 
 @contextlib.contextmanager
-def _harmony(work, window, unsigned):
+def _harmony(work, window, unsigned, compact=False):
     cfg = cloud_harmony.settings()
     paths = cfg["tools"]
     if not cfg["imageRoot"] or not all(paths.get(k) for k in ("emulator", "hdc", "hvigorw", "ohpm", "sdk")):
@@ -228,7 +274,7 @@ def _harmony(work, window, unsigned):
         if built["variant"] == "unsigned" and not unsigned:
             raise Failure("UNSIGNED_HAP", "Set --allow-unsigned-emulator for this disposable test phone.", 3)
         with cloud_harmony._connector(paths["hdc"], work):
-            harmony_emulator.create(paths, "phone", cfg["version"], Path(cfg["imageRoot"]))
+            harmony_emulator.create(paths, "phone", cfg["version"], Path(cfg["imageRoot"]), compact=compact)
             instance = harmony_emulator.Managed(paths)
             try:
                 with boot_slot():
@@ -238,6 +284,15 @@ def _harmony(work, window, unsigned):
                 device.install(built["hap"], allow_unsigned_emulator=unsigned, expected_sha256=built["sha256"])
                 device.launch()
                 time.sleep(2)
+                if compact:
+                    # Some emulator releases exit successfully even when a
+                    # custom screen cannot be configured. Confirm actual pixels.
+                    device._foreground()
+                    _, info = device.screen()
+                    require(
+                        (info["width"], info["height"]) == harmony_emulator.COMPACT_PHONE[:2],
+                        "720 x 1280 HarmonyOS display",
+                    )
                 yield Harmony(device, instance)
             finally:
                 require(instance.stop()["state"] == "stopped", "released HarmonyOS emulator")
@@ -245,18 +300,36 @@ def _harmony(work, window, unsigned):
 
 
 @contextlib.contextmanager
-def session(platform, *, window=False, unsigned=False):
-    require(platform in motion_compare.PLATFORMS, "motion platform")
+def laboratory():
+    """One device slot and one private home, including across sequential CI recordings."""
     # Keep the entire private home on cleanup failure so ownership proofs and
     # recovery commands remain available. The release archive can be read-only.
     work = Path(tempfile.mkdtemp(prefix="sh-motion-", dir="/tmp")).resolve()
-    sessions = {"ios": _ios(work), "android": _android(work), "harmony": _harmony(work, window, unsigned)}
     try:
-        with local_home(work), device_slot(), sessions[platform] as device:
-            yield device
+        with local_home(work), device_slot():
+            yield work
     finally:
         markers = ("instances/" + BOX, "android/device.json", "harmony/emulator.json")
         if any((work / path).exists() for path in markers):
             print(f"Check simulator cleanup in SIMHARBOR_HOME={work}", file=sys.stderr)
         else:
             shutil.rmtree(work)
+
+
+def open_device(work, platform, *, window=False, unsigned=False, compact=False):
+    require(platform in motion_compare.PLATFORMS and work == home(), "private motion lab and platform")
+    require(not compact or platform == "harmony", "compact phone option for HarmonyOS")
+    if platform == "ios":
+        return _ios(work)
+    if platform == "android":
+        return _android(work)
+    return _harmony(work, window, unsigned, compact)
+
+
+@contextlib.contextmanager
+def session(platform, *, window=False, unsigned=False, compact=False):
+    with (
+        laboratory() as work,
+        open_device(work, platform, window=window, unsigned=unsigned, compact=compact) as device,
+    ):
+        yield device

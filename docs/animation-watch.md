@@ -1,12 +1,12 @@
 # 用 Animation Watch 对比三端动画
 
-在网页控制台里录制、回放和对比同一个动作，也可以用 CLI 导出单节点轨迹后离线分析。三端各自计时，比较时会去掉触发前和停稳后的等待。要测出某个平台的原生滚动曲线，再让另一端按这条曲线播放，见[复现系统动画](system-motion.md)。
+要让自己的控件跟上系统动画，可以先用网页控制台采集原生滚动，导出进度表，再录制第二次真实渲染。[系统动画实测](system-motion.md)包含三端的原生参考、独立复验和匀速反例。若系统控件和自绘控件能同时放在一个窗口里，优先[采集同一次刷新中的两个控件](system-motion.md#不用录屏检查同一次刷新)。三端分别采集的轨迹在跨端比较时会去掉触发前和停稳后的等待，适合检查曲线形状。
 
 **观察范围限于接入了探针的应用。** 可以记录自己应用内的系统控件动画，无法读取系统进程、其他应用或合成器的内部状态。刷新回调告诉你应用何时采到了哪些属性，不能证明每个样本都上了屏。请用平台性能工具核查实际掉帧和合成耗时。
 
 | 平台 | 刷新与计时 | 可观察范围 |
 | --- | --- | --- |
-| Android | `Choreographer` 提供帧时间，`OnPreDraw` 读取 View。首个样本为零点，`startUptimeMs` 使用换算后的 `elapsedRealtime` 时间 | 有资源 ID 的 View、注册的 View 或 Canvas 区域，单位 dp。Compose 内部节点需要另行接入 |
+| Android | `Choreographer` 提供帧时间，默认在 `OnPreDraw` 读取 View。对绘制中推进滚动的控件可用 `afterTraversalFor`。首个样本为零点，`startUptimeMs` 使用换算后的 `elapsedRealtime` 时间 | 有资源 ID 的 View、注册的 View 或 Canvas 区域，单位 dp。Compose 内部节点需要另行接入 |
 | HarmonyOS NEXT | 启动时采一次，之后由 `UIContext.postFrameCallback` 驱动。用首个回调的设备活动时间对齐零点，之后按帧时间戳之差计时、去重，`startEpochMs` 用于录屏对齐 | ArkUI 登记函数返回的窗口几何，单位 vp。可以读取真实滚动偏移，无法从一个终值推算任意隐式动画的呈现中间值 |
 | iOS 模拟器 | 启动时采一次，随后跟随 `CADisplayLink`，用 `CADisplayLink.timestamp` 相对启动时的 `CACurrentMediaTime()` 计时 | 应用窗口中的 Core Animation 图层树，记录模型值和可用的 `CALayer.presentation()` 呈现值，单位 pt |
 
@@ -36,6 +36,25 @@ v2 在静止期间仍保留刷新样本。每条记录有从 0 连续编号的 `
 | iOS | 私有串行队列最多容纳 120 个样本和合计 12,000 个图层（包括正在写入的样本）。单帧最多 1,500 个图层，按行追加 | 8 MiB |
 
 队列、样本或文件预算用尽时会提前结束，检查 `reason: "limit"` 和最后一个完整样本。iOS 不会把遍历不完整的树当作真实离场。静止状态下差分能减少写入量，密集变化时仍可能很快触顶。优先缩小目标范围、缩短录制，再检查采样间隔。
+
+## 共用设计与独立验收
+
+先选好参照。要跟系统一致，用[系统滚动实验](system-motion.md)里的原生控件。要让三端执行同一个交互设计，用下面的设计规范。它只影响 `sheet`、`sheet-wrong-way`、`pair`、`pair-drift` 四个下移场景。四个上移滚动场景用固定的测量卡，修改设计文件不会改变系统滚动的行程、时钟、卡片尺寸或颜色。
+
+[动画规范](../examples/MotionLab/motion.json) 是三端示例的设计输入。它定义下移距离、时长、线性或二次缓动、反向起步的时间和位置、双卡间距、尺寸及配色。原生代码仍分别使用 Core Animation、ValueAnimator 和 ArkUI Animator。修改 JSON 后生成 Swift、Kotlin、ArkTS 常量并重新构建三端应用。
+
+```sh
+./scripts/motion-spec
+./scripts/motion-spec --check
+python3 -m unittest tests.test_motion_baseline
+```
+
+[标准基线](../simharbor/motion-baseline.json) 独立保存版本、设计值、参考曲线和容差。生成器不会覆盖基线。改动产品设计时请单独评审并更新参考值与版本。同一错误同时出现在三端时，仍会触发基线检查。例如三端都变成 1,000 ms 时，相互的时长差为零，但分别比 800 ms 基线慢 200 ms。
+
+在网页选择 **Vertical · Y**。**Baseline · Auto** 自动识别本页新录制且场景相同的预设。历史或手动录制可显式选择 **Ref**，选择 **Baseline · Off** 保留纯跨端比较。三端须选同一个目标，例如双卡追赶场景选择 `lab-pair-b`。界面和 HTML 报告逐端列出偏差。报告灰色虚线为参考曲线。其他属性仍使用跨端比较。
+
+- 录制验收逐端检查有效运动时长、带方向的净位移、归一化位移曲线、宽高。默认容差分别为 80 ms、1 个逻辑单位、8%、1 个逻辑单位。基线采样间隔最多 100 ms。调宽跨端容差不会放宽基线。静止、缺样等不可判的轨迹保留为证据不足。
+- 设计回归还检查共享规范的颜色、卡片形状和间距。该检查不测量屏幕颜色。核对实际外观时使用 **Pixel colors**，并先统一设备布局。基线仅适用于示例的 Y 轴动作，自有动画需另行定义参考值。
 
 ## 在网页录制和回放
 
@@ -94,11 +113,38 @@ v2 在静止期间仍保留刷新样本。每条记录有从 0 连续编号的 `
 
 ### 设置画面阈值和导出报告
 
-1. 在 **Limit (%)** 输入 0 到 100 之间的差异面积上限，默认 1%。任意一对超出上限就标红，恰好等于上限时仍通过。调整后立即刷新，无需重新录制。红色标记和计数对应当前查看的组合，计数旁的两个箭头可循环跳到前后超标帧。**Peak** 定位画面峰值，**Peak at** 定位属性曲线峰值。
+1. 在 **Limit (%)** 输入 0 到 100 之间的差异面积上限，默认 1%。任意一对时序可信的画面超出上限就标红，恰好等于上限时不超标。调整后立即刷新，无需重新录制。红色标记和计数对应当前查看的组合，计数旁的两个箭头可循环跳到前后超标帧。**Peak** 定位画面峰值，**Peak at** 定位属性曲线峰值。
 2. 点 **Compare** 查看综合结果。属性或画面任一项确定失败，综合结果为 **Different**。三对属性和画面都通过才显示 **Consistent**。缺少录屏、解码失败、对齐区间覆盖不足或轨迹不完整，且没有确定失败时，结果为 **Inconclusive**。固定查看一对或关闭高亮不会排除其他组的失败。
 3. 点 **Save report** 下载可离线查看的 HTML。报告包含判定、阈值、录屏偏移和手动调整量、属性曲线、画面差异时间轴、全部超标时刻的帧号与显示时间戳，以及最多五组关键帧截图和高亮图层。**即使框选了局部，导出的截图仍包含整个屏幕**，分享前请检查通知和敏感内容。完整 MP4 单独下载。
 
 [下载示例报告](examples/animation-watch-report.html) 后在浏览器打开。示例使用合成数据，三条属性曲线一致，Android 在 600 ms 时重复显示上一帧。画面差异超过 1%，因此综合判定为不一致。
+
+### 为什么有些差异只显示为时序存疑
+
+按真实显示时间戳取帧。帧龄为视频目标时刻减去选中帧的时间戳。出现以下情况时，网页保留原始差异、峰值、帧号及截图，将相应比较标为存疑。
+
+- 该帧显示区间与分析窗口重叠超过 100 ms，或者任一端帧龄超过 50 ms。
+- 两端帧龄差的绝对值加上已知的两端时钟不确定度超过 50 ms。某设备未提供估计时，仍检查帧龄和间隔。
+- 在 **Motion changes** 模式下，首个共同可见时刻是后续差分的参考。如果它的时间不可靠，这一对的所有相对变化都会受影响。可切到 **Pixel colors** 单独核对其他帧。
+
+例如鸿蒙的相邻帧时间为 2,129 ms 和 2,282 ms，目标为 2,265 ms，选中帧的帧龄达 136 ms。原始峰值仍可定位，但不会仅凭这一帧断言动画失败。黄色标记提示复录。存在存疑时刻时无法确认整段通过。其他可靠画面的超标和属性基线失败仍优先判为不一致。此方法不会自动平移录像掩盖差异，无法恢复未采到的画面，也不能排除所有固定合成延迟。
+
+## 自动回归
+
+[GitHub Actions](../.github/workflows/animation-watch.yml) 在 push 和 pull request 时检查生成物、独立基线、时序处理、浏览器和离线报告。GitHub 托管任务用合成轨迹和视频运行，包括单帧异常、三端同时回退和采集延迟反例。产物 `synthetic-motion-report` 保留七天。需要阻止合并时，在分支规则里将 `Motion spec, baseline and screen replay` 设为必需检查。
+
+原生任务在受信任的独立 Apple Silicon Mac 上执行。使用一次性 runner，标签 `simharbor-motion`，仅限默认分支的推送或手动触发，仓库变量 `SIMHARBOR_NATIVE_CI=true` 才启用。不要让外部 PR 在该设备运行。准备已授权的 Xcode、Android SDK 和 Gradle、HarmonyOS 命令行工具与离线镜像、可用的独立 HDC 服务、FFmpeg、ffprobe、Chrome、Node 和 playwright-core。确保 checkout 内能访问项目约定的工具目录，设置 `NODE_PATH` 和 `SIMHARBOR_HARMONY_IMAGE_ROOT`。仅支持有窗口模拟器时，在已登录的图形会话设置 `SIMHARBOR_WINDOW=1`。
+
+```sh
+# 使用一个尚不存在的输出目录。仅对专用、允许安装未签名测试 HAP 的本机模拟器运行。
+./scripts/motion-live --allow-unsigned-emulator --image-root "$SIMHARBOR_HARMONY_IMAGE_ROOT" --out /tmp/animation-regression
+```
+
+本机执行时，如果 DevEco 只支持窗口模式，可加 `--window`。默认镜像版本为 `HarmonyOS 6.1.1(24)`，可传 `--os-version`。脚本在独立目录创建三端设备、逐端构建和实录单卡下移动画，保存原始证据、`summary.json` 和 `report.html`。
+
+脚本与系统滚动实验共用设备管理和临时工作副本，可以从只读源码包运行。两个实验的 Android 模拟器使用 412 × 892、160 dpi 的画幅，减轻软件渲染和录屏负载。下移场景会在一次性设备上关闭首次全屏提示，以免它遮住测试卡片。普通 `harbor android up` 的配置不变。鸿蒙启动独立端口的 HDC 服务，等冷启动和应用管理服务就绪后再安装 HAP。仅在允许一次性模拟器安装未签名测试包时使用 `--allow-unsigned-emulator`。录制期间如果出现采样空档，保留原始报告并在空闲的 runner 上复测，判定阈值保持不变。
+
+原生任务仅上传指标摘要。判定通过返回 0，确定失败返回 1，证据不足返回 3，后两种都不能通过回归。若设备未能清理，日志中的私有目录供恢复使用。
 
 ## 用 CLI 录制同一动作
 
@@ -178,6 +224,8 @@ IOS_ID=$(./harbor watch motion-ios stop | recording_id)
 ./harbor motion-compare --ios "$OUT/ios.json" --android "$OUT/android.json" \
   --harmony "$OUT/harmony.json" --channel y --distance 1 --html "$OUT/comparison.html"
 ```
+
+用标准场景验收时，给 `motion-compare` 加 `--baseline sheet`，其他预设可用 `sheet-wrong-way`、`pair`、`pair-drift`。
 
 打开生成的 HTML，拖动滑块读出三端在相同相对时间的位移。点选逐对检查中的最大偏差位置，可跳到该时刻。文件内含曲线和录制标识，可离线打开。导出和报告都要求使用新文件名。CLI 的 `motion-compare` 只判定属性轨迹，JSON 结果可直接用于自动化。需要画面判定和截图时请使用网页导出。
 

@@ -7,6 +7,7 @@ import math
 import os
 import shutil
 import sys
+import tempfile
 from pathlib import Path
 
 from vendor.touchrig.apploop import motion
@@ -17,7 +18,7 @@ from .errors import Failure
 from .motion_example import Example
 
 
-def experiment(device, out, limits, repeats, attempts, *, reference=None):
+def experiment(device, out, limits, repeats, attempts, *, reference=None, calibrate=None):
     """Retry only inconclusive captures. Never replace a failed comparison with a better trial."""
     runs = []
     saved = reference is not None
@@ -40,7 +41,7 @@ def experiment(device, out, limits, repeats, attempts, *, reference=None):
             if saved:
                 trace = reference
             elif isinstance(device, Example):
-                trace = device.trace(label)
+                trace = device.trace(label, attempt)
             else:
                 rec = device.capture(scene, settle)
                 try:
@@ -52,6 +53,8 @@ def experiment(device, out, limits, repeats, attempts, *, reference=None):
             write_json(out / (name + ".json"), trace)
             original, candidate = (trace, None) if source is None else (source, trace)
             result, table = motion_fit.evaluate(original, candidate, "y", limits)
+            if candidate is None:
+                table = motion_fit.calibrate(result, table, calibrate)
             folder = out / name
             motion_fit.save(folder, result, table)
             verdict = result["outcome"]
@@ -76,6 +79,8 @@ def experiment(device, out, limits, repeats, attempts, *, reference=None):
     if fit["outcome"] != "passed":
         return {**summary, "outcome": fit["outcome"], "reasons": ["reference"]}
     table = folder / "playback.json"
+    if "calibration" in fit:
+        summary["calibration"] = fit["calibration"]
     summary.update(
         reference=folder.name,
         model=fit["model"],
@@ -129,7 +134,9 @@ def publish(out, result):
     atomic(out / "index.html", template.replace("__RUN_JSON__", payload).encode())
 
 
-def screen_pair(device, out, result, *, window_video=False, paired=False, max_px=None):
+def screen_pair(
+    device, out, result, *, window_video=False, paired=False, max_px=None, exact_pixels=False, same_frame=False
+):
     """Additional video passes are independent of the original timing trials."""
     if result.get("source") != "paired-from":
         result.setdefault("traceOutcome", result["outcome"])
@@ -141,11 +148,19 @@ def screen_pair(device, out, result, *, window_video=False, paired=False, max_px
         duration = result["features"]["durationMs"]
         if paired:
             if isinstance(device, Example):
-                check = device.paired(out, max_px)
+                check = device.paired(out, max_px, exact_pixels=exact_pixels, same_frame=same_frame)
             else:
                 trials = result["pairedAttempts"] = []
                 check = _paired_series(
-                    device, out, duration, trials, result["attemptsPerCapture"], result["repeats"], max_px
+                    device,
+                    out,
+                    duration,
+                    trials,
+                    result["attemptsPerCapture"],
+                    result["repeats"],
+                    max_px,
+                    exact_pixels=exact_pixels,
+                    same_frame=same_frame,
                 )
             result["paired"] = check
             outcome = check["outcome"]
@@ -173,10 +188,25 @@ def screen_pair(device, out, result, *, window_video=False, paired=False, max_px
             result["outcome"] = outcome
 
 
-def _paired_series(device, out, duration, trials, attempts, repeats, max_px=None):
+def _paired_series(
+    device, out, duration, trials, attempts, repeats, max_px=None, *, exact_pixels=False, same_frame=False
+):
     # Report the worst complete round. A later good movie cannot hide a
     # mismatch, nor can missing coverage confer a passing verdict.
-    rounds = [_paired_capture(device, out, duration, trials, attempts, i + 1, max_px) for i in range(repeats)]
+    rounds = [
+        _paired_capture(
+            device,
+            out,
+            duration,
+            trials,
+            attempts,
+            i + 1,
+            max_px,
+            exact_pixels=exact_pixels,
+            same_frame=same_frame,
+        )
+        for i in range(repeats)
+    ]
     priority = {"failed": 2, "inconclusive": 1, "passed": 0}
     worst = max(rounds, key=lambda r: (priority[r["outcome"]], r.get("peakPx", 0)))
     if not worst.get("captureError"):
@@ -184,7 +214,9 @@ def _paired_series(device, out, duration, trials, attempts, repeats, max_px=None
     return worst
 
 
-def _paired_capture(device, out, duration, trials, attempts, index, max_px=None):
+def _paired_capture(
+    device, out, duration, trials, attempts, index, max_px=None, *, exact_pixels=False, same_frame=False
+):
     from . import motion_paired
 
     for n in range(1, attempts + 1):
@@ -209,7 +241,14 @@ def _paired_capture(device, out, duration, trials, attempts, index, max_px=None)
         else:
             recording = rec.recording_id
             # Measure only the actual movie. The probe supplies the trial ID.
-            check = motion_paired.inspect(video, device.platform, device.screen_method, max_px)
+            check = motion_paired.inspect(
+                video,
+                device.platform,
+                device.screen_method,
+                max_px,
+                exact_pixels=exact_pixels,
+                same_frame=same_frame,
+            )
             if device.platform == "harmony" and device.component_timing:
                 from . import harmony_component
 
@@ -236,6 +275,100 @@ def _record_screens(device, out, duration):
         files.append(video)
     a, b = [motion_pixels.inspect(path, device.platform) for path in files]
     return {"reference": a, "candidate": b, "comparison": motion_pixels.compare(a, b)}
+
+
+def _observe_pair(device, name, duration, rgb):
+    from . import motion_rgb
+
+    if isinstance(device, Example):
+        traces, frames = device.probe(name)
+        return traces, frames, None
+    frames = rgb_error = None
+    if rgb:
+        # Retain only lossless central crops. Raw displays stay in
+        # this private temporary directory during the capture.
+        with tempfile.TemporaryDirectory() as temp:
+            ios = device.platform == "ios"
+            raw = Path(temp) / ("layers.json" if ios else "frames.gz")
+            settle = (1.4 if ios else 0.28) + duration / 1000
+            options = {"layers": True} if ios else {"rgb": raw}
+            rec = device.capture("paired-scroll", settle, **options)
+            try:
+                if ios:
+                    device.get_layers(rec.recording_id, raw)
+                    frames = motion_rgb.load(raw, rec.recording_id, "ios")
+                else:
+                    frames = motion_rgb.inspect(raw)
+            except (Failure, OSError) as exc:
+                # Still measure the shared refreshes. An unreadable
+                # sidecar must never erase an observed violation.
+                rgb_error = exc.code if isinstance(exc, Failure) else "IO_ERROR"
+    else:
+        rec = device.capture("paired-scroll", 1.4 + duration / 1000)
+    traces = []
+    for node in (device.node, "lab-replay"):
+        trace = motion_compare.trace(rec, device.platform, node)
+        traces.append(motion_compare.validate_trace(trace, device.platform))
+    return traces, frames, rgb_error
+
+
+def paired_probes(device, out, result, same_frame, *, rgb=False):
+    """Check paired observations on one refresh clock, optionally with lossless RGB evidence."""
+    from . import motion_rgb, motion_sync
+
+    trials = result["probeAttempts"] = []
+    if result.get("source") != "paired-from":
+        result.setdefault("traceOutcome", result["outcome"])
+    completed = []
+    try:
+        for i in range(1, result["repeats"] + 1):
+            for j in range(1, result["attemptsPerCapture"] + 1):
+                name = f"probes-{i}-{j}"
+                print(device.platform, name, file=sys.stderr, flush=True)
+                traces, frames, rgb_error = _observe_pair(device, name, result["features"]["durationMs"], rgb)
+                for kind, trace in zip(("system", "replay"), traces):
+                    require_unique(trace, [*result["runs"], *result.get("pairedAttempts", []), *trials])
+                    write_json(out / f"{name}-{kind}.json", trace)
+                check = motion_sync.compare(
+                    *traces, "y", result["limits"], same_frame=same_frame or rgb, expected=-160
+                )
+                if rgb_error:
+                    check["rgbFailure"] = rgb_error
+                    check["reasons"].append("rgb-unavailable")
+                    if check["outcome"] != "failed":
+                        check["outcome"] = "inconclusive"
+                elif rgb:
+                    motion_rgb.attach(check, frames)
+                    write_json(
+                        out / f"{name}-rgb.json",
+                        motion_rgb.archive(check["recordingId"], frames, device.platform),
+                    )
+                write_json(out / f"{name}.json", check)
+                atomic(out / f"{name}.html", motion_sync.viewer(check, frames))
+                check.pop("points")
+                if frames:
+                    check["rgb"].pop("runs")
+                row = {"name": name, "viewer": True, **check}
+                trials.append(row)
+                print(name, check["outcome"], *check["reasons"], file=sys.stderr, flush=True)
+                if check["outcome"] != "inconclusive":
+                    break
+            completed.append(row["outcome"])
+    except (Failure, OSError, motion.MotionError) as exc:
+        code = (
+            exc.code
+            if isinstance(exc, Failure)
+            else ("IO_ERROR" if isinstance(exc, OSError) else "WATCH_QUERY_INVALID")
+        )
+        result["probeFailure"] = {"code": code}
+        completed.append("inconclusive")
+        print(f"paired probes unavailable ({code})", file=sys.stderr, flush=True)
+    outcome = "failed" if "failed" in completed else "inconclusive" if "inconclusive" in completed else "passed"
+    result["probeOutcome"] = outcome
+    if outcome != "passed":
+        result["reasons"].append("probes")
+    if result["outcome"] == "incomplete" or outcome == "failed" or result["outcome"] == "passed":
+        result["outcome"] = outcome
 
 
 def main(argv=None):
@@ -266,6 +399,11 @@ def main(argv=None):
     parser.add_argument("--allow-harmony-window", action="store_true")
     parser.add_argument("--allow-unsigned-emulator", action="store_true")
     parser.add_argument(
+        "--harmony-compact",
+        action="store_true",
+        help="Use a disposable 720x1280, 320 dpi phone. Measure a new reference for this profile.",
+    )
+    parser.add_argument(
         "--harmony-component-video",
         action="store_true",
         help="Capture the ArkUI component inside the debug lab. No macOS screen access or final display proof.",
@@ -286,22 +424,76 @@ def main(argv=None):
         help="Check native and replay cards in the same silent video frame, using FFmpeg",
     )
     parser.add_argument(
+        "--paired-probes",
+        action="store_true",
+        help="Compare both native view positions on each shared refresh in a separate pass without recording video",
+    )
+    parser.add_argument(
+        "--ios-start",
+        choices=("cold", "warm"),
+        help="Relaunch before every iOS pair. Warm runs one native scroll before starting the watch.",
+    )
+    parser.add_argument(
+        "--ios-layer-rgb",
+        action="store_true",
+        help="Compare iOS presentation layers rendered offscreen with exact RGB and watch timestamps.",
+    )
+    parser.add_argument(
+        "--android-rgb",
+        action="store_true",
+        help="Record raw Android RGB frames during paired probes. Require equal pixels and all five events.",
+    )
+    parser.add_argument(
         "--max-paired-px",
         type=float,
         help="Tighten the paired center Y tolerance, in recorded video pixels. Cannot loosen the default.",
     )
     motion_fit.add_limits(parser)
+    motion_fit.add_calibration(parser)
     parser.set_defaults(channel="y", max_gap_ms=25)
+    parser.add_argument(
+        "--same-frame",
+        action="store_true",
+        help="Require onset, 25%%, 50%%, 75%% and sustained arrival in the same recorded frames",
+    )
+    parser.add_argument(
+        "--exact-pixels",
+        action="store_true",
+        help="Additionally require identical decoded RGB pixels in both halves of the central square",
+    )
     args = parser.parse_args(argv)
+    if args.ios_layer_rgb:
+        if args.platform != "ios" or args.example:
+            parser.error("--ios-layer-rgb requires live iOS")
+        args.paired_probes = True
+    if args.android_rgb:
+        if args.platform != "android" or args.example:
+            parser.error("--android-rgb requires live Android")
+        args.paired_probes = True
+    if args.calibrate == "pixel-ms" and args.platform != "android":
+        parser.error("--calibrate pixel-ms requires the 160 dpi Android emulator")
     if args.paired_from:
         if args.example or args.screens:
             parser.error("--paired-from runs live same-frame checks only, without --example or --screens")
-        args.paired = True
+        if not args.paired_probes:
+            args.paired = True
+    if args.ios_start and (args.platform != "ios" or args.example or not (args.paired or args.paired_probes)):
+        parser.error("--ios-start requires a live iOS paired check")
     if args.max_paired_px is not None and not (args.paired and 0 <= args.max_paired_px < math.inf):
         parser.error("--max-paired-px needs --paired and a nonnegative finite pixel limit")
+    if args.exact_pixels and not args.paired:
+        parser.error("--exact-pixels needs --paired or --paired-from")
+    if args.same_frame and not (args.paired or args.paired_probes):
+        parser.error("--same-frame needs --paired, --paired-probes or --paired-from")
+    if args.example and args.paired_probes:
+        parser.error("--paired-probes requires a new paired recording")
     if args.platform != "harmony" and (args.allow_harmony_window or args.allow_unsigned_emulator):
         parser.error("HarmonyOS options require the harmony platform")
+    if args.harmony_compact and (args.example or args.platform != "harmony"):
+        parser.error("--harmony-compact requires a live HarmonyOS device")
     videos = args.screens or args.paired
+    if args.example and args.calibrate:
+        parser.error("A calibrated table needs a new render. Use --paired-from or a live run without --example.")
     if args.example and (args.repeat not in (None, 1) or args.attempts not in (None, 1)):
         parser.error("--example contains one recorded replay and one paired trial")
     if args.example and any(
@@ -327,7 +519,10 @@ def main(argv=None):
 
         def native():
             return motion_native.session(
-                args.platform, window=args.allow_harmony_window, unsigned=args.allow_unsigned_emulator
+                args.platform,
+                window=args.allow_harmony_window,
+                unsigned=args.allow_unsigned_emulator,
+                compact=args.harmony_compact,
             )
 
         with contextlib.ExitStack() as stack:
@@ -335,7 +530,7 @@ def main(argv=None):
             repeats, attempts = args.repeat or count, args.attempts or count
             if args.paired_from:
                 ref = motion_compare._read(args.paired_from, args.platform)
-                result = experiment(None, out, limits, repeats, attempts, reference=ref)
+                result = experiment(None, out, limits, repeats, attempts, reference=ref, calibrate=args.calibrate)
                 ready = result["outcome"] == "incomplete"
                 if ready:
                     publish(out, result)
@@ -343,8 +538,13 @@ def main(argv=None):
                     device.put(out / result["reference"] / "playback.json")
             else:
                 device = Example(args.platform) if args.example else stack.enter_context(native())
-                result = experiment(device, out, limits, repeats, attempts)
+                result = experiment(device, out, limits, repeats, attempts, calibrate=args.calibrate)
                 ready = result.get("reference") and "playback-changed" not in result["reasons"]
+            if args.harmony_compact and (not args.paired_from or ready):
+                result["phoneProfile"] = "720x1280-320dpi"
+            if args.ios_start and ready:
+                device.paired_start = args.ios_start
+                result["iosStart"] = args.ios_start
             if videos and ready:
                 if args.harmony_component_video:
                     device.enable_component_video()
@@ -358,7 +558,12 @@ def main(argv=None):
                             window_video=args.harmony_window_video,
                             paired=paired,
                             max_px=args.max_paired_px,
+                            exact_pixels=args.exact_pixels,
+                            same_frame=args.same_frame,
                         )
+            if args.paired_probes and ready:
+                publish(out, {**result, "outcome": "incomplete"})
+                paired_probes(device, out, result, args.same_frame, rgb=args.android_rgb or args.ios_layer_rgb)
         publish(out, result)
         print(encode({"ok": True, "data": {**result, "report": str(out / "run.json")}}))
         return {"passed": 0, "failed": 1}.get(result["outcome"], 3)

@@ -1,0 +1,341 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<title>双控件逐帧对照 · SimHarbor</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0 auto;padding:clamp(14px,4vw,50px);max-width:1170px;background:#f2f6f6;color:#102e36;
+    font:15px/1.6 system-ui,-apple-system,sans-serif;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+  header,.row,.tools,.legend{display:flex;align-items:center;gap:8px 16px;flex-wrap:wrap}
+  header,.row{justify-content:space-between}
+  .brand{font-size:13px;color:#146d62;font-weight:650;letter-spacing:.03em}
+  h1,h2,p{margin:6px 0}h1{font-size:clamp(24px,4vw,36px);line-height:1.3}h2{font-size:16px}
+  small,p,code{color:#53686e;font-size:13px}code{user-select:all}
+  #outcome{border-radius:50px;padding:7px 16px;font-weight:650;background:#fce9c9;color:#76470e}
+  #outcome.passed{background:#d4f3e3;color:#005f4b}#outcome.failed{background:#ffe2dc;color:#9f2e1e}
+  section,.stats{background:#fff;border:1px solid #d0dfdf;border-radius:17px;padding:clamp(14px,2vw,22px);margin:16px 0}
+  .stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+  .stats b{display:block;line-height:1.5;font-size:clamp(17px,2.4vw,27px)}
+  .stage{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,2fr);gap:22px}
+  .stage>div{min-width:0}
+  #preview{position:relative;border-radius:12px;background:#102f36;height:280px;overflow:hidden;margin-top:10px}
+  #preview i{position:absolute;display:block;width:33%;left:10%;height:23px;background:#4cdac0;border-radius:8px;transform:translateY(-50%)}
+  #preview #right{left:auto;right:10%;background:#ffad6a}
+  #preview i:after{content:'';position:absolute;width:8px;height:8px;background:white;border-radius:50%;top:7px;left:calc(50% - 4px)}
+  #preview #guide{position:absolute;left:0;right:0;border-top:1px dashed #f5fffb99}
+  #preview:after{content:'';position:absolute;left:50%;height:100%;border-left:1px solid #ffffff28}
+  #values{gap:8px}#values b:first-child{color:#006957}#values b:last-child{color:#a74d00}
+  canvas{display:block;width:100%;height:128px;cursor:crosshair;touch-action:pan-y}
+  #error{height:90px}.tools{gap:8px;margin:12px 0}
+  button,select{font:inherit;border-radius:9px;border:1px solid #bad1d2;background:white;padding:5px 12px;color:#133940;cursor:pointer}
+  button:disabled{opacity:.45;cursor:auto}#play{background:#006a5f;border-color:#006a5f;color:white}
+  input{width:100%;margin:12px 0 4px;accent-color:#007264}button:hover{border-color:#007264}
+  #gap,#why{color:#94441a}#events button{font-size:13px}
+  .images{display:grid;grid-template-columns:2fr 1fr;gap:12px;max-width:680px;margin:0 auto}
+  .images img,.images canvas{display:block;image-rendering:pixelated;width:100%;height:auto;border:1px solid #d1e2e2;border-radius:8px}
+  .images>div{min-width:0}
+  .images small{display:block;margin:6px 0;text-align:center}
+  .images canvas{cursor:default}
+  #rgb select{max-width:100%}
+  #rgbSummary{color:#31595f}
+  #rgbFrame{font-weight:650}
+  footer{margin-top:18px}
+  @media(max-width:740px){.stage{grid-template-columns:1fr;gap:12px}#preview{height:155px}canvas{height:104px}}
+  @media(max-width:450px){.stats{grid-template-columns:1fr 1fr}.stats div:first-child{grid-column:1/-1}.tools button{font-size:14px}}
+</style>
+<header>
+  <div><div class="brand">SimHarbor　/　Animation Watch</div><h1>同一次刷新，两边差多少？</h1></div>
+  <span id="outcome"></span>
+</header>
+<p id="source"></p>
+<div class="stats">
+  <div><small id="peakLabel">最大同刻差值</small><b id="peak"></b></div>
+  <div><small>允许上限</small><b id="limit"></b></div>
+  <div><small>共同采样点</small><b id="total"></b></div>
+</div>
+<p id="why"></p>
+<section id="rgb" hidden>
+  <div class="row"><h2>同帧逐像素检查</h2><b id="rgbStats"></b></div>
+  <p id="rgbSummary"></p>
+  <div class="images">
+    <div><small id="rgbLabel"></small>
+      <img id="pair" alt="同一帧的系统滚动与回放控件">
+    </div>
+    <div><small>粉色 · 不同的像素</small>
+      <canvas id="diff" aria-label="每个不同位置标为粉色"></canvas>
+    </div>
+  </div>
+  <input id="rgbSeek" type="range" min="1" step="1" value="1" aria-label="原始画面帧号">
+  <div class="row">
+    <div class="tools"><button id="rgbPrev">上一画面</button><button id="rgbNext">下一画面</button>
+      <button id="rgbFirst">首次差异</button><button id="rgbPeak">差异像素最多</button></div>
+    <span id="rgbFrame"></span>
+  </div>
+  <div id="rgbPositions"></div>
+  <small id="rgbMethod"></small>
+</section>
+<section id="compare" hidden>
+  <div class="stage">
+    <div>
+      <div class="row" id="values"><b></b><b></b></div>
+      <div id="preview" aria-hidden="true"><i id="left"></i><i id="right"></i><div id="guide"></div></div>
+      <p id="measure"></p>
+    </div>
+    <div>
+      <div class="row"><h2>同刻属性值</h2><small id="range"></small></div>
+      <canvas id="track" aria-label="两条属性轨迹，点按选择时刻"></canvas>
+      <div class="row"><h2>右值 − 左值</h2><b id="difference"></b></div>
+      <canvas id="error" aria-label="逐帧差值，点按选择时刻"></canvas>
+      <div class="row"><small id="start"></small><small id="end"></small></div>
+      <p id="gap"></p>
+    </div>
+  </div>
+  <input id="seek" type="range" min="0" step="1" value="0" aria-label="共同采样点">
+  <div class="row">
+    <div class="tools">
+      <button id="play">重播</button><button id="prev">上一帧</button><button id="next">下一帧</button>
+      <button id="jump">定位峰值</button>
+      <select id="rate" aria-label="回放速度">
+        <option value="1">原速</option><option value=".25" selected>0.25×</option><option value=".1">0.1×</option>
+      </select>
+    </div>
+    <strong id="time"></strong>
+  </div>
+  <div id="events" class="tools"></div>
+  <p id="explain"></p>
+</section>
+<section>
+  <h2>采样范围</h2>
+  <p id="nodes"></p>
+  <p>两条线使用同一个时钟，保留固定偏移。图中标记把属性值映射到同一刻度。着色的缺口内没有足够的观测，不补帧。屏幕合成时机需要额外的录屏证据。</p>
+  <code id="id"></code>
+</section>
+<script type="application/json" id="data">__SYNC_JSON__</script>
+<script>
+'use strict'
+const $ = id => document.getElementById(id)
+const d = JSON.parse($('data').textContent)
+const number = v => Number(v.toFixed(5))
+const amount = v => Number.isFinite(v) ? number(v) + ' ' + d.unit : '—'
+const ms = v => Number(v.toFixed(3)) + ' ms'
+const pts = d.points, gaps = d.gaps || [], n = pts.length
+let selectTrace, followTrace
+const peak = d.peak ?? d.observedPeak
+const clock = d.peakMs ?? d.observedPeakMs
+const labels = { y: '中心 Y', x: '中心 X', w: '宽度', h: '高度', opacity: '不透明度', rotation: '角度' }
+$('source').textContent = [d.platform, d.source, labels[d.channel], '最大间隔 ' + ms(d.limits.maxGapMs)].join('　/　')
+$('outcome').textContent = { passed: '通过', failed: '未通过', inconclusive: '证据不足' }[d.outcome]
+$('outcome').className = d.outcome
+$('id').textContent = d.recordingId
+$('nodes').textContent = '左 · 系统参照 ' + d.system + '　　　 右 · 独立回放 ' + d.replica
+$('peak').textContent = amount(peak)
+if (d.observedPeak != null) $('peakLabel').textContent = '覆盖不完整 · 已观测到的最大差值'
+$('limit').textContent = amount(d.limits.peak)
+$('total').textContent = n
+const reasons = { peak:'位置或属性差值超限', direction:'运动方向不同', distance:'移动距离超限',
+  'rgb-difference':'两侧出现不同的 RGB 像素', 'rgb-coverage':'画面未覆盖探针记录的完整位置序列',
+  'rgb-clock':'图层帧和探针的时间或位置无法逐一核对', 'rgb-unavailable':'无可用的无损画面',
+  'frame-mismatch':'关键时刻未落在同一次刷新', 'Unmatched refresh timestamps':'两份记录的刷新时刻不一致',
+  'Sampling gap during motion':'运动中存在采样缺口', 'Sampling gap after trigger before motion':'目标改变后起步前出现缺口' }
+$('why').textContent = d.reasons.map(r => {
+  const m = r.match(/^(System|Replay): (.*)$/)
+  return m ? (m[1] === 'System' ? '左 · ' : '右 · ') + (reasons[m[2]] || m[2]) : reasons[r] || r
+}).join('　')
+if (n) {
+  $('compare').hidden = false
+  const seek = $('seek'), first = pts[0][0], last = pts[n - 1][0], span = Math.max(.001, last - first)
+  const lowest = Math.min(...pts.map(p => Math.min(p[1],p[2])))
+  const highest = Math.max(...pts.map(p => Math.max(p[1],p[2])))
+  const norm = v => highest === lowest ? .5 : (v - lowest) / (highest - lowest)
+  const ratio = v => d.channel === 'y' ? norm(v) : 1 - norm(v)
+  const stops = new Set(gaps.map(g => g[1]))
+  const peakIndex = pts.findIndex(p => p[0] === clock)
+  $('measure').textContent = '属性示意 · 同一刻度，两边按实测采样点移动'
+  $('range').textContent = amount(lowest) + ' – ' + amount(highest)
+  $('start').textContent = ms(first)
+  $('end').textContent = ms(last)
+  $('gap').textContent = gaps.length ? '缺口 ' + gaps.length + ' 处 · 最长 ' + ms(Math.max(...gaps.map(([x,y]) => y-x))) : ''
+  $('explain').textContent = d.events ? '帧差为正表示右侧较晚。点击事件跳到左侧的首次到达时刻。' +
+    (d.sameFrame ? ' 五个时刻都要求同帧。' : ' 帧差仅供观察。') : '采样不足，无法确认五个时刻是否同帧。'
+  seek.max = n-1
+  let index = 0, frame = null
+  function draw(id, error) {
+    const canvas = $(id), width = canvas.clientWidth, height = canvas.clientHeight
+    const scale = Math.min(3, window.devicePixelRatio || 1)
+    if (canvas.width !== Math.round(width*scale) || canvas.height !== Math.round(height*scale)) {
+      canvas.width = Math.round(width*scale)
+      canvas.height = Math.round(height*scale)
+    }
+    const ctx = canvas.getContext('2d')
+    ctx.setTransform(scale,0,0,scale,0,0)
+    ctx.clearRect(0,0,width,height)
+    const x = t => 5 + (width - 10)*(t - first)/span
+    const bound = Math.max(.000001, peak)
+    ctx.fillStyle = '#fff0d9'
+    for (const [a,b] of gaps) ctx.fillRect(x(a),0,x(b)-x(a),height)
+    ctx.fillStyle = '#d9e5e5'
+    for (const y of [6,height/2,height-6]) ctx.fillRect(0,y,width,1)
+    if (error) {
+      const zero = height/2
+      pts.forEach(([t,a,b]) => {
+        const h = (a-b)/bound*(zero-7)
+        ctx.fillStyle = Math.abs(a-b) > d.limits.peak ? '#b94121' : '#007864'
+        ctx.fillRect(x(t)-1.5,zero,3,h || 1)
+      })
+    } else {
+      for (const c of [1,2]) {
+        ctx.strokeStyle = ctx.fillStyle = c === 1 ? '#007964' : '#b84d09'
+        ctx.lineWidth = c === 1 ? 3 : 1.6
+        ctx.setLineDash(c === 1 ? [] : [4,3])
+        ctx.beginPath()
+        pts.forEach((p,i) => {
+          const a = x(p[0]), b = 6 + (height-12)*ratio(p[c])
+          if (i && !stops.has(p[0])) ctx.lineTo(a,b)
+          else ctx.moveTo(a,b)
+          ctx.fillRect(a-1,b-1,2,2)
+        })
+        ctx.stroke()
+      }
+    }
+    ctx.fillStyle = '#172d38'
+    ctx.fillRect(x(pts[index][0])-.75,1,1.5,height-2)
+  }
+  function show(i, sync = true) {
+    index = i
+    const [t,a,b] = pts[i]
+    seek.value = i
+    $('time').textContent = ms(t) + ' · ' + (i+1) + ' / ' + n
+    seek.setAttribute('aria-valuetext',$('time').textContent)
+    $('difference').textContent = amount(b-a)
+    $('values').firstElementChild.textContent = '左 ' + amount(a)
+    $('values').lastElementChild.textContent = '右 ' + amount(b)
+    $('left').style.top = $('guide').style.top = 12 + 76*ratio(a) + '%'
+    $('right').style.top = 12 + 76*ratio(b) + '%'
+    $('prev').disabled = i === 0
+    $('next').disabled = i === n-1
+    draw('track',false)
+    draw('error',true)
+    if (sync) followTrace?.(t)
+  }
+  function stop() {
+    if (frame !== null) cancelAnimationFrame(frame)
+    frame = null
+    $('play').textContent = '重播'
+  }
+  function select(i) { stop(); show(Math.max(0,Math.min(n-1,i))) }
+  function replay() {
+    select(0)
+    const start = performance.now(), rate = Number($('rate').value)
+    $('play').textContent = '暂停'
+    function step(now) {
+      const t = first + (now - start)*rate
+      let i = index
+      while (i+1 < n && pts[i+1][0] <= t) i++
+      if (i !== index) show(i)
+      if (i === n-1) stop()
+      else frame = requestAnimationFrame(step)
+    }
+    frame = requestAnimationFrame(step)
+  }
+  $('play').onclick = () => frame == null ? replay() : stop()
+  $('rate').onchange = stop
+  $('prev').onclick = () => select(index-1)
+  $('next').onclick = () => select(index+1)
+  $('jump').onclick = () => select(peakIndex)
+  seek.oninput = () => select(Number(seek.value))
+  for (const id of ['error','track']) $(id).onclick = e => {
+    const r = e.currentTarget.getBoundingClientRect()
+    const t = first + (e.clientX-r.left-5)/(r.width-10)*span
+    select(pts.reduce((k,p,i) => Math.abs(p[0]-t) < Math.abs(pts[k][0]-t) ? i : k,0))
+  }
+  for (const m of d.events || []) {
+    const button = document.createElement('button')
+    const label = {onset:'起步',settle:'到位'}[m.event] || m.event
+    button.textContent = label + ' · ' + (m.frameDifference === 0 ? '同帧' : (m.frameDifference > 0 ? '+' : '') + m.frameDifference + ' 帧')
+    button.onclick = () => select(pts.findIndex(p => p[0] === m.systemMs))
+    $('events').append(button)
+  }
+  selectTrace = i => { stop(); if (i >= 0) show(i, false) }
+  window.addEventListener('resize', () => show(index, false))
+  select(peakIndex)
+}
+if (d.rgb && d.images) {
+  const r = d.rgb, runs = r.runs, seek = $('rgbSeek'), pair = $('pair')
+  const peak = runs.findIndex(row => row.changedPixels === r.maxChangedPixels)
+  const scratch = document.createElement('canvas')
+  const width = r.region[2], half = width / 2, layers = d.platform === 'ios'
+  const linked = n && layers && r.clockMatched && r.pathMatched
+  scratch.width = scratch.height = pair.width = pair.height = width
+  $('diff').width = half
+  $('diff').height = width
+  $('rgbLabel').textContent = '左 · ' + (layers ? 'iOS' : 'Android') + ' 系统　　　 右 · 独立回放'
+  $('rgbMethod').textContent = '中央 ' + width + ' × ' + width + ' 原始 RGB，逐点比较两个 ' + half + ' × ' + width +
+      ' 半区。滑块按采集顺序，按钮跳过连续相同的画面。' +
+      (layers ? '图层和探针共用刷新时钟，图层离屏绘制无法验证最终屏幕合成。' :
+                '该格式没有独立时间戳，下方探针保留真实刷新时钟。')
+  const src = scratch.getContext('2d', {willReadFrequently:true})
+  const dest = $('diff').getContext('2d')
+  $('rgb').hidden = false
+  $('rgbStats').textContent = r.framesDifferent + ' / ' + r.framesCompared + ' 帧有差异'
+  if (layers) $('rgb').querySelector('h2').textContent = 'iOS 呈现层 · 离屏逐像素检查'
+  $('rgbSummary').textContent = (r.pathMatched ? '两侧经过的 ' + r.uniquePositions + ' 组位置与探针顺序一致。' :
+    '无法确认画面覆盖所有运动位置。') + (r.probeOutcome === 'passed' ? '五个关键时刻同帧。' :
+    '双控件刷新检查未通过或采样不完整。') +
+    (layers ? (linked ? '图层帧和探针逐帧对应。拖动画面或点击下方事件，两处会同步定位。' : '图层时钟或位置未能逐帧对应。') : '')
+  pair.onload = () => {
+    src.drawImage(pair,0,0)
+    const a = src.getImageData(0,0,half,width).data, b = src.getImageData(half,0,half,width).data
+    const mask = dest.createImageData(half,width)
+    for(let i=0;i<a.length;i+=4) {
+      const changed = a[i]!==b[i] || a[i+1]!==b[i+1] || a[i+2]!==b[i+2]
+      const card = a[i] < 150
+      mask.data[i]=changed?255:card?62:23
+      mask.data[i+1]=changed?79:card?103:49
+      mask.data[i+2]=changed?135:card?111:56
+      mask.data[i+3]=255
+    }
+    dest.putImageData(mask,0,0)
+  }
+  let current = -1
+  function render(frame, sync = true) {
+    const index = runs.findIndex(row => row.first + row.count >= frame)
+    if(index < 0) return
+    const row = runs[index]
+    if (index !== current) pair.src = 'data:image/png;base64,' + d.images[index]
+    current = index
+    seek.value = String(frame)
+    const time = layers ? row.timesMs[frame-row.first-1] : null
+    const at = layers ? ' · ' + time.toFixed(2) + ' ms' : ''
+    $('rgbFrame').textContent = '第 ' + frame + ' 帧' + at + '　' + row.changedPixels.toLocaleString('zh-CN') +
+      ' / ' + r.pixelsPerHalf.toLocaleString('zh-CN') + ' 个像素不同'
+    const i = linked ? pts.findIndex(p => p[0] === time) : -1
+    const offset = row.replayY - row.systemY
+    $('rgbPositions').textContent = (Number.isFinite(row.systemY) && Number.isFinite(row.replayY) ?
+      '画面中心 Y　左 ' + row.systemY + ' px　右 ' + row.replayY + ' px　差 ' +
+      (offset > 0 ? '+' : '') + offset + ' px' : '未能定位两张卡片') +
+      (linked && i < 0 ? '　·　运动区间外的静止画面' : '')
+    if (sync && linked) selectTrace(i)
+    $('rgbPrev').disabled = index===0
+    $('rgbNext').disabled = index===runs.length-1
+  }
+  seek.max = String(r.framesCompared)
+  seek.oninput = () => render(Number(seek.value))
+  $('rgbPrev').onclick = () => render(runs[current-1].first+1)
+  $('rgbNext').onclick = () => render(runs[current+1].first+1)
+  $('rgbFirst').disabled = !r.framesDifferent
+  $('rgbFirst').onclick = () => render(runs.find(row => row.changedPixels).first+1)
+  $('rgbPeak').disabled = !r.maxChangedPixels
+  $('rgbPeak').onclick = () => render(runs[peak].first+1)
+  if (linked) {
+    const times = runs.flatMap(row => row.timesMs)
+    followTrace = time => {
+      const i = times.indexOf(time)
+      if (i >= 0) render(i+1, false)
+    }
+  }
+  render(runs[r.maxChangedPixels ? peak : Math.floor(runs.length/2)].first+1)
+}
+</script>
+</html>

@@ -96,20 +96,26 @@ class MotionConsole:
             expected = {"platform", "channel", "reference"}
             if op == "motion.verify":
                 expected.add("candidate")
+            elif "calibrate" in args:
+                expected.add("calibrate")
+                require(args["calibrate"] in motion_fit.CLOCKS, "playback clock")
             require(set(args) == expected, "motion fit options")
             platform, channel = args["platform"], args["channel"]
             require(type(platform) is str and platform in motion_compare.PLATFORMS, "motion platform")
             limits = motion_fit.limits_for(channel)
             ref = self._trace(platform, args["reference"])
             other = self._trace(platform, args["candidate"]) if op == "motion.verify" else None
-            return motion_fit.bundle(*motion_fit.evaluate(ref, other, channel, limits))
+            report, table = motion_fit.evaluate(ref, other, channel, limits)
+            table = motion_fit.calibrate(report, table, args.get("calibrate"))
+            return motion_fit.bundle(report, table)
         if op == "motion.compare":
             options = dict(args)
             refs = {p: options.pop(p) for p in motion_compare.PLATFORMS if p in options}
             channel = options.pop("channel", "y")
+            baseline = options.pop("baseline", None)
             require(
                 len(refs) >= 2 and options.keys() <= motion_compare.DEFAULT_LIMITS.keys(), "motion comparison"
             )
             traces = {p: self._trace(p, ref) for p, ref in refs.items()}
-            return motion_compare.compare_traces(traces, channel, **options)
+            return motion_compare.compare_traces(traces, channel, baseline=baseline, **options)
         raise Failure("UNAVAILABLE", "This local tool is disabled.", 3)

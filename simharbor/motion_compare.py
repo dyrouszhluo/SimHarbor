@@ -14,6 +14,7 @@ from .errors import Failure, require
 
 PLATFORMS = {"ios": ("pt", "CALayer.presentation"), **animation.PLATFORMS}
 FORMAT = "simharbor-motion/v1"
+BASELINE = parse_json(Path(__file__).with_name("motion-baseline.json").read_text())
 DEFAULT_LIMITS = {"durationMs": 80, "curve": 0.08, "maxGapMs": 100, "distance": None}
 
 
@@ -33,6 +34,9 @@ def register(cmd):
     )
     for platform in PLATFORMS:
         compare.add_argument("--" + platform, type=Path, help="Exported JSON. Missing evidence is inconclusive.")
+    compare.add_argument(
+        "--baseline", choices=BASELINE["scenes"], help="Check each Y trace against a reviewed MotionLab scene"
+    )
     compare.add_argument("--channel", choices=motion.CHANNELS, default="y")
     compare.add_argument(
         "--duration-ms",
@@ -157,7 +161,9 @@ def validate_trace(obj, platform):
     require(type(platform) is str and platform in PLATFORMS, "motion evidence platform")
     origin = (obj.get("unit"), obj.get("source"))
     require(
-        origin == PLATFORMS[platform] or (platform == "harmony" and origin == animation.LEGACY_HARMONY),
+        origin == PLATFORMS[platform]
+        or (platform == "harmony" and origin == animation.LEGACY_HARMONY)
+        or (platform == "android" and origin == animation.AFTER_TRAVERSAL),
         "platform unit and source",
     )
     require(type(obj.get("recordingId")) is str and SESSION_ID.fullmatch(obj["recordingId"]), "recording ID")
@@ -219,6 +225,15 @@ def _track(raw, channel, max_gap):
     if not moved or moved[-1] == len(rows) - 1 or times[-1] <= times[moved[-1]]:
         return missing("No stationary sample after motion")
     first, last = moved[0] - 1, moved[-1]
+    # A renderer can expose the new destination a tick before the first
+    # displacement. Losing that tick can double the apparent first step.
+    # Only walk back over a known pending goal, never over unrelated idle time.
+    for i in range(first, 0, -1):
+        goal = rows[i - 1]["goal"]
+        if goal is None or abs(goal[channel] - values[i - 1]) <= motion._HYSTERESIS[channel]:
+            break
+        if rows[i]["missed"] or (times[i] - times[i - 1] > max_gap and not rows[i]["held"]):
+            return missing("Sampling gap after trigger before motion")
     if last - first < 3 or any(row["missed"] for row in rows[first + 1 : last + 1]):
         return missing("Too few samples or missed frames during motion")
     for i in range(first + 1, last + 1):
@@ -260,16 +275,53 @@ def interpolate(points):
     return value
 
 
+def curve_delta(left, right):
+    f, g = interpolate(left), interpolate(right)
+    # The difference between two piecewise-linear traces peaks at a knot of one of them.
+    knots = sorted({x for x, _ in left + right})
+    return max(((abs(f(x) - g(x)), x) for x in knots), key=lambda item: item[0])
+
+
+def check_baseline(trace, track, scene):
+    """Compare one recorded node against the frozen design, independent of its peers."""
+    if trace is None or not track["points"]:
+        return {"outcome": "inconclusive", "reasons": [track["reason"]]}
+    node = track["node"]
+    require(node in BASELINE["scenes"][scene], "matching baseline target")
+    curve = BASELINE["curves"][BASELINE["scenes"][scene][node]]
+    distance = curve[-1][1]
+    expected = [[u, y / abs(distance)] for u, y in curve]
+    worst, at = curve_delta(track["points"], expected)
+    appearance = BASELINE["appearance"]
+    width = appearance["cardWidth" if node == "lab-sheet" else "pairWidth"]
+    size = max(
+        max(abs(row["value"]["w"] - width), abs(row["value"]["h"] - appearance["height"]))
+        for row in trace["samples"]
+    )
+    errors = {
+        "durationMs": abs(track["durationMs"] - BASELINE["durationMs"]),
+        "travel": abs(track["delta"] - distance),
+        "curve": worst,
+        "size": size,
+    }
+    reasons = [k for k, value in errors.items() if value > BASELINE["limits"][k] + 1e-8]
+    return {
+        "outcome": "failed" if reasons else "passed",
+        "reasons": reasons,
+        "expectedDelta": distance,
+        "expectedCurve": expected,
+        "atProgress": at,
+        "errors": errors,
+    }
+
+
 def _pair(tracks, a, b, limits):
     left, right = tracks[a], tracks[b]
     pair = {"platforms": [a, b]}
     if not left["points"] or not right["points"]:
         return {**pair, "outcome": "inconclusive", "reasons": ["incomplete"]}
 
-    f, g = interpolate(left["points"]), interpolate(right["points"])
-    # The difference between two piecewise-linear traces peaks at a knot of one of them.
-    knots = sorted({x for x, _ in left["points"] + right["points"]})
-    worst, at = max(((abs(f(x) - g(x)), x) for x in knots), key=lambda item: item[0])
+    worst, at = curve_delta(left["points"], right["points"])
     duration = abs(left["durationMs"] - right["durationMs"])
     distance = abs(abs(left["delta"]) - abs(right["delta"]))
     reasons = []
@@ -292,7 +344,7 @@ def _pair(tracks, a, b, limits):
     }
 
 
-def compare_traces(traces, channel="y", **options):
+def compare_traces(traces, channel="y", baseline=None, **options):
     """Compare CLI files and console recordings under the same coverage and tolerance rules."""
     require(len(traces) >= 2 and set(traces) <= PLATFORMS.keys(), "at least two motion traces")
     require(channel in motion.CHANNELS and options.keys() <= DEFAULT_LIMITS.keys(), "motion options")
@@ -305,11 +357,30 @@ def compare_traces(traces, channel="y", **options):
         and limits["maxGapMs"] > 0,
         "motion tolerances",
     )
+    if baseline is not None:
+        require(type(baseline) is str and baseline in BASELINE["scenes"] and channel == "y", "Y baseline scene")
+        nodes = {t["node"] for t in traces.values()}
+        require(len(nodes) == 1 and nodes <= BASELINE["scenes"][baseline].keys(), "same baseline target")
+        limits["maxGapMs"] = min(limits["maxGapMs"], BASELINE["limits"]["maxGapMs"])
     tracks = {key: _track(traces.get(key), channel, limits["maxGapMs"]) for key in PLATFORMS}
     pairs = [_pair(tracks, a, b, limits) for a, b in itertools.combinations(PLATFORMS, 2)]
+    extra = {}
+    if baseline is not None:
+        checks = {k: check_baseline(traces.get(k), track, baseline) for k, track in tracks.items()}
+        extra["baseline"] = {
+            "scene": baseline,
+            "revision": BASELINE["revision"],
+            "durationMs": BASELINE["durationMs"],
+            "limits": BASELINE["limits"],
+            "checks": checks,
+        }
+        for pair in pairs:
+            if any(checks[k]["outcome"] == "failed" for k in pair["platforms"]):
+                pair["outcome"] = "failed"
+                pair["reasons"].append("baseline")
     outcomes = {pair["outcome"] for pair in pairs}
     outcome = "failed" if "failed" in outcomes else "inconclusive" if "inconclusive" in outcomes else "passed"
-    return {"outcome": outcome, "channel": channel, "limits": limits, "tracks": tracks, "pairs": pairs}
+    return {**extra, "outcome": outcome, "channel": channel, "limits": limits, "tracks": tracks, "pairs": pairs}
 
 
 def compare(args):
@@ -317,6 +388,7 @@ def compare(args):
     report = compare_traces(
         traces,
         args.channel,
+        baseline=getattr(args, "baseline", None),
         durationMs=args.duration_ms,
         curve=args.curve,
         distance=args.distance,

@@ -7,15 +7,18 @@ function combined(trace, visual) {
 function summarize(pair, limit) {
   const valid = pair?.states.filter((s) => s.score != null) ?? []
   const count = valid.length
-  const over = valid.filter((s) => s.score > limit).length
+  const over = valid.filter((s) => !s.issue && s.score > limit).length
+  const uncertain = valid.filter((s) => s.issue).length
   const complete =
     count > 0 &&
+    !uncertain &&
     count === pair.states.length &&
     [pair.a, pair.b].every((i) => valid.at(-1).indices[i] !== valid[0].indices[i])
   return {
     outcome: over ? 'failed' : complete ? 'passed' : 'inconclusive',
     count,
     over,
+    uncertain,
     peak: count ? (pair.peak?.score ?? 0) : null,
   }
 }
@@ -36,13 +39,18 @@ export function judgeScreens(report, analysis) {
       ? 'passed'
       : 'inconclusive'
   const states =
-    results?.all.states.map(({ at, indices, score, a, b }) => ({
+    results?.all.states.map(({ at, indices, score, a, b, timing, issue, trusted }) => ({
       at,
       score: score ?? null,
+      issue,
+      trustedScore: trusted?.score ?? null,
+      trustedPlatforms: trusted ? [keys[trusted.a], keys[trusted.b]] : [],
       platforms: score == null ? [] : [keys[a], keys[b]],
       frames: Object.fromEntries(
         indices.flatMap((index, i) =>
-          index < 0 ? [] : [[keys[i], { number: index + 1, ptsMs: sources[i].movie.ptsMs[index] }]],
+          index < 0
+            ? []
+            : [[keys[i], { ...timing?.[i], number: index + 1, ptsMs: sources[i].movie.ptsMs[index] }]],
         ),
       ),
     })) ?? []
@@ -53,9 +61,11 @@ export function judgeScreens(report, analysis) {
         ? 'missing'
         : !states.some((s) => s.score != null)
           ? 'no-overlap'
-          : pairs.some((p) => p.visual.count !== states.length || p.visual.outcome === 'inconclusive')
-            ? 'incomplete'
-            : undefined
+          : pairs.some((p) => p.visual.uncertain)
+            ? 'timing'
+            : pairs.some((p) => p.visual.count !== states.length || p.visual.outcome === 'inconclusive')
+              ? 'incomplete'
+              : undefined
   const visual = {
     outcome,
     limit,
@@ -64,6 +74,7 @@ export function judgeScreens(report, analysis) {
     normalized,
     durationMs,
     grid: results?.grid ?? null,
+    qualityLimits: results?.qualityLimits,
     sync: Object.fromEntries(
       sources.map(({ key, movie, adjustment }) => [
         key,

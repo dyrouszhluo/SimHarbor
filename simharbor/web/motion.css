@@ -427,5 +427,19 @@
   }
   .mw-fit-row select {
     width: 100%;
+
+.mw-baseline {
+  display: grid;
+  gap: 4px;
+  grid-column: 1 / -1;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.mw-sync-warning {
+  color: #965500;
+}
+@media (prefers-color-scheme: dark) {
+  .mw-sync-warning {
+    color: #ffbe71;
   }
 }

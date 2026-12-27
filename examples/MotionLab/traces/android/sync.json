@@ -1,0 +1,63 @@
+{
+  "recordingId": "af59864234d49e333ad8e365b6f8994e",
+  "playbackSha256": "7cb9b877676550357fdd35797749c1a1cb5d4750d0fb37368e7d5fa62865d173",
+  "calibration": "milliseconds",
+  "test": {
+    "platform": "android",
+    "source": "UIThread.afterTraversal",
+    "unit": "dp",
+    "system": "lab-scroll",
+    "replica": "lab-replay",
+    "channel": "y",
+    "sameFrame": true,
+    "limits": {
+      "peak": 1,
+      "maxGapMs": 25
+    },
+    "reasons": [],
+    "outcome": "passed",
+    "samples": 13,
+    "peak": 0.7749999999999773,
+    "peakMs": 1416.66661,
+    "rmse": 0.21766346642324294,
+    "events": [
+      {
+        "event": "onset",
+        "systemMs": 1316.666614,
+        "replayMs": 1316.666614,
+        "frameDifference": 0,
+        "timeDifferenceMs": 0.0
+      },
+      {
+        "event": "25%",
+        "systemMs": 1333.33328,
+        "replayMs": 1333.33328,
+        "frameDifference": 0,
+        "timeDifferenceMs": 0.0
+      },
+      {
+        "event": "50%",
+        "systemMs": 1349.999946,
+        "replayMs": 1349.999946,
+        "frameDifference": 0,
+        "timeDifferenceMs": 0.0
+      },
+      {
+        "event": "75%",
+        "systemMs": 1366.666612,
+        "replayMs": 1366.666612,
+        "frameDifference": 0,
+        "timeDifferenceMs": 0.0
+      },
+      {
+        "event": "settle",
+        "systemMs": 1499.99994,
+        "replayMs": 1499.99994,
+        "frameDifference": 0,
+        "timeDifferenceMs": 0.0
+      }
+    ],
+    "systemDelta": -160,
+    "replayDelta": -160
+  }
+}

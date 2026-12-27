@@ -64,6 +64,23 @@ class AndroidScreenTest(unittest.TestCase):
         for sample in [b"", LEGACY[:-1], CURRENT[:-1], CURRENT[:16] + struct.pack("<I", 4) + CURRENT[20:]]:
             self.assertIsNone(_first_uptime(sample))
 
+    def test_rgb_requires_dedicated_display_and_bounded_lossless_transport(self):
+        with self.assertRaises(Failure):
+            AndroidCapture(self.device, self.file, 5, rgb=True)
+        self.assertFalse(self.device.started.is_set())
+        with patch("simharbor.android.dimensions", return_value=(412, 892)):
+            with self.assertRaises(Failure):
+                AndroidCapture(self.device, self.file, 6, rgb=True)
+            self.device.mp4 = b"\x1f\x8bpacked"
+            rec = AndroidCapture(self.device, self.file, 5, rgb=True)
+            rec.stop()
+        self.assertEqual(self.file.read_bytes(), self.device.mp4)
+        self.assertIn("--size 412x892 --output-format=frames --time-limit 5", self.device.command_line)
+        fetch = [a for a in self.device.commands if a[0] == "exec-out"]
+        self.assertEqual(len(fetch), 1)
+        self.assertIn(" | gzip -1 | head -c ", fetch[0][1])
+        self.assertIsNone(rec.first_uptime_ms)
+
     def test_interrupt_is_limited_to_the_exact_encoder_and_nonce(self):
         rec = AndroidCapture(self.device, self.file, 27)
         self.assertFalse(self.device.finished.is_set())

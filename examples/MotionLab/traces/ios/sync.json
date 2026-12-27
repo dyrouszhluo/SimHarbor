@@ -1,0 +1,63 @@
+{
+  "recordingId": "c954889f66791a576c3150df6fced8f4",
+  "playbackSha256": "59f1721089d6918729b73b7d5785f8b4c893d8d84e8987e872133396f47b695a",
+  "calibration": "display",
+  "test": {
+    "platform": "ios",
+    "source": "CALayer.presentation",
+    "unit": "pt",
+    "system": "lab-sheet",
+    "replica": "lab-replay",
+    "channel": "y",
+    "sameFrame": true,
+    "limits": {
+      "peak": 1,
+      "maxGapMs": 25
+    },
+    "reasons": [],
+    "outcome": "passed",
+    "samples": 19,
+    "peak": 0.005439999999964584,
+    "peakMs": 849.63,
+    "rmse": 0.002460020325112204,
+    "events": [
+      {
+        "event": "onset",
+        "systemMs": 699.63,
+        "replayMs": 699.63,
+        "frameDifference": 0,
+        "timeDifferenceMs": 0.0
+      },
+      {
+        "event": "25%",
+        "systemMs": 799.63,
+        "replayMs": 799.63,
+        "frameDifference": 0,
+        "timeDifferenceMs": 0.0
+      },
+      {
+        "event": "50%",
+        "systemMs": 849.63,
+        "replayMs": 849.63,
+        "frameDifference": 0,
+        "timeDifferenceMs": 0.0
+      },
+      {
+        "event": "75%",
+        "systemMs": 899.63,
+        "replayMs": 899.63,
+        "frameDifference": 0,
+        "timeDifferenceMs": 0.0
+      },
+      {
+        "event": "settle",
+        "systemMs": 982.96,
+        "replayMs": 982.96,
+        "frameDifference": 0,
+        "timeDifferenceMs": 0.0
+      }
+    ],
+    "systemDelta": -160.0,
+    "replayDelta": -160.0
+  }
+}

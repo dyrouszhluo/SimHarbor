@@ -558,6 +558,7 @@ final class AnimationWatchRecorder: NSObject {
     }
 
     var isRecording: Bool { !writer.isFinished }
+    var clock: (id: String, origin: CFTimeInterval) { (recordingId, start) }
 
     func finish(_ reason: String) {
         link?.invalidate()

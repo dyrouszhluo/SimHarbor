@@ -1,0 +1,2485 @@
+{
+  "format": "simharbor-ios-layer-measurements/v1",
+  "scene": "160 pt UIScrollView and an independent sibling, calibrated on the display grid. Times and positions compared before any alignment.",
+  "display": {
+    "scale": 3,
+    "width": 1206,
+    "height": 2622,
+    "rgbRegion": [
+      0,
+      708,
+      1206,
+      1206
+    ],
+    "pixelsPerHalf": 727218
+  },
+  "scope": "Debug simulator. Offscreen sRGB from one presentation layer per shared timestamp. This is not a screen recording. Multiple experiments are reported independently. A failed trial cannot be replaced.",
+  "events": [
+    "onset",
+    "25%",
+    "50%",
+    "75%",
+    "settle"
+  ],
+  "main": {
+    "label": "ios-layers-fresh",
+    "condition": "Re-recorded reference, system repeat, linear control, independent playback, then paired layers",
+    "source": "live",
+    "outcome": "failed",
+    "playbackSha256": "fcb5385f7aca9358750eba4bd804eba9fe4b4c21394cc1f3b3f0f0c62bae1b0a",
+    "passed": 1,
+    "trials": [
+      {
+        "name": "probes-1-1",
+        "outcome": "failed",
+        "reasons": [
+          "rgb-difference"
+        ],
+        "points": 19,
+        "peakPt": 1.33,
+        "eventFrameDeltas": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "timeAndPathMatched": true,
+        "compared": 21,
+        "different": 16,
+        "peakChangedPixels": 4976,
+        "example": "mismatch",
+        "sha256": {
+          "system": "068ae17278de48b0e1b478bb6c8d9b4955f913d5d838aba8c5e2488023bf144a",
+          "replay": "cf4fab1b57d1d0fe26e14265d85ad26505172241c78caae0296e175e6512979b",
+          "frames": "7782ba6b4aa3b6d4f08009d88370bc1a319a780207cce5a6b074b44b8e0707ea"
+        }
+      },
+      {
+        "name": "probes-2-1",
+        "outcome": "passed",
+        "reasons": [],
+        "points": 19,
+        "peakPt": 0.0,
+        "eventFrameDeltas": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "timeAndPathMatched": true,
+        "compared": 21,
+        "different": 0,
+        "peakChangedPixels": 0,
+        "example": "match",
+        "sha256": {
+          "system": "a9aaad4437205430d3eba2a7af2d1b0fe855f05c51c53d71a37419a05413d5df",
+          "replay": "aafde9cf4150cb130fbdef78fa9d19388ea70f041d7dd4f5ad53b18947f6ec2f",
+          "frames": "aa5a5fc8c9cfe484d9b8abeff0d5b90452f888346bcf1b23106fc1fe93be920a"
+        }
+      },
+      {
+        "name": "probes-3-1",
+        "outcome": "failed",
+        "reasons": [
+          "rgb-difference"
+        ],
+        "points": 19,
+        "peakPt": 1.33,
+        "eventFrameDeltas": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "timeAndPathMatched": true,
+        "compared": 22,
+        "different": 16,
+        "peakChangedPixels": 4976
+      }
+    ],
+    "referenceDurationMs": 300.0,
+    "model": {
+      "family": "cubic-bezier",
+      "parameters": {
+        "x1": 0.365198239,
+        "y1": -0.010942763,
+        "x2": 0.639011981,
+        "y2": 0.987839828
+      },
+      "training": {
+        "count": 15,
+        "rmse": 0.00040886356360018874,
+        "meanAbs": 0.00027646300638905423,
+        "maxAbs": 0.0008769019752491447,
+        "peakAt": 0.8889000000000002
+      },
+      "crossValidation": {
+        "count": 13,
+        "rmse": 0.0006621076587791644,
+        "meanAbs": 0.0004758179610803255,
+        "maxAbs": 0.0014287978939689916,
+        "peakAt": 0.8889000000000002
+      },
+      "score": -13.91801805709588,
+      "holdout": {
+        "count": 4,
+        "rmse": 0.000949453501076274,
+        "meanAbs": 0.0007695621051995406,
+        "maxAbs": 0.0013185310044999121,
+        "peakAt": 0.3333333333333333
+      }
+    },
+    "traceOutcome": "passed",
+    "independent": [
+      {
+        "name": "reference-1",
+        "peakPt": 0.210965,
+        "outcome": "passed"
+      },
+      {
+        "name": "system-repeat-1",
+        "peakPt": 0.0,
+        "outcome": "passed"
+      },
+      {
+        "name": "linear-1",
+        "peakPt": 17.99667,
+        "outcome": "failed"
+      },
+      {
+        "name": "replay-1-1",
+        "peakPt": 0.011328,
+        "outcome": "passed"
+      },
+      {
+        "name": "replay-2-1",
+        "peakPt": 0.011728,
+        "outcome": "passed"
+      },
+      {
+        "name": "replay-3-1",
+        "peakPt": 0.011328,
+        "outcome": "passed"
+      }
+    ]
+  },
+  "exploratoryLayers": [
+    {
+      "label": "ios-layer-window",
+      "condition": "Bound the initial display phase wait",
+      "source": "paired-from",
+      "outcome": "failed",
+      "playbackSha256": "59f1721089d6918729b73b7d5785f8b4c893d8d84e8987e872133396f47b695a",
+      "passed": 2,
+      "trials": [
+        {
+          "name": "probes-1-1",
+          "outcome": "passed",
+          "reasons": [],
+          "points": 19,
+          "peakPt": 0.0,
+          "eventFrameDeltas": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "timeAndPathMatched": true,
+          "compared": 20,
+          "different": 0,
+          "peakChangedPixels": 0
+        },
+        {
+          "name": "probes-2-1",
+          "outcome": "passed",
+          "reasons": [],
+          "points": 19,
+          "peakPt": 0.0,
+          "eventFrameDeltas": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "timeAndPathMatched": true,
+          "compared": 21,
+          "different": 0,
+          "peakChangedPixels": 0
+        },
+        {
+          "name": "probes-3-1",
+          "outcome": "failed",
+          "reasons": [
+            "rgb-difference"
+          ],
+          "points": 19,
+          "peakPt": 1.33,
+          "eventFrameDeltas": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "timeAndPathMatched": true,
+          "compared": 21,
+          "different": 16,
+          "peakChangedPixels": 4976
+        },
+        {
+          "name": "probes-4-1",
+          "outcome": "failed",
+          "reasons": [
+            "rgb-difference"
+          ],
+          "points": 19,
+          "peakPt": 0.67,
+          "eventFrameDeltas": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "timeAndPathMatched": true,
+          "compared": 21,
+          "different": 16,
+          "peakChangedPixels": 2724
+        },
+        {
+          "name": "probes-5-1",
+          "outcome": "failed",
+          "reasons": [
+            "rgb-difference"
+          ],
+          "points": 19,
+          "peakPt": 1.33,
+          "eventFrameDeltas": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "timeAndPathMatched": true,
+          "compared": 21,
+          "different": 16,
+          "peakChangedPixels": 4976
+        },
+        {
+          "name": "probes-6-1",
+          "outcome": "failed",
+          "reasons": [
+            "rgb-difference"
+          ],
+          "points": 19,
+          "peakPt": 2.0,
+          "eventFrameDeltas": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "timeAndPathMatched": true,
+          "compared": 20,
+          "different": 17,
+          "peakChangedPixels": 7228
+        }
+      ]
+    },
+    {
+      "label": "ios-layer-preload",
+      "condition": "Render during stationary preparation",
+      "source": "paired-from",
+      "outcome": "failed",
+      "playbackSha256": "59f1721089d6918729b73b7d5785f8b4c893d8d84e8987e872133396f47b695a",
+      "passed": 1,
+      "trials": [
+        {
+          "name": "probes-1-1",
+          "outcome": "passed",
+          "reasons": [],
+          "points": 19,
+          "peakPt": 0.0,
+          "eventFrameDeltas": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "timeAndPathMatched": true,
+          "compared": 23,
+          "different": 0,
+          "peakChangedPixels": 0
+        },
+        {
+          "name": "probes-2-1",
+          "outcome": "failed",
+          "reasons": [
+            "rgb-difference"
+          ],
+          "points": 19,
+          "peakPt": 0.67,
+          "eventFrameDeltas": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "timeAndPathMatched": true,
+          "compared": 24,
+          "different": 15,
+          "peakChangedPixels": 2724
+        },
+        {
+          "name": "probes-3-1",
+          "outcome": "failed",
+          "reasons": [
+            "rgb-difference"
+          ],
+          "points": 19,
+          "peakPt": 1.0,
+          "eventFrameDeltas": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "timeAndPathMatched": true,
+          "compared": 23,
+          "different": 16,
+          "peakChangedPixels": 3848
+        },
+        {
+          "name": "probes-4-1",
+          "outcome": "failed",
+          "reasons": [
+            "rgb-difference"
+          ],
+          "points": 19,
+          "peakPt": 1.33,
+          "eventFrameDeltas": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "timeAndPathMatched": true,
+          "compared": 24,
+          "different": 16,
+          "peakChangedPixels": 4976
+        },
+        {
+          "name": "probes-5-1",
+          "outcome": "failed",
+          "reasons": [
+            "rgb-difference"
+          ],
+          "points": 19,
+          "peakPt": 0.34,
+          "eventFrameDeltas": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "timeAndPathMatched": true,
+          "compared": 24,
+          "different": 7,
+          "peakChangedPixels": 1596
+        },
+        {
+          "name": "probes-6-1",
+          "outcome": "failed",
+          "reasons": [
+            "rgb-difference"
+          ],
+          "points": 19,
+          "peakPt": 1.0,
+          "eventFrameDeltas": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "timeAndPathMatched": true,
+          "compared": 22,
+          "different": 16,
+          "peakChangedPixels": 3848
+        }
+      ]
+    },
+    {
+      "label": "ios-layer-flush",
+      "condition": "Flush the initial scroll transaction",
+      "source": "paired-from",
+      "outcome": "failed",
+      "playbackSha256": "59f1721089d6918729b73b7d5785f8b4c893d8d84e8987e872133396f47b695a",
+      "passed": 0,
+      "trials": [
+        {
+          "name": "probes-1-1",
+          "outcome": "failed",
+          "reasons": [
+            "rgb-difference"
+          ],
+          "points": 19,
+          "peakPt": 1.34,
+          "eventFrameDeltas": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "timeAndPathMatched": true,
+          "compared": 24,
+          "different": 16,
+          "peakChangedPixels": 4976
+        },
+        {
+          "name": "probes-2-1",
+          "outcome": "failed",
+          "reasons": [
+            "rgb-difference"
+          ],
+          "points": 19,
+          "peakPt": 1.34,
+          "eventFrameDeltas": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "timeAndPathMatched": true,
+          "compared": 22,
+          "different": 16,
+          "peakChangedPixels": 4976
+        },
+        {
+          "name": "probes-3-1",
+          "outcome": "failed",
+          "reasons": [
+            "rgb-difference"
+          ],
+          "points": 19,
+          "peakPt": 1.34,
+          "eventFrameDeltas": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "timeAndPathMatched": true,
+          "compared": 23,
+          "different": 16,
+          "peakChangedPixels": 4976
+        },
+        {
+          "name": "probes-4-1",
+          "outcome": "failed",
+          "reasons": [
+            "rgb-difference"
+          ],
+          "points": 19,
+          "peakPt": 0.67,
+          "eventFrameDeltas": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "timeAndPathMatched": true,
+          "compared": 23,
+          "different": 14,
+          "peakChangedPixels": 2724
+        },
+        {
+          "name": "probes-5-1",
+          "outcome": "failed",
+          "reasons": [
+            "rgb-difference"
+          ],
+          "points": 19,
+          "peakPt": 1.0,
+          "eventFrameDeltas": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "timeAndPathMatched": true,
+          "compared": 22,
+          "different": 16,
+          "peakChangedPixels": 3848
+        },
+        {
+          "name": "probes-6-1",
+          "outcome": "failed",
+          "reasons": [
+            "rgb-difference"
+          ],
+          "points": 19,
+          "peakPt": 1.34,
+          "eventFrameDeltas": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "timeAndPathMatched": true,
+          "compared": 24,
+          "different": 16,
+          "peakChangedPixels": 4976
+        }
+      ]
+    },
+    {
+      "label": "ios-layer-canvas",
+      "condition": "Preallocate the first image buffer",
+      "source": "paired-from",
+      "outcome": "failed",
+      "playbackSha256": "59f1721089d6918729b73b7d5785f8b4c893d8d84e8987e872133396f47b695a",
+      "passed": 1,
+      "trials": [
+        {
+          "name": "probes-1-1",
+          "outcome": "failed",
+          "reasons": [
+            "rgb-difference"
+          ],
+          "points": 19,
+          "peakPt": 0.34,
+          "eventFrameDeltas": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "timeAndPathMatched": true,
+          "compared": 22,
+          "different": 10,
+          "peakChangedPixels": 1596
+        },
+        {
+          "name": "probes-2-1",
+          "outcome": "failed",
+          "reasons": [
+            "rgb-difference"
+          ],
+          "points": 19,
+          "peakPt": 0.33,
+          "eventFrameDeltas": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "timeAndPathMatched": true,
+          "compared": 21,
+          "different": 1,
+          "peakChangedPixels": 1596
+        },
+        {
+          "name": "probes-3-1",
+          "outcome": "failed",
+          "reasons": [
+            "rgb-difference"
+          ],
+          "points": 19,
+          "peakPt": 1.0,
+          "eventFrameDeltas": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "timeAndPathMatched": true,
+          "compared": 21,
+          "different": 16,
+          "peakChangedPixels": 3848
+        },
+        {
+          "name": "probes-4-1",
+          "outcome": "failed",
+          "reasons": [
+            "rgb-difference"
+          ],
+          "points": 19,
+          "peakPt": 1.0,
+          "eventFrameDeltas": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "timeAndPathMatched": true,
+          "compared": 20,
+          "different": 16,
+          "peakChangedPixels": 3848
+        },
+        {
+          "name": "probes-5-1",
+          "outcome": "passed",
+          "reasons": [],
+          "points": 19,
+          "peakPt": 0.0,
+          "eventFrameDeltas": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "timeAndPathMatched": true,
+          "compared": 21,
+          "different": 0,
+          "peakChangedPixels": 0
+        },
+        {
+          "name": "probes-6-1",
+          "outcome": "failed",
+          "reasons": [
+            "rgb-difference"
+          ],
+          "points": 19,
+          "peakPt": 1.0,
+          "eventFrameDeltas": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "timeAndPathMatched": true,
+          "compared": 21,
+          "different": 16,
+          "peakChangedPixels": 3848
+        }
+      ]
+    },
+    {
+      "label": "ios-layer-fast",
+      "condition": "Preallocate five native-order image buffers",
+      "source": "paired-from",
+      "outcome": "failed",
+      "playbackSha256": "59f1721089d6918729b73b7d5785f8b4c893d8d84e8987e872133396f47b695a",
+      "passed": 3,
+      "trials": [
+        {
+          "name": "probes-1-1",
+          "outcome": "failed",
+          "reasons": [
+            "rgb-difference"
+          ],
+          "points": 19,
+          "peakPt": 0.33,
+          "eventFrameDeltas": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "timeAndPathMatched": true,
+          "compared": 21,
+          "different": 4,
+          "peakChangedPixels": 1596
+        },
+        {
+          "name": "probes-2-1",
+          "outcome": "passed",
+          "reasons": [],
+          "points": 19,
+          "peakPt": 0.0,
+          "eventFrameDeltas": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "timeAndPathMatched": true,
+          "compared": 23,
+          "different": 0,
+          "peakChangedPixels": 0
+        },
+        {
+          "name": "probes-3-1",
+          "outcome": "failed",
+          "reasons": [
+            "rgb-difference"
+          ],
+          "points": 19,
+          "peakPt": 1.33,
+          "eventFrameDeltas": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "timeAndPathMatched": true,
+          "compared": 22,
+          "different": 16,
+          "peakChangedPixels": 4976
+        },
+        {
+          "name": "probes-4-1",
+          "outcome": "failed",
+          "reasons": [
+            "rgb-difference"
+          ],
+          "points": 19,
+          "peakPt": 0.66,
+          "eventFrameDeltas": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "timeAndPathMatched": true,
+          "compared": 23,
+          "different": 12,
+          "peakChangedPixels": 2724
+        },
+        {
+          "name": "probes-5-1",
+          "outcome": "passed",
+          "reasons": [],
+          "points": 19,
+          "peakPt": 0.0,
+          "eventFrameDeltas": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "timeAndPathMatched": true,
+          "compared": 23,
+          "different": 0,
+          "peakChangedPixels": 0
+        },
+        {
+          "name": "probes-6-1",
+          "outcome": "passed",
+          "reasons": [],
+          "points": 19,
+          "peakPt": 0.0,
+          "eventFrameDeltas": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "timeAndPathMatched": true,
+          "compared": 22,
+          "different": 0,
+          "peakChangedPixels": 0
+        }
+      ]
+    },
+    {
+      "label": "ios-layer-scheduled",
+      "condition": "Issue start on a separate main-loop turn, origin at trigger",
+      "source": "paired-from",
+      "outcome": "failed",
+      "playbackSha256": "59f1721089d6918729b73b7d5785f8b4c893d8d84e8987e872133396f47b695a",
+      "passed": 0,
+      "trials": [
+        {
+          "name": "probes-1-1",
+          "outcome": "failed",
+          "reasons": [
+            "peak",
+            "frame-mismatch",
+            "rgb-difference"
+          ],
+          "points": 20,
+          "peakPt": 14.0,
+          "eventFrameDeltas": [
+            -1,
+            -1,
+            -1,
+            -1,
+            -1
+          ],
+          "timeAndPathMatched": true,
+          "compared": 23,
+          "different": 18,
+          "peakChangedPixels": 46796
+        },
+        {
+          "name": "probes-2-1",
+          "outcome": "failed",
+          "reasons": [
+            "peak",
+            "frame-mismatch",
+            "rgb-difference"
+          ],
+          "points": 20,
+          "peakPt": 14.0,
+          "eventFrameDeltas": [
+            -1,
+            -1,
+            -1,
+            -1,
+            -1
+          ],
+          "timeAndPathMatched": true,
+          "compared": 22,
+          "different": 18,
+          "peakChangedPixels": 46796
+        },
+        {
+          "name": "probes-3-1",
+          "outcome": "failed",
+          "reasons": [
+            "peak",
+            "frame-mismatch",
+            "rgb-difference"
+          ],
+          "points": 20,
+          "peakPt": 15.0,
+          "eventFrameDeltas": [
+            -1,
+            -1,
+            -1,
+            -1,
+            -1
+          ],
+          "timeAndPathMatched": true,
+          "compared": 23,
+          "different": 18,
+          "peakChangedPixels": 49860
+        },
+        {
+          "name": "probes-4-1",
+          "outcome": "failed",
+          "reasons": [
+            "peak",
+            "frame-mismatch",
+            "rgb-difference"
+          ],
+          "points": 20,
+          "peakPt": 15.0,
+          "eventFrameDeltas": [
+            -1,
+            -1,
+            -1,
+            -1,
+            -1
+          ],
+          "timeAndPathMatched": true,
+          "compared": 23,
+          "different": 18,
+          "peakChangedPixels": 49860
+        },
+        {
+          "name": "probes-5-1",
+          "outcome": "failed",
+          "reasons": [
+            "peak",
+            "frame-mismatch",
+            "rgb-difference"
+          ],
+          "points": 20,
+          "peakPt": 14.0,
+          "eventFrameDeltas": [
+            -1,
+            -1,
+            -1,
+            -1,
+            -1
+          ],
+          "timeAndPathMatched": true,
+          "compared": 23,
+          "different": 18,
+          "peakChangedPixels": 46796
+        },
+        {
+          "name": "probes-6-1",
+          "outcome": "failed",
+          "reasons": [
+            "peak",
+            "frame-mismatch",
+            "rgb-difference"
+          ],
+          "points": 20,
+          "peakPt": 14.33,
+          "eventFrameDeltas": [
+            -1,
+            -1,
+            -1,
+            -1,
+            -1
+          ],
+          "timeAndPathMatched": true,
+          "compared": 22,
+          "different": 18,
+          "peakChangedPixels": 47824
+        }
+      ]
+    },
+    {
+      "label": "ios-layer-next",
+      "condition": "Use the following presentation boundary as origin",
+      "source": "paired-from",
+      "outcome": "failed",
+      "playbackSha256": "59f1721089d6918729b73b7d5785f8b4c893d8d84e8987e872133396f47b695a",
+      "passed": 3,
+      "trials": [
+        {
+          "name": "probes-1-1",
+          "outcome": "passed",
+          "reasons": [],
+          "points": 19,
+          "peakPt": 0.0,
+          "eventFrameDeltas": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "timeAndPathMatched": true,
+          "compared": 23,
+          "different": 0,
+          "peakChangedPixels": 0
+        },
+        {
+          "name": "probes-2-1",
+          "outcome": "passed",
+          "reasons": [],
+          "points": 19,
+          "peakPt": 0.0,
+          "eventFrameDeltas": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "timeAndPathMatched": true,
+          "compared": 23,
+          "different": 0,
+          "peakChangedPixels": 0
+        },
+        {
+          "name": "probes-3-1",
+          "outcome": "passed",
+          "reasons": [],
+          "points": 19,
+          "peakPt": 0.0,
+          "eventFrameDeltas": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "timeAndPathMatched": true,
+          "compared": 23,
+          "different": 0,
+          "peakChangedPixels": 0
+        },
+        {
+          "name": "probes-4-1",
+          "outcome": "failed",
+          "reasons": [
+            "rgb-difference"
+          ],
+          "points": 19,
+          "peakPt": 1.0,
+          "eventFrameDeltas": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "timeAndPathMatched": true,
+          "compared": 24,
+          "different": 16,
+          "peakChangedPixels": 3848
+        },
+        {
+          "name": "probes-5-1",
+          "outcome": "failed",
+          "reasons": [
+            "rgb-difference"
+          ],
+          "points": 19,
+          "peakPt": 1.0,
+          "eventFrameDeltas": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "timeAndPathMatched": true,
+          "compared": 23,
+          "different": 16,
+          "peakChangedPixels": 3848
+        },
+        {
+          "name": "probes-6-1",
+          "outcome": "failed",
+          "reasons": [
+            "rgb-difference"
+          ],
+          "points": 19,
+          "peakPt": 0.67,
+          "eventFrameDeltas": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "timeAndPathMatched": true,
+          "compared": 24,
+          "different": 15,
+          "peakChangedPixels": 2724
+        }
+      ]
+    },
+    {
+      "label": "ios-layers-pool",
+      "condition": "Separate trigger, next boundary, prepared surfaces, new reference and independent screen recordings",
+      "source": "live",
+      "outcome": "failed",
+      "playbackSha256": "59f1721089d6918729b73b7d5785f8b4c893d8d84e8987e872133396f47b695a",
+      "passed": 2,
+      "trials": [
+        {
+          "name": "probes-1-1",
+          "outcome": "failed",
+          "reasons": [
+            "rgb-difference"
+          ],
+          "points": 19,
+          "peakPt": 0.67,
+          "eventFrameDeltas": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "timeAndPathMatched": true,
+          "compared": 23,
+          "different": 15,
+          "peakChangedPixels": 2724
+        },
+        {
+          "name": "probes-2-1",
+          "outcome": "passed",
+          "reasons": [],
+          "points": 19,
+          "peakPt": 0.0,
+          "eventFrameDeltas": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "timeAndPathMatched": true,
+          "compared": 23,
+          "different": 0,
+          "peakChangedPixels": 0
+        },
+        {
+          "name": "probes-3-1",
+          "outcome": "passed",
+          "reasons": [],
+          "points": 19,
+          "peakPt": 0.0,
+          "eventFrameDeltas": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "timeAndPathMatched": true,
+          "compared": 24,
+          "different": 0,
+          "peakChangedPixels": 0
+        }
+      ],
+      "screenChecks": [
+        {
+          "outcome": "passed",
+          "peakPx": 0.1181,
+          "worstEventFrames": 0,
+          "sha256": "6ace51b223a87c1d5ec39e112dbf64adfcf8964296b0a8f59f73181b618f14a0"
+        },
+        {
+          "outcome": "passed",
+          "peakPx": 0.1181,
+          "worstEventFrames": 0,
+          "sha256": "2b12f384c9689fd955259b701a612feaf91b82ea18ae013d9a44ebe9f6cbff32"
+        },
+        {
+          "outcome": "passed",
+          "peakPx": 0.1181,
+          "worstEventFrames": 0,
+          "sha256": "a8b852d3f24e7abc0eb1043b1bdc0b8f1546f5710040736898fd7f58c27159ba"
+        }
+      ]
+    },
+    {
+      "label": "ios-pool-restarts",
+      "condition": "Prepared surfaces and separate trigger, each paired pass relaunches the process",
+      "source": "paired-from",
+      "outcome": "failed",
+      "playbackSha256": "59f1721089d6918729b73b7d5785f8b4c893d8d84e8987e872133396f47b695a",
+      "passed": 4,
+      "trials": [
+        {
+          "name": "probes-1-1",
+          "outcome": "passed",
+          "reasons": [],
+          "points": 19,
+          "peakPt": 0.0,
+          "eventFrameDeltas": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "timeAndPathMatched": true,
+          "compared": 24,
+          "different": 0,
+          "peakChangedPixels": 0
+        },
+        {
+          "name": "probes-2-1",
+          "outcome": "failed",
+          "reasons": [
+            "rgb-difference"
+          ],
+          "points": 19,
+          "peakPt": 0.34,
+          "eventFrameDeltas": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "timeAndPathMatched": true,
+          "compared": 24,
+          "different": 7,
+          "peakChangedPixels": 1596
+        },
+        {
+          "name": "probes-3-1",
+          "outcome": "passed",
+          "reasons": [],
+          "points": 19,
+          "peakPt": 0.0,
+          "eventFrameDeltas": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "timeAndPathMatched": true,
+          "compared": 24,
+          "different": 0,
+          "peakChangedPixels": 0
+        },
+        {
+          "name": "probes-4-1",
+          "outcome": "failed",
+          "reasons": [
+            "rgb-difference"
+          ],
+          "points": 19,
+          "peakPt": 0.34,
+          "eventFrameDeltas": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "timeAndPathMatched": true,
+          "compared": 23,
+          "different": 10,
+          "peakChangedPixels": 1596
+        },
+        {
+          "name": "probes-5-1",
+          "outcome": "passed",
+          "reasons": [],
+          "points": 19,
+          "peakPt": 0.0,
+          "eventFrameDeltas": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "timeAndPathMatched": true,
+          "compared": 23,
+          "different": 0,
+          "peakChangedPixels": 0
+        },
+        {
+          "name": "probes-6-1",
+          "outcome": "passed",
+          "reasons": [],
+          "points": 19,
+          "peakPt": 0.0,
+          "eventFrameDeltas": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "timeAndPathMatched": true,
+          "compared": 24,
+          "different": 0,
+          "peakChangedPixels": 0
+        }
+      ]
+    },
+    {
+      "label": "ios-layers-final",
+      "condition": "Fresh display-calibrated reference, separate main turn and midpoint guard, synchronous layer rendering",
+      "source": "live",
+      "outcome": "failed",
+      "playbackSha256": "fcb5385f7aca9358750eba4bd804eba9fe4b4c21394cc1f3b3f0f0c62bae1b0a",
+      "passed": 0,
+      "trials": [
+        {
+          "name": "probes-1-1",
+          "outcome": "failed",
+          "reasons": [
+            "rgb-difference"
+          ],
+          "points": 19,
+          "peakPt": 0.67,
+          "eventFrameDeltas": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "timeAndPathMatched": true,
+          "compared": 24,
+          "different": 15,
+          "peakChangedPixels": 2724
+        },
+        {
+          "name": "probes-2-1",
+          "outcome": "failed",
+          "reasons": [
+            "rgb-difference"
+          ],
+          "points": 19,
+          "peakPt": 0.34,
+          "eventFrameDeltas": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "timeAndPathMatched": true,
+          "compared": 24,
+          "different": 10,
+          "peakChangedPixels": 1596
+        },
+        {
+          "name": "probes-3-1",
+          "outcome": "failed",
+          "reasons": [
+            "rgb-difference"
+          ],
+          "points": 19,
+          "peakPt": 0.66,
+          "eventFrameDeltas": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "timeAndPathMatched": true,
+          "compared": 24,
+          "different": 13,
+          "peakChangedPixels": 2724
+        }
+      ],
+      "screenChecks": [
+        {
+          "outcome": "passed",
+          "peakPx": 0.1181,
+          "worstEventFrames": 0,
+          "sha256": "12032e9f435f74e8ed570df135aaae7b7079bc1bf00542c4ead136dd063909fd"
+        },
+        {
+          "outcome": "passed",
+          "peakPx": 0.1181,
+          "worstEventFrames": 0,
+          "sha256": "1c913b9d023f6e7a0fbea34d49c594a589b5b736257c5dfb488b2309aa021833"
+        },
+        {
+          "outcome": "passed",
+          "peakPx": 0.1181,
+          "worstEventFrames": 0,
+          "sha256": "63b794e8f77510cc4920a9a0b956da38961ed0d07b0f3d8d983b0bc1c2d25c97"
+        }
+      ]
+    },
+    {
+      "label": "ios-layers-deferred",
+      "condition": "Diagnostic only. Re-read presentation one run-loop turn later. Clock mismatches must be inconclusive",
+      "source": "paired-from",
+      "outcome": "inconclusive",
+      "playbackSha256": "59f1721089d6918729b73b7d5785f8b4c893d8d84e8987e872133396f47b695a",
+      "passed": 0,
+      "trials": [
+        {
+          "name": "probes-1-1",
+          "outcome": "inconclusive",
+          "reasons": [
+            "rgb-clock"
+          ],
+          "points": 19,
+          "peakPt": 0.0,
+          "eventFrameDeltas": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "timeAndPathMatched": false,
+          "compared": 22,
+          "different": 0,
+          "peakChangedPixels": 0
+        },
+        {
+          "name": "probes-2-1",
+          "outcome": "inconclusive",
+          "reasons": [
+            "rgb-clock"
+          ],
+          "points": 19,
+          "peakPt": 0.0,
+          "eventFrameDeltas": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "timeAndPathMatched": false,
+          "compared": 23,
+          "different": 0,
+          "peakChangedPixels": 0
+        },
+        {
+          "name": "probes-3-1",
+          "outcome": "inconclusive",
+          "reasons": [
+            "rgb-clock"
+          ],
+          "points": 19,
+          "peakPt": 0.0,
+          "eventFrameDeltas": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "timeAndPathMatched": false,
+          "compared": 23,
+          "different": 0,
+          "peakChangedPixels": 0
+        },
+        {
+          "name": "probes-4-1",
+          "outcome": "inconclusive",
+          "reasons": [
+            "rgb-clock"
+          ],
+          "points": 19,
+          "peakPt": 0.0,
+          "eventFrameDeltas": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "timeAndPathMatched": false,
+          "compared": 24,
+          "different": 0,
+          "peakChangedPixels": 0
+        },
+        {
+          "name": "probes-5-1",
+          "outcome": "inconclusive",
+          "reasons": [
+            "rgb-clock"
+          ],
+          "points": 19,
+          "peakPt": 0.0,
+          "eventFrameDeltas": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "timeAndPathMatched": false,
+          "compared": 23,
+          "different": 0,
+          "peakChangedPixels": 0
+        },
+        {
+          "name": "probes-6-1",
+          "outcome": "inconclusive",
+          "reasons": [
+            "rgb-clock"
+          ],
+          "points": 19,
+          "peakPt": 0.0,
+          "eventFrameDeltas": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "timeAndPathMatched": false,
+          "compared": 24,
+          "different": 0,
+          "peakChangedPixels": 0
+        }
+      ]
+    },
+    {
+      "label": "ios-layers-retained",
+      "condition": "Diagnostic only. Retain presentation object across a commit. Empty layers must be inconclusive",
+      "source": "paired-from",
+      "outcome": "inconclusive",
+      "playbackSha256": "59f1721089d6918729b73b7d5785f8b4c893d8d84e8987e872133396f47b695a",
+      "passed": 0,
+      "trials": [
+        {
+          "name": "probes-1-1",
+          "outcome": "inconclusive",
+          "reasons": [
+            "rgb-coverage",
+            "rgb-clock"
+          ],
+          "points": 19,
+          "peakPt": 0.0,
+          "eventFrameDeltas": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "timeAndPathMatched": false,
+          "compared": 22,
+          "different": 0,
+          "peakChangedPixels": 0
+        },
+        {
+          "name": "probes-2-1",
+          "outcome": "inconclusive",
+          "reasons": [
+            "rgb-coverage",
+            "rgb-clock"
+          ],
+          "points": 19,
+          "peakPt": 0.0,
+          "eventFrameDeltas": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "timeAndPathMatched": false,
+          "compared": 24,
+          "different": 0,
+          "peakChangedPixels": 0
+        },
+        {
+          "name": "probes-3-1",
+          "outcome": "inconclusive",
+          "reasons": [
+            "rgb-coverage",
+            "rgb-clock"
+          ],
+          "points": 19,
+          "peakPt": 0.0,
+          "eventFrameDeltas": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "timeAndPathMatched": false,
+          "compared": 23,
+          "different": 0,
+          "peakChangedPixels": 0
+        },
+        {
+          "name": "probes-4-1",
+          "outcome": "inconclusive",
+          "reasons": [
+            "rgb-coverage",
+            "rgb-clock"
+          ],
+          "points": 19,
+          "peakPt": 0.0,
+          "eventFrameDeltas": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "timeAndPathMatched": false,
+          "compared": 24,
+          "different": 0,
+          "peakChangedPixels": 0
+        },
+        {
+          "name": "probes-5-1",
+          "outcome": "inconclusive",
+          "reasons": [
+            "rgb-coverage",
+            "rgb-clock"
+          ],
+          "points": 19,
+          "peakPt": 0.0,
+          "eventFrameDeltas": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "timeAndPathMatched": false,
+          "compared": 24,
+          "different": 0,
+          "peakChangedPixels": 0
+        },
+        {
+          "name": "probes-6-1",
+          "outcome": "inconclusive",
+          "reasons": [
+            "rgb-coverage",
+            "rgb-clock"
+          ],
+          "points": 19,
+          "peakPt": 0.0,
+          "eventFrameDeltas": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "timeAndPathMatched": false,
+          "compared": 23,
+          "different": 0,
+          "peakChangedPixels": 0
+        }
+      ]
+    },
+    {
+      "label": "ios-layers-observer",
+      "condition": "Separate display link registered after the native scroll request",
+      "source": "paired-from",
+      "outcome": "failed",
+      "playbackSha256": "59f1721089d6918729b73b7d5785f8b4c893d8d84e8987e872133396f47b695a",
+      "passed": 1,
+      "trials": [
+        {
+          "name": "probes-1-1",
+          "outcome": "passed",
+          "reasons": [],
+          "points": 19,
+          "peakPt": 0.0,
+          "eventFrameDeltas": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "timeAndPathMatched": true,
+          "compared": 22,
+          "different": 0,
+          "peakChangedPixels": 0
+        },
+        {
+          "name": "probes-2-1",
+          "outcome": "failed",
+          "reasons": [
+            "rgb-difference"
+          ],
+          "points": 19,
+          "peakPt": 0.66,
+          "eventFrameDeltas": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "timeAndPathMatched": true,
+          "compared": 22,
+          "different": 14,
+          "peakChangedPixels": 2724
+        },
+        {
+          "name": "probes-3-1",
+          "outcome": "failed",
+          "reasons": [
+            "rgb-difference"
+          ],
+          "points": 19,
+          "peakPt": 0.66,
+          "eventFrameDeltas": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "timeAndPathMatched": true,
+          "compared": 22,
+          "different": 14,
+          "peakChangedPixels": 2724
+        },
+        {
+          "name": "probes-4-1",
+          "outcome": "failed",
+          "reasons": [
+            "rgb-difference"
+          ],
+          "points": 19,
+          "peakPt": 0.66,
+          "eventFrameDeltas": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "timeAndPathMatched": true,
+          "compared": 22,
+          "different": 14,
+          "peakChangedPixels": 2724
+        },
+        {
+          "name": "probes-5-1",
+          "outcome": "failed",
+          "reasons": [
+            "rgb-difference"
+          ],
+          "points": 19,
+          "peakPt": 0.34,
+          "eventFrameDeltas": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "timeAndPathMatched": true,
+          "compared": 22,
+          "different": 10,
+          "peakChangedPixels": 1596
+        },
+        {
+          "name": "probes-6-1",
+          "outcome": "failed",
+          "reasons": [
+            "rgb-difference"
+          ],
+          "points": 19,
+          "peakPt": 0.66,
+          "eventFrameDeltas": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "timeAndPathMatched": true,
+          "compared": 23,
+          "different": 14,
+          "peakChangedPixels": 2724
+        }
+      ]
+    },
+    {
+      "label": "ios-first-pose",
+      "condition": "Start drawing at first stationary presentation, frozen reference",
+      "source": "paired-from",
+      "outcome": "passed",
+      "playbackSha256": "59f1721089d6918729b73b7d5785f8b4c893d8d84e8987e872133396f47b695a",
+      "passed": 6,
+      "trials": [
+        {
+          "name": "probes-1-1",
+          "outcome": "passed",
+          "reasons": [],
+          "points": 19,
+          "peakPt": 0.0,
+          "eventFrameDeltas": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "timeAndPathMatched": true,
+          "compared": 21,
+          "different": 0,
+          "peakChangedPixels": 0
+        },
+        {
+          "name": "probes-2-1",
+          "outcome": "passed",
+          "reasons": [],
+          "points": 19,
+          "peakPt": 0.0,
+          "eventFrameDeltas": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "timeAndPathMatched": true,
+          "compared": 21,
+          "different": 0,
+          "peakChangedPixels": 0
+        },
+        {
+          "name": "probes-3-1",
+          "outcome": "passed",
+          "reasons": [],
+          "points": 19,
+          "peakPt": 0.0,
+          "eventFrameDeltas": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "timeAndPathMatched": true,
+          "compared": 21,
+          "different": 0,
+          "peakChangedPixels": 0
+        },
+        {
+          "name": "probes-4-1",
+          "outcome": "passed",
+          "reasons": [],
+          "points": 19,
+          "peakPt": 0.0,
+          "eventFrameDeltas": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "timeAndPathMatched": true,
+          "compared": 21,
+          "different": 0,
+          "peakChangedPixels": 0
+        },
+        {
+          "name": "probes-5-1",
+          "outcome": "passed",
+          "reasons": [],
+          "points": 19,
+          "peakPt": 0.0,
+          "eventFrameDeltas": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "timeAndPathMatched": true,
+          "compared": 21,
+          "different": 0,
+          "peakChangedPixels": 0
+        },
+        {
+          "name": "probes-6-1",
+          "outcome": "passed",
+          "reasons": [],
+          "points": 19,
+          "peakPt": 0.0,
+          "eventFrameDeltas": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "timeAndPathMatched": true,
+          "compared": 20,
+          "different": 0,
+          "peakChangedPixels": 0
+        }
+      ]
+    },
+    {
+      "label": "ios-pose-cold",
+      "condition": "Start drawing at first stationary presentation, first scroll after each of six launches",
+      "source": "paired-from",
+      "outcome": "passed",
+      "playbackSha256": "59f1721089d6918729b73b7d5785f8b4c893d8d84e8987e872133396f47b695a",
+      "passed": 6,
+      "trials": [
+        {
+          "name": "probes-1-1",
+          "outcome": "passed",
+          "reasons": [],
+          "points": 19,
+          "peakPt": 0.0,
+          "eventFrameDeltas": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "timeAndPathMatched": true,
+          "compared": 21,
+          "different": 0,
+          "peakChangedPixels": 0
+        },
+        {
+          "name": "probes-2-1",
+          "outcome": "passed",
+          "reasons": [],
+          "points": 19,
+          "peakPt": 0.0,
+          "eventFrameDeltas": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "timeAndPathMatched": true,
+          "compared": 21,
+          "different": 0,
+          "peakChangedPixels": 0
+        },
+        {
+          "name": "probes-3-1",
+          "outcome": "passed",
+          "reasons": [],
+          "points": 19,
+          "peakPt": 0.0,
+          "eventFrameDeltas": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "timeAndPathMatched": true,
+          "compared": 20,
+          "different": 0,
+          "peakChangedPixels": 0
+        },
+        {
+          "name": "probes-4-1",
+          "outcome": "passed",
+          "reasons": [],
+          "points": 19,
+          "peakPt": 0.0,
+          "eventFrameDeltas": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "timeAndPathMatched": true,
+          "compared": 20,
+          "different": 0,
+          "peakChangedPixels": 0
+        },
+        {
+          "name": "probes-5-1",
+          "outcome": "passed",
+          "reasons": [],
+          "points": 19,
+          "peakPt": 0.0,
+          "eventFrameDeltas": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "timeAndPathMatched": true,
+          "compared": 20,
+          "different": 0,
+          "peakChangedPixels": 0
+        },
+        {
+          "name": "probes-6-1",
+          "outcome": "passed",
+          "reasons": [],
+          "points": 19,
+          "peakPt": 0.0,
+          "eventFrameDeltas": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "timeAndPathMatched": true,
+          "compared": 21,
+          "different": 0,
+          "peakChangedPixels": 0
+        }
+      ]
+    },
+    {
+      "label": "ios-release-actual",
+      "condition": "Start drawing at first stationary presentation, fresh system reference and separate screen matches",
+      "source": "live",
+      "outcome": "passed",
+      "playbackSha256": "7062a5a6ab8f51e874ac465fcff5d5147877f29c5ac4db9b4a8a36adfd9f6192",
+      "passed": 3,
+      "trials": [
+        {
+          "name": "probes-1-1",
+          "outcome": "passed",
+          "reasons": [],
+          "points": 19,
+          "peakPt": 0.0,
+          "eventFrameDeltas": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "timeAndPathMatched": true,
+          "compared": 21,
+          "different": 0,
+          "peakChangedPixels": 0
+        },
+        {
+          "name": "probes-2-1",
+          "outcome": "passed",
+          "reasons": [],
+          "points": 19,
+          "peakPt": 0.0,
+          "eventFrameDeltas": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "timeAndPathMatched": true,
+          "compared": 21,
+          "different": 0,
+          "peakChangedPixels": 0
+        },
+        {
+          "name": "probes-3-1",
+          "outcome": "passed",
+          "reasons": [],
+          "points": 19,
+          "peakPt": 0.0,
+          "eventFrameDeltas": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "timeAndPathMatched": true,
+          "compared": 21,
+          "different": 0,
+          "peakChangedPixels": 0
+        }
+      ],
+      "decodedVideoPixels": [
+        {
+          "outcome": "failed",
+          "framesCompared": 20,
+          "framesDifferent": 20,
+          "maxChangedPixels": 37030
+        },
+        {
+          "outcome": "failed",
+          "framesCompared": 20,
+          "framesDifferent": 20,
+          "maxChangedPixels": 37030
+        },
+        {
+          "outcome": "failed",
+          "framesCompared": 20,
+          "framesDifferent": 20,
+          "maxChangedPixels": 37030
+        }
+      ],
+      "screenChecks": [
+        {
+          "outcome": "passed",
+          "peakPx": 0.1181,
+          "worstEventFrames": 0,
+          "sha256": "dc4ca34e1aeb027830eab1620092974531ebd11635a02420a62e241db8baaa10"
+        },
+        {
+          "outcome": "passed",
+          "peakPx": 0.1181,
+          "worstEventFrames": 0,
+          "sha256": "49fc19c0abac6d1120cb3ef0dba0bf7e52512aefa60f350c1396c71ac7b51c0a"
+        },
+        {
+          "outcome": "passed",
+          "peakPx": 0.1181,
+          "worstEventFrames": 0,
+          "sha256": "b3d34aa1f93cfca8d7e3dcba25ac94e8cdd1226651c434dd60660675268c1724"
+        }
+      ],
+      "referenceDurationMs": 300.0000000000001,
+      "model": {
+        "family": "cubic-bezier",
+        "parameters": {
+          "x1": 0.365262754,
+          "y1": -0.01090368,
+          "x2": 0.639011091,
+          "y2": 0.987835209
+        },
+        "training": {
+          "count": 15,
+          "rmse": 0.000412059439204998,
+          "meanAbs": 0.00027605692933862364,
+          "maxAbs": 0.0008778763693639835,
+          "peakAt": 0.8888999999999996
+        },
+        "crossValidation": {
+          "count": 13,
+          "rmse": 0.0006677255894811351,
+          "meanAbs": 0.0004763737942381068,
+          "maxAbs": 0.001431538190113546,
+          "peakAt": 0.8888999999999996
+        },
+        "score": -13.901119805739265,
+        "holdout": {
+          "count": 4,
+          "rmse": 0.0009531796993973414,
+          "meanAbs": 0.0007815901185344778,
+          "maxAbs": 0.0013017103089284499,
+          "peakAt": 0.5555666666666663
+        }
+      },
+      "traceOutcome": "passed",
+      "independent": [
+        {
+          "name": "reference-1",
+          "peakPt": 0.209174,
+          "outcome": "passed"
+        },
+        {
+          "name": "system-repeat-1",
+          "peakPt": 0.0,
+          "outcome": "passed"
+        },
+        {
+          "name": "linear-1",
+          "peakPt": 18.001869,
+          "outcome": "failed"
+        },
+        {
+          "name": "replay-1-1",
+          "peakPt": 0.011728,
+          "outcome": "passed"
+        },
+        {
+          "name": "replay-2-1",
+          "peakPt": 0.011728,
+          "outcome": "passed"
+        },
+        {
+          "name": "replay-3-1",
+          "peakPt": 0.00333,
+          "outcome": "passed"
+        }
+      ]
+    }
+  ],
+  "timingExperiment": "Separate H.264 captures from development variants with a frozen system trace. One-pixel peak limit and same-frame events. Several settings changed between runs. These are diagnostics, not repeats on the final build.",
+  "timing": [
+    {
+      "variant": "ios-display-grid",
+      "condition": "仅首轮新进程，按物理像素取整",
+      "passed": 5,
+      "attempts": 6,
+      "peakPx": 11.0401,
+      "peakPxByAttempt": [
+        11.0401,
+        0.0126,
+        0.0126,
+        0.0126,
+        0.0126,
+        0.0126
+      ],
+      "onsetFrameDelta": [
+        -2,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "settleFrameDelta": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "sha256": [
+        "af0cd86624dad7a547b093d614ef73e518bbefcafc92127e020dc152515cd0dc",
+        "f1d4f7a85e9b85b745ced7c8887e30162453c0ea40fa9d2c2c9cd2b6487ced1e",
+        "8b9640410cda72275fef3d9bb5748eb955b452e4e8427d792cf2ac384b4f30c8",
+        "a49c5228dfe274277915b75021fc4abe1d7a298a9339c9fe6828e551c9429c0b",
+        "68481a2a440023d88a96ffc39796052495885aee72755996582c2a6ecf6df555",
+        "2da81a7110f6ced5f14fb199e5f94668b984dfbf497c8c02860d85ea87bd76e8"
+      ]
+    },
+    {
+      "variant": "ios-cold-grid",
+      "condition": "每轮重启，按物理像素取整",
+      "passed": 1,
+      "attempts": 6,
+      "peakPx": 21.048,
+      "peakPxByAttempt": [
+        5.0497,
+        1.0508,
+        21.048,
+        0.0126,
+        3.0466,
+        2.9201
+      ],
+      "onsetFrameDelta": [
+        0,
+        0,
+        -2,
+        0,
+        -1,
+        -1
+      ],
+      "settleFrameDelta": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "sha256": [
+        "58a32c8aab3b613bdbd835e75ebc109fe6a07839ea633383faafdc53a9947f4e",
+        "606f869a6097dad9eba450c8176cffc2160889816ff9224d032bd05f49265fe7",
+        "cd7cbf7e8c7914c6e451274121553d848e7552c3d08f6f84bdd86d752bfb9466",
+        "6fe039e77cc6aa0b39c0e2099f7360fc2cef67f53d93eae70948e977774d7e40",
+        "ea900de2b60895cbdae38ac0a39956414a672cfbb968271c85c3378f4c3315d9",
+        "447c8dbd453503ebf701c11ccbe8144a3e1cc14e545bc8243ba70d530359d449"
+      ]
+    },
+    {
+      "variant": "ios-cold-mid",
+      "condition": "每轮重启，延迟一拍并使用调用开销中点",
+      "passed": 0,
+      "attempts": 6,
+      "peakPx": 6.955,
+      "peakPxByAttempt": [
+        6.0625,
+        6.0085,
+        6.955,
+        2.9251,
+        1.0502,
+        1.049
+      ],
+      "onsetFrameDelta": [
+        -2,
+        -1,
+        -2,
+        -1,
+        0,
+        0
+      ],
+      "settleFrameDelta": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "sha256": [
+        "90d9a24064f5bc10db4bd4ec7ffb5ec1ced610a3d24ebe36343406771be6fb21",
+        "7a30063cea85c8cd72ebaaa509798d138366ba9ecd2d49917f6902686af5ffdc",
+        "694e34f24c62fb670f9979a8bdb811d1bcc91ba64b8885c637bc4f107e19f352",
+        "d73fa2dfdb204f8ad524556b60fc0363cd05500967209162992306e85a1f10b5",
+        "7208326d148e5e8556b5ea9149e33620ef83940aee468a3871162dadbdace56b",
+        "7a76b14eca16cd3e2d43822fee6c49d2b6cc3bee605a528c186bde23c998a06d"
+      ]
+    },
+    {
+      "variant": "ios-cold-wall",
+      "condition": "每轮重启，使用调用前后墙钟中点",
+      "passed": 0,
+      "attempts": 6,
+      "peakPx": 3.0459,
+      "peakPxByAttempt": [
+        3.0425,
+        3.0361,
+        2.9613,
+        2.0166,
+        1.0468,
+        3.0459
+      ],
+      "onsetFrameDelta": [
+        -1,
+        -1,
+        0,
+        0,
+        0,
+        0
+      ],
+      "settleFrameDelta": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "sha256": [
+        "ab0d29337f0fb4922c661074c1f87f91d78c970a8ba35cd3f183e8bee644101e",
+        "03308a353f81cc19a50e552708102f7acc23eac4b1c55fe97d10ab091e54917d",
+        "97e4b938d46857944b1abf3eefb52deb2c8d3654dd80ba758580dfa8d6250c05",
+        "8c3422d127ae9c029af8680e0517ed55da34faef8c670a6017e93771c4e87b15",
+        "60e792f83ce2ad3f03ff133da6decbc9815eda42f98941eeac468958046def9b",
+        "9bbb8407c2f40e85d485900458dbb05899e9ed6f26f5e5f2287ecf369eaf03c8"
+      ]
+    },
+    {
+      "variant": "ios-prime-cold",
+      "condition": "每轮重启，零距离预滚动",
+      "passed": 0,
+      "attempts": 6,
+      "peakPx": 17.0501,
+      "peakPxByAttempt": [
+        3.0491,
+        2.922,
+        5.9995,
+        3.0476,
+        17.0501,
+        4.9212
+      ],
+      "onsetFrameDelta": [
+        0,
+        -1,
+        0,
+        -1,
+        -2,
+        -1
+      ],
+      "settleFrameDelta": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "sha256": [
+        "9937b41e179f2b0c0babd06667a53c3e09ead51478efaf269a74596f4d0ebc34",
+        "1ca4372cf7f3ba40baaa0d7981a21333edc82a21718782096db63f91ce9e0550",
+        "1f002e0e49df37724a7b813a622ea48c6160b651b80603fa97df4b749458e54d",
+        "0b4f7c381dc8558a2c507827ae8165a1c512650959a4eb307ea2cee3cfc48e4a",
+        "a58bb383a962bd162fbc0cd97f549688c947ffc6a80fb16bee4c65c044db97df",
+        "fd7f2836ab31df4f5e4ed46c300afca23d03496f879dc05c1d05fa21c301fbe8"
+      ]
+    },
+    {
+      "variant": "ios-armed-cold",
+      "condition": "每轮重启，取消一次预滚动并等待一拍",
+      "passed": 2,
+      "attempts": 6,
+      "peakPx": 2.9224,
+      "peakPxByAttempt": [
+        2.9224,
+        2.002,
+        2.9224,
+        0.1181,
+        2.922,
+        0.1181
+      ],
+      "onsetFrameDelta": [
+        -1,
+        0,
+        -1,
+        0,
+        -1,
+        0
+      ],
+      "settleFrameDelta": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "sha256": [
+        "90cf1ebc38e88b526aa0f107c4ccfa34d8c5b6a6e5785c62c80ce0d31739a8e9",
+        "5b25f7d79c211727cefd9c4d09b8f97fe4a8c458b8387764d93776cac1d3aacd",
+        "d3a7b3b8b6e76dbb63b7018303a4ff5a1ccc428b542dd66a9c7133ad47fa8fed",
+        "fa49afd05c73d73f30b52ad155848757a6aa63d904e5aff729cd5503a7a12256",
+        "2c2e9cc40c3deb28f19ab6b6d603c73ca3b94e3639d8137f8f1c72ba68fd7e04",
+        "e30794d969d6e11a3af2f015dc7d1590920de90989637c775effc82216c01002"
+      ]
+    },
+    {
+      "variant": "ios-preroll-cold",
+      "condition": "每轮重启，取消一次预滚动并提交静止画面",
+      "passed": 2,
+      "attempts": 6,
+      "peakPx": 2.9124,
+      "peakPxByAttempt": [
+        0.0143,
+        2.9124,
+        2.9124,
+        0.0143,
+        2.9124,
+        2.9124
+      ],
+      "onsetFrameDelta": [
+        0,
+        -1,
+        -1,
+        0,
+        -1,
+        -1
+      ],
+      "settleFrameDelta": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "sha256": [
+        "fad3afb3ad44136973a20726047675a916df9c4d1cc402e50e540144c4b54dd7",
+        "051fe9ab1d3028c828955e22af4cbc18b13c6f35dda29546485ab70109d98110",
+        "abb45b155f77c36d37c93354b60efbf66f9bf889dd0ccc0ca1406c5af0322bc4",
+        "9b86fb16f028f2445c9cef382b6c90b3be46c8a71a743ae5335973fbc87d4f27",
+        "e28a7779182ed8f38ff210af08c691819faa27cec828f1d6863727715fe70790",
+        "c2821e2642c8bb882e18902114077a4bc23ba3d077efc95f8c882a9c3fe55d2f"
+      ]
+    },
+    {
+      "variant": "ios-warm-cold",
+      "condition": "每轮重启，预先完成一次系统滚动",
+      "passed": 3,
+      "attempts": 6,
+      "peakPx": 3.0335,
+      "peakPxByAttempt": [
+        0.0576,
+        0.1181,
+        0.0576,
+        3.0335,
+        2.9224,
+        2.9224
+      ],
+      "onsetFrameDelta": [
+        0,
+        0,
+        0,
+        -1,
+        -1,
+        -1
+      ],
+      "settleFrameDelta": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "sha256": [
+        "ed474530904ebc587c6a0efd2ef19601995dd9994b845e68c35d25b3a22c429a",
+        "5aeb597dc9232a4293fa82441dc48ee2b25cda27f002a848bfbc659095ac5b2d",
+        "301e30c7e9c2e62882a65be40509cfc09752a95e60aeeeb5c52a28be2e1933ee",
+        "6c927a9d52f28f70dff2a26149e1909150c71c2ccfc57c276c20751421c10fb3",
+        "9930889c941a7a62d2576c1c769fbbe9933e051e46e4058e6b9fbbf4f7c0dddb",
+        "c2a913c39867e5707135f2e39d0e0f2441b4272cb0be3672bea4d80ea9a93ae2"
+      ]
+    }
+  ]
+}

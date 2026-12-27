@@ -164,8 +164,12 @@ def download(paths, device_type, version):
     return {"imageRoot": str(root), "deviceType": device_type, "osVersion": version, "log": str(log)}
 
 
-def create(paths, device_type, version, image_root=None):
+COMPACT_PHONE = (720, 1280, 320, 5.2)
+
+
+def create(paths, device_type, version, image_root=None, *, compact=False):
     check_release(device_type, version)
+    require(not compact or device_type == "phone", "phone for the compact emulator")
     root = private_root()
     record = root / "emulator.json"
     if record.exists() or record.is_symlink():
@@ -197,6 +201,7 @@ def create(paths, device_type, version, image_root=None):
             version,
             "-instancePath",
             destination,
+            *(["-screen", " ".join(map(str, COMPACT_PHONE))] if compact else []),
             *(["-imageRoot", image_root] if image_root else []),
         ],
         log=log,

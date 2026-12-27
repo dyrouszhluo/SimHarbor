@@ -54,17 +54,65 @@ digest="$(python3 -c 'import json,sys; print(json.load(sys.stdin)["data"]["diges
 
 ## 让自绘控件跟上系统动画
 
-没有模拟器可以先运行 `./scripts/system-motion ios --example --out /tmp/scroll-sample`，打开 `/tmp/scroll-sample/index.html`。加 `--paired` 会用 FFmpeg 重新解码仓库里的同屏录像。把 `ios` 换成 `android` 或 `harmony` 就能复验另两端的实测样本。
+**先看一组能用肉眼检查的实录。** 以下命令只用 Python 标准库，重新计算仓库中 iOS、Android、鸿蒙的样本。打开输出的 `index.html`，拖到同一帧，切换「有偏差」和「逐帧相同」。粉色标出和系统不同的像素。每个平台都能查看时间曲线、独立回放和失败样本，下载 Swift、Kotlin 和 TypeScript 函数。
 
-让系统原生滚动 160 个逻辑单位，观察每次刷新的实际位置，再用一张数字表驱动独立的卡片。下面的例子在新 iOS 模拟器上复测系统本身，对比匀速反例，再测三次回放。无需 Docker 或模型服务。改用 `android` 或 `harmony` 可分别测量另外两端。
+```sh
+demo="$(mktemp -d)"
+./scripts/motion-demo --out "$demo/review"
+echo "$demo/review/index.html"
+```
+
+点「逐轮检查」可以复算校准后的完整实验。三轮 iOS 离屏图层共 63 帧，三轮 Android 原始屏幕区域共 174 帧，在各自的比较区域内逐像素相同。Android 另有 5 次同屏采样证据不足，报告保留了每次尝试。鸿蒙的反例展示了为什么两张卡最后停在同一点，中间仍可能差几十个逻辑像素。命令通过表示存档中的正反例均按预期复现。要检验新设备或自己的代码，请继续做实测。
+
+例如剪辑器的浮层要跟系统滚动一起起步、一起停止。左边放系统控件，右边放自己的实现。SimHarbor 从左边的一次单独录制中估计运动函数，右边只收到开始信号和进度表。它不读取左边的滚动位置。
+
+先用仓库里的 iOS 实录验收。安装 FFmpeg 和 ffprobe 后运行下面两条命令，打开输出目录中的 `index.html`。这一步无需模拟器。只有 Python 时去掉 `--paired --max-paired-px 1 --same-frame`，仍可检查独立录制的属性轨迹。
+
+```sh
+sample="$(mktemp -d)"
+./scripts/system-motion ios --example --paired --max-paired-px 1 --same-frame --out "$sample/ios"
+```
+
+本次 iOS 样本的最大同帧位置差为 0.85 个录像像素。两边起步、经过 25%、50%、75% 行程、进入终点范围都落在同一录像帧。把 `ios` 换成 `android` 或 `harmony`，可看到位置差在 1 像素内、进入终点范围的帧仍不同的实测反例。点击报告里的时间点可逐帧核对。[三端测量值和局限](docs/system-motion.md#系统滚动的实测结果)
+
+下面的例子在新 iOS 模拟器上测量 160 点原生滚动，复测系统本身，检查能否识别匀速反例，再独立测试三次回放。无需 Docker 或模型服务。[Android 和鸿蒙实测命令](docs/system-motion.md)
 
 ```sh
 ./scripts/system-motion ios --out /tmp/scroll-review
 ```
 
-打开 `/tmp/scroll-review/index.html` 查看哪一帧偏差最大。**要查晚启动一帧的情况，加 `--paired`**。同一屏幕左边跑系统控件，右边跑拟合的函数，用 FFmpeg 逐帧测两张卡的中心位置差。加 `--max-paired-px 1`，任一帧超过 1 个录像像素就会判失败。`--screens` 另录两段完整的无声屏幕，适合分别慢放。
+打开 `/tmp/scroll-review/index.html` 查看偏差。**要查晚启动一帧的情况，加 `--paired`**。同一屏幕左边跑系统控件，右边独立运行拟合函数。点击「定位峰值」，对照放大的白点，按帧查看位置和像素差。加 `--max-paired-px 1`，任一帧中心 Y 相差超过 1 个录像像素就会判失败。`--screens` 另录两段完整的无声屏幕，适合分别慢放。
 
-已有自己的应用时，用 [Animation Watch](docs/animation-watch.md) 针对目标节点采集。只有 Python 也能用仓库里的实测轨迹[离线拟合和复验](docs/system-motion.md)，得到 Swift、Kotlin 和 TypeScript 函数。结果只对所测系统、动作、距离和属性有效。
+想区分「动得一样」和「解码像素完全相同」，可以用同一段 Android 实录跑两次。第一个命令检查 1 像素的位置容差，第二个还要求左右区域逐像素相等。第二次预期会返回 1。录像压缩也会影响像素，详见[测量范围](docs/system-motion.md#同帧位置和逐像素比较)。
+
+```sh
+d="$(mktemp -d)"
+./scripts/system-motion android --example --paired --max-paired-px 1 --out "$d/position"
+./scripts/system-motion android --example --paired --max-paired-px 1 --exact-pixels --out "$d/pixels"
+```
+
+接入自己的应用后，可用 [Animation Watch](docs/animation-watch.md) 捕获系统控件，导出独立的 Swift、Kotlin 和 TypeScript 函数。要针对同一设备、距离和触发方式细调，试用 [`--calibrate`](docs/system-motion.md#用系统实测值校准)。如果能同时观察两个控件，使用 `--paired-probes` 或 [`harbor motion-sync`](docs/system-motion.md#不用录屏检查同一次刷新) 在原始刷新时刻检查它们，无需录屏权限。结果只对所测场景有效。
+
+**要看自绘控件能否和系统一模一样，可以先试 Android 的[无损验收](docs/system-motion.md#android-无损验收)。** 一次从零录制的实验里，三轮有效同屏采集共 174 帧，中心区域逐像素相同，起步、25%、50%、75% 和到位都同帧。另五次同屏尝试因覆盖不足没计入通过。这个结果限于 API 35、160 dpi、上移 160 dp 的示例。以下第一条命令只用 Python 复查仓库中的一轮真实样本。第二条在本机重做整个实验，需要 Android 工具链。
+
+```sh
+src=examples/MotionLab/traces/android/rgb
+demo="$(mktemp -d)"
+./harbor motion-sync "$src/match-system.json" "$src/match-replay.json" \
+  --rgb-frames "$src/match-frames.json" --html "$demo/index.html"
+./scripts/system-motion android --calibrate pixel-ms --android-rgb --attempts 6 --out "$demo/live"
+```
+
+**iOS 可以逐帧复核系统控件和独立回放的[呈现层](docs/system-motion.md#ios-图层与首次滚动)。** 取上面的离线命令，将 `src` 换为 `examples/MotionLab/traces/ios/layers`，并使用新的输出路径。通过样本含 21 个图层画面，每帧左右各 727,218 个像素。将三个输入文件名中的 `match` 换成 `mismatch`，会看到五个关键时刻同步、16 帧仍有差异的反例。图层离屏绘制无法验证最终屏幕合成。在新模拟器上运行 `./scripts/system-motion ios --calibrate display --ios-layer-rgb --out /tmp/ios-layers` 可重做实验。
+
+**鸿蒙的实测错位**也可以只用 Python 复查。以下命令预期返回 1。打开报告，在采样缺口后逐帧看系统卡片领先 46.57 vp，随后回放追上的过程。
+
+```sh
+src=examples/MotionLab/traces/harmony
+demo="$(mktemp -d)"
+./harbor motion-sync "$src/sync-system.json" "$src/sync-replay.json" --same-frame --peak 1 --html "$demo/index.html"
+echo "$demo/index.html"
+```
 
 ## 选一条最短路径
 
@@ -77,7 +125,7 @@ digest="$(python3 -c 'import json,sys; print(json.load(sys.stdin)["data"]["diges
 | 给两端固定同一版代码，验收时继续修改下一版 | [把工作区接入实验室](docs/workspaces.md#在同一版剪辑应用上做双端验收)。关机后仍可取回两份成片、截图和应用状态 |
 | 从零写应用，或给已有应用增加 Debug 观测 | 从[工程模板](#从零创建应用或接入现有工程)开始，已有项目先用 [TouchRig 集成预览](docs/touchrig.md#接入现有工程)检查差异 |
 | 一份页面交给 iOS、Android、HarmonyOS | 见[三端工程的独立流程](docs/harmony.md)。双端实验室覆盖 iOS 与 Android |
-| 对比 iOS、Android、HarmonyOS 的动画 | 用 [Animation Watch](docs/animation-watch.md) 录制同一动画，并排回放实录与曲线，按阈值标出超标帧，导出带截图和曲线的[离线报告](docs/examples/animation-watch-report.html) |
+| 对比 iOS、Android、HarmonyOS 的动画 | 用 [Animation Watch](docs/animation-watch.md) 从共用规范生成三端动画，按独立基线验收，并排回放实录与曲线，区分超标帧和采集延迟，运行[自动回归](docs/animation-watch.md#自动回归)，导出带截图和曲线的[离线报告](docs/examples/animation-watch-report.html) |
 
 ### 多个 Agent 并行开发
 

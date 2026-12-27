@@ -1,5 +1,7 @@
 # Using SimHarbor in this repository
 
+For a device-free walkthrough, run `./scripts/motion-demo --out NEW` and open `NEW/index.html`. The demo succeeds when it reproduces the known positive and negative controls. Keep offscreen iOS layers, Android raw frames and decoded video results separate. Do not infer a screen match from a curve fit, a single passing run or missing frames.
+
 For [system motion](docs/system-motion.md), use `./scripts/system-motion ios --example --out NEW` to rehearse without a simulator. Replace `ios` with `android` or `harmony` as needed. Only a live run observes new renders. Add `--paired` to evaluate both controls in the same video frames and `--max-paired-px 1` for a one-pixel limit. Check `run.json` for the source, trace verdict and screen verdict. A fitted curve alone cannot establish display timing.
 
 For a local installation, see [standalone setup](docs/standalone.md). `./scripts/sandbox doctor` checks files without contacting any device. `status --batch-id ID` shows per-platform progress. Only the operator runs native jobs for reviewed sources. A `completed` job covers the declared steps. For Cutleaf require three `verified` jobs and `agreement.passed` in the [comparison](docs/mobile-workers.md). Never report a previous revision as the current build.

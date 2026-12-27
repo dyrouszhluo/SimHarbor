@@ -883,7 +883,7 @@
       "writes": true
     },
     "android.touchrig.watch.start": {
-      "description": "Record up to eight registered targets in a Debug app. Trigger the animation after start. Android OnPreDraw, dp. Samples do not establish display timing.",
+      "description": "Record up to eight registered targets in a Debug app. Trigger the animation after start. Android UI thread, dp. Check source for sampling phase. No display timing.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -925,7 +925,7 @@
       "writes": true
     },
     "android.touchrig.watch.stop": {
-      "description": "Finish and retain the recording with a motion report. Call after the animation has settled. Android OnPreDraw, dp. Samples do not establish display timing.",
+      "description": "Finish and retain the recording with a motion report. Call after the animation has settled. Android UI thread, dp. Check source for sampling phase. No display timing.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -943,7 +943,7 @@
       "writes": true
     },
     "android.touchrig.watch.status": {
-      "description": "Read the last known recording state without starting or stopping an animation. Android OnPreDraw, dp. Samples do not establish display timing.",
+      "description": "Read the last known recording state without starting or stopping an animation. Android UI thread, dp. Check source for sampling phase. No display timing.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -961,7 +961,7 @@
       "writes": false
     },
     "android.touchrig.watch.list": {
-      "description": "List retained local recordings, newest first. Android OnPreDraw, dp. Samples do not establish display timing.",
+      "description": "List retained local recordings, newest first. Android UI thread, dp. Check source for sampling phase. No display timing.",
       "inputSchema": {
         "type": "object",
         "properties": {},
@@ -973,7 +973,7 @@
       "writes": false
     },
     "android.touchrig.watch.frames": {
-      "description": "Page through one target's sampled geometry. A null model means its goal was unknown. Android OnPreDraw, dp. Samples do not establish display timing.",
+      "description": "Page through one target's sampled geometry. A null model means its goal was unknown. Android UI thread, dp. Check source for sampling phase. No display timing.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -1009,7 +1009,7 @@
       "writes": false
     },
     "android.touchrig.watch.tree": {
-      "description": "Read the watched nodes at a given time in milliseconds. Android OnPreDraw, dp. Samples do not establish display timing.",
+      "description": "Read the watched nodes at a given time in milliseconds. Android UI thread, dp. Check source for sampling phase. No display timing.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -1034,7 +1034,7 @@
       "writes": false
     },
     "android.touchrig.watch.compare": {
-      "description": "Compare two targets, optionally from different recordings on the same platform. Android OnPreDraw, dp. Samples do not establish display timing.",
+      "description": "Compare two targets, optionally from different recordings on the same platform. Android UI thread, dp. Check source for sampling phase. No display timing.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -1073,7 +1073,7 @@
       "writes": false
     },
     "android.touchrig.watch.report": {
-      "description": "Summarize motion segments, wrong-way movement, jumps and overshoot. Android OnPreDraw, dp. Samples do not establish display timing.",
+      "description": "Summarize motion segments, wrong-way movement, jumps and overshoot. Android UI thread, dp. Check source for sampling phase. No display timing.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -1091,7 +1091,7 @@
       "writes": false
     },
     "android.touchrig.motion": {
-      "description": "Evaluate motion checks. Only outcome=passed is a pass. Display smoothness is not sampled. Android OnPreDraw, dp. Samples do not establish display timing.",
+      "description": "Evaluate motion checks. Only outcome=passed is a pass. Display smoothness is not sampled. Android UI thread, dp. Check source for sampling phase. No display timing.",
       "inputSchema": {
         "type": "object",
         "properties": {

@@ -93,7 +93,7 @@ for _query, _help in animation.DESCRIPTIONS.items():
     if _op in WRITES:
         _inputs = schema({**_inputs["properties"], **_REQUEST}, _inputs["required"])
     INPUTS[_op] = _inputs
-    DESCRIPTIONS[_op] = _help + " Android OnPreDraw, dp. Samples do not establish display timing."
+    DESCRIPTIONS[_op] = _help + " Android UI thread, dp. Check source for sampling phase. No display timing."
 
 
 def register(actions):

@@ -74,8 +74,10 @@ class ComponentChecks(unittest.TestCase):
             for delay in (49, 60):
                 item = copy.deepcopy(check)
                 item["outcome"] = status
+                item["centerOutcome"] = status
                 burst.assess(item, {**timing, "latencyMs": [7, 8, 12, 8, delay, 49]})
                 self.assertEqual(item["outcome"], expected)
+                self.assertEqual(item["centerOutcome"], expected)
                 self.assertTrue(item["reasons"])
 
     @unittest.skipUnless(media_check.available(), "FFmpeg unavailable")

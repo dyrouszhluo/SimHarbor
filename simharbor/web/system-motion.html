@@ -74,6 +74,11 @@
     #residuals { display: block; width: 100%; height: 128px; margin-top: 6px; background: #f2f6f6; border-radius: 8px; cursor: pointer }
     #pairedTime, #pairedValue { margin-top: 8px }
     #pairedValue { color: var(--green) }
+    #pixelProof { margin: 9px 0; padding: 9px 12px; border-left: 3px solid #92afac; background: #f4f7f7 }
+    #pixelProof summary { cursor: pointer; color: var(--ink); font-weight: 600 }
+    #detail { margin-top: 14px }
+    #detail canvas { display: block; width: 100%; margin: 6px 0; border-radius: 6px; background: #f2f6fc; image-rendering: pixelated }
+    #detail .labels { display: grid; grid-template-columns: 1fr 1fr; text-align: center; color: var(--muted); font-size: 12px }
     @media (max-width: 768px) {
       .inspection { grid-template-columns: minmax(0,1fr) }
       #pairedVideo { height: clamp(226px,40vh,380px) }
@@ -96,6 +101,12 @@
     <div><small>复验通过</small><strong id="count"></strong><small id="countNote">独立回放轮次</small></div>
     <p id="why"></p>
   </div>
+  <section id="probes" hidden>
+    <div class="row"><h2>同次刷新中的两个控件</h2><div id="probeBadge"></div></div>
+    <p id="probeExplanation"></p>
+    <p>两张卡由同一个探针回调读取。表中为同次刷新下两者中心的纵向差值，正帧差表示右卡较晚。起步和到位看首次与末次属性变化。此项不测屏幕合成。</p>
+    <div id="probeSamples"></div>
+  </section>
   <section id="paired" hidden>
     <div class="row"><h2 id="pairedTitle">同屏逐帧核对</h2><div id="pairedVerdict"></div></div>
     <p id="pairedContext">左侧为系统滚动，右侧为拟合回放。取同一个原始视频帧中的两个卡片中心测量，不做时间插值、拉伸或平移。</p>
@@ -110,6 +121,17 @@
         <p id="pairedLimits"></p>
         <p id="pairedErrors"></p>
         <p id="pairedCrossings"></p>
+        <details id="timingProof" hidden>
+          <summary id="timingSummary"></summary>
+          <p id="timingBands"></p>
+          <div class="tools" id="timingJumps"></div>
+          <small>起步取首次离开起点容差带的帧。到位取从此一直留在终点容差带内的首帧。点击可跳到原录像。阈值附近的亚像素差和压缩噪声都可能影响判断。</small>
+        </details>
+        <details id="pixelProof" hidden>
+          <summary id="pixelSummary"></summary>
+          <p id="pixelInfo"></p>
+          <small>左右等宽区域逐像素比较解码后的 RGB。包含运动前一帧和可用的下一帧。任一通道相差 1 就计入，压缩、抗锯齿或背景也会影响计数。</small>
+        </details>
         <p id="pairedReason"></p>
         <div id="pairedPlot" hidden>
           <div class="row"><h3>同帧残差 · 右 Y − 左 Y</h3><small id="pairedScale"></small></div>
@@ -117,6 +139,7 @@
           <div class="row"><small id="pairedStart"></small><small>视频时间 · ms</small><small id="pairedEnd"></small></div>
           <div class="row"><strong id="pairedTime"></strong><strong id="pairedValue"></strong></div>
           <p id="pairedPositions"></p>
+          <p id="pixelCount"></p>
         </div>
         <div id="pairedTools" hidden>
           <input type="range" id="pairedSeek" aria-label="同屏实测帧" min="0" value="0" step="1">
@@ -127,6 +150,11 @@
             </select>
             <button id="pairedPeak">定位峰值</button>
           </div>
+          <figure id="detail" hidden>
+            <div class="labels"><b>系统</b><b>拟合回放</b></div>
+            <canvas id="pairedDetail" width="800" height="160" role="img" aria-label="同一帧两个白点放大，水平线穿过系统卡片中心"></canvas>
+            <figcaption>两边取自同一高度，细线标记系统卡片中心。比较两个白点到线的距离。</figcaption>
+          </figure>
         </div>
         <p id="pairedNotice"></p>
       </div>
@@ -158,6 +186,7 @@
     <div class="params" id="parameters"></div>
     <p id="quality"></p>
     <p id="peaks"></p>
+    <p id="calibration" hidden></p>
     <nav id="downloads"></nav>
     <details id="hash"><summary>回放表 SHA-256</summary><code></code></details>
   </section>
@@ -188,11 +217,18 @@
       'component-capacity': '组件快照达到容量上限',
       'Component requests or completions exceeded the timing budget.': '组件快照用时或相邻返回间隔超限',
       peakPx: '同帧位置偏差超限', startErrorPx: '起点差超限', endErrorPx: '终点差超限',
+      'different-pixels': '左右解码像素不同', 'missing-pixels': '无法完整比较原始像素',
+      'frame-mismatch': '关键时刻没有落在同一帧', 'missing-timing': '缺少关键时刻的同帧证据',
+      'rgb-difference': '同帧 RGB 像素有差异', 'rgb-coverage': '原始帧没有覆盖完整的位置序列',
+      'rgb-clock': '图层帧和双探针的时间或位置未能逐一核对', 'rgb-unavailable': '无法读取无损画面',
+      probes: '同次刷新属性验证未通过或证据不足',
+      'Unmatched refresh timestamps': '两个控件的刷新时间不同',
       'linear-control': '线性反例未能确认曲线差异', reproduction: '有复验未通过或证据不足',
       screen: '录屏对照未通过或证据不足', reference: '参考采样未能建立可用模型', peak: '峰值偏差超限', curve: '归一化曲线偏差超限',
       durationMs: '时长差超限', distance: '位移差超限', direction: '运动方向相反',
       training: '训练误差超限', holdout: '留出样本误差超限',
       'Sampling gap during motion': '运动中采样间隔超限',
+      'Sampling gap after trigger before motion': '目标已改变，起步前丢帧或采样间隔超限',
       'No unique blue card with a white center was visible.': '未能识别唯一的白点蓝卡',
       'The initial card below the window center was not captured.': '未拍到卡片的初始位置',
       'The card stayed at its starting position.': '卡片停留在原位',
@@ -207,7 +243,10 @@
       'The start or end position differs.': '起止位置偏差超限',
       'The visible motion durations differ.': '可见运动时长差超限'
     }))
-    const reasons = row => Array.isArray(row?.reasons) ? row.reasons.map(r => messages.get(r) || r).join('，') : ''
+    const reasons = row => Array.isArray(row?.reasons) ? row.reasons.map(r => {
+      const prefix = typeof r === 'string' && r.match(/^(System|Replay): (.*)$/)
+      return prefix ? (prefix[1] === 'System' ? '系统 · ' : '回放 · ') + (messages.get(prefix[2]) || prefix[2]) : messages.get(r) || r
+    }).join('，') : ''
     function add(parent, tag, text, cls = '') {
       const el = document.createElement(tag)
       el.textContent = text
@@ -247,6 +286,12 @@
     messages.set('paired', data.pairedFailure ? '同屏录制失败 · ' + data.pairedFailure.code : '同屏证据不足或偏差超限')
     if (data.pairedFailure?.code === 'WINDOW_DISPLAY') {
       messages.set('paired', '显示器休眠，窗口视频无画面。可以单独运行 --harmony-component-video 检查应用内组件。')
+    }
+    if (data.pairedFailure?.code === 'WINDOW_LOCKED') {
+      messages.set('paired', 'Mac 已锁屏，未录制窗口。可在解锁后复测，或用 --harmony-component-video 检查应用内组件。')
+    }
+    if (data.pairedFailure?.code === 'WINDOW_AMBIGUOUS') {
+      messages.set('paired', '该模拟器有多个可见窗口，未录制。请确认只保留一个手机窗口。')
     }
     if (saved && missingVideo) $('warning').textContent = '同屏录制未完成。已有参考的拟合不能验证新画面。'
     if (data.screenFailure?.code) messages.set('screen', '录屏失败 · ' + data.screenFailure.code)
@@ -291,15 +336,64 @@
       $('baselineNote').textContent = '拟合结果'
       $('baseline').textContent = status(data.fitOutcome)
       $('linearNote').textContent = '本次仅做同屏检查'
-      $('count').textContent = (data.pairedAttempts || []).filter(t => t.outcome === 'passed').length + ' / ' + fmt(data.repeats)
-      $('countNote').textContent = archived ? '归档录像轮次' : '新同屏录像轮次'
+      const trials = data.pairedAttempts || data.probeAttempts || []
+      $('count').textContent = trials.filter(t => t.outcome === 'passed').length + ' / ' + fmt(data.repeats)
+      $('countNote').textContent = archived ? '归档录像轮次' : data.pairedAttempts ? '新同屏录像轮次' : '双控件采样轮次'
+      if (data.probeAttempts && !data.pairedAttempts) {
+        $('target').textContent = '已有参考 · 新双控件实测　/　' + data.node + '　/　Y 轴 · ' + unit
+        $('method').textContent = '本次拟合已有参考，重新采集同次刷新中的两个控件。未重测系统、独立回放和线性反例。'
+      }
+    }
+    if (data.phoneProfile === '720x1280-320dpi') {
+      $('target').textContent += '　/　720 × 1280 · 320 dpi'
+    }
+    if (data.iosStart) {
+      $('target').textContent += data.iosStart === 'warm' ?
+        '　/　每轮重启应用，采样前预滚动一次' : '　/　每轮重启应用，采集第一次滚动'
     }
     // Older runs could accept a duration-only mismatch as the negative control.
     const weakControl = linear && !expectedControl(linear)
-    const insufficient = missingVideo || weakControl || (saved && !data.paired) || (data.paired && data.paired.outcome !== 'passed')
+    const insufficient = missingVideo || weakControl || (saved && !data.paired && !data.probeOutcome) ||
+      (data.paired && data.paired.outcome !== 'passed') || (data.probeOutcome && data.probeOutcome !== 'passed')
     badge($('overall'), data.outcome === 'passed' && insufficient ? 'inconclusive' : data.outcome)
     $('why').textContent = reasons(data) || (data.outcome === 'incomplete' ? '实验尚未完成，以下为已保存记录。' :
       weakControl ? messages.get('linear-control') : '')
+    if (data.probeOutcome) {
+      $('probes').hidden = false
+      badge($('probeBadge'), data.probeOutcome)
+      $('probeExplanation').textContent = '峰值上限 ' + fmt(limits.peak) + ' ' + unit + ' · 采样间隔上限 ' +
+        fmt(limits.maxGapMs) + ' ms' + (data.probeAttempts?.some(t => t.sameFrame) ? ' · 五个关键时刻要求同帧' : '') +
+        (data.probeFailure ? ' · 采样未完成 ' + data.probeFailure.code : '')
+      for (const row of data.probeAttempts || []) {
+        const match = typeof row.name === 'string' && row.name.match(/^probes-([1-6])-([1-6])$/)
+        if (!match) continue
+        const item = add($('probeSamples'), 'article', '', 'attempt')
+        add(item, 'h3', '第 ' + match[1] + ' 轮 · 第 ' + match[2] + ' 次')
+        badge(item, row.outcome)
+        const stats = add(item, 'div', finite(row.peak) ?
+          fmt(row.samples) + ' 帧 · 峰值 ' + fmt(row.peak, 5) + ' ' + unit + ' @ ' + fmt(row.peakMs) + ' ms' : '无有效误差')
+        if (finite(row.observedPeak)) stats.textContent = '覆盖不完整 · 已观测到的最大差值 ' +
+          fmt(row.observedPeak, 5) + ' ' + unit + ' @ ' + fmt(row.observedPeakMs) + ' ms'
+        if (row.events?.length) {
+          const events = row.events.map(e => (({ onset: '起步', settle: '到位' })[e.event] || e.event) +
+            ' ' + (e.frameDifference > 0 ? '+' : '') + e.frameDifference)
+          add(stats, 'small', '帧差　' + events.join('　'))
+        }
+        const nav = add(item, 'nav', '')
+        if (row.rgb) {
+          const layers = row.rgb.method === 'CALayer.presentation.render'
+          add(stats, 'small', (layers ? '图层离屏 RGB · ' : '原始 RGB · ') +
+            row.rgb.framesDifferent + ' / ' + row.rgb.framesCompared + ' 帧有差异')
+          if (layers) add(stats, 'small', '仅验证呈现层，不包含屏幕最终合成。')
+          link(nav, row.name + '-rgb.json', '原始区域', true)
+        }
+        if (row.viewer) link(nav, row.name + '.html', row.rgb ? '逐像素检查' : '查看轨迹')
+        link(nav, row.name + '.json', '逐帧数据')
+        link(nav, row.name + '-system.json', '左', true)
+        link(nav, row.name + '-replay.json', '右', true)
+        if (reasons(row)) add(item, 'p', reasons(row))
+      }
+    }
     if (data.traceOutcome) $('limits').prepend('属性判定 · ' + status(data.traceOutcome) + '　/　')
     const ref = latest.get('reference')
     if (model && ref?.outcome === 'passed' && ref.name === data.reference) {
@@ -316,6 +410,12 @@
       $('peaks').textContent = '系统重测峰值偏差 ' + amount(baseline?.errors?.peak) + '　·　最差回放峰值偏差 ' +
         amount(Math.max(...peaks)) + '　·　回放表在对照与复验前固定'
       if (saved) $('peaks').textContent = '按已有轨迹生成进度表。同屏录像不参与参数求解。'
+      if (data.calibration) {
+        const c = data.calibration
+        $('calibration').hidden = false
+        $('calibration').textContent = '校准回放 · ' + (c.pixelModel ? '整数像素与毫秒' : c.clock === 'display' ? '显示时钟' : '整数毫秒') +
+          ' · ' + c.knots + ' 个表值。上方分数评估原始拟合。拟合通过后用同一参考的全部样本校准，验证录像不参与校准。'
+      }
       for (const file of ['playback.json', 'SimHarborMotion.swift', 'SimHarborMotion.kt', 'SimHarborMotion.ts']) {
         link($('downloads'), ref.name + '/' + file, file, true)
       }
@@ -374,13 +474,19 @@
       if (valid && finite(report.overLimitFrames)) {
         $('pairedLimits').textContent += '　运动段超限 ' + report.overLimitFrames + '/' + points.length + ' 帧'
       }
+      const timing = report.timing
+      const lag = c => c.frameDifference === 0 ? '同帧' :
+        (c.frameDifference > 0 ? '晚' : '早') + Math.abs(c.frameDifference) + ' 帧（' + fmt(Math.abs(c.timeDifferenceMs)) + ' ms）'
       if (Array.isArray(report.crossings) && report.crossings.length) {
-        const marks = report.crossings.map(c => {
-          const d = c.frameDifference
-          return c.percent + '% ' + (d === 0 ? '同帧' :
-            (d > 0 ? '晚' : '早') + Math.abs(d) + ' 帧（' + fmt(Math.abs(c.timeDifferenceMs)) + ' ms）')
-        })
+        const marks = report.crossings.map(c => c.percent + '% ' + lag(c))
         $('pairedCrossings').textContent = '首次到达系统行程各位置的录像帧 · 右卡相对左卡　' + marks.join('　')
+      }
+      if (timing) {
+        $('timingProof').hidden = false
+        $('timingSummary').textContent = (report.sameFrame ? '同帧验收' : '同帧观察，不参与判定') + ' · 起步' +
+          lag(timing.onset) + '　到位' + lag(timing.settle)
+        $('timingBands').textContent = '起点和终点的检测半径　左 ±' + fmt(timing.systemBandPx) +
+          ' px　右 ±' + fmt(timing.replayBandPx) + ' px'
       }
       $('pairedErrors').textContent = [
         finite(report.startErrorPx) && '起点差 ' + fmt(report.startErrorPx) + ' px',
@@ -389,8 +495,25 @@
         finite(report.deltaReplayPx) && '右位移 ' + fmt(report.deltaReplayPx) + ' px'
       ].filter(Boolean).join('　')
       $('pairedReason').textContent = reasons(report)
+      const pixels = report.pixels
+      const counts = new Map(pixels?.samples || [])
+      if (pixels) {
+        $('pixelProof').hidden = false
+        const kind = report.exactPixels ? '严格像素验收' : '像素观察，不参与判定'
+        const result = finite(pixels.framesCompared) ?
+          pixels.framesDifferent + '/' + pixels.framesCompared + ' 帧存在差异' : '证据不足'
+        $('pixelSummary').textContent = '位置' + status(report.centerOutcome) + '　' + kind + ' · ' + result
+        if (pixels.region) {
+          const [x,y,w,h] = pixels.region
+          $('pixelInfo').textContent = '区域左上角 (' + x + ', ' + y + ')，' + w + ' × ' + h +
+            '。每帧比较 ' + pixels.pixelsPerHalf + ' 对像素，最多 ' + pixels.maxChangedPixels +
+            ' 对不同（' + fmt(pixels.peakPtsMs) + ' ms）。'
+        } else $('pixelInfo').textContent = pixels.reason === 'pixel-budget' ?
+          '画面超出逐像素比较预算。' : '解码未完成。'
+      }
       video.onerror = () => {
         $('pairedTools').hidden = true
+        $('detail').hidden = true
         notice.textContent = '无法读取同屏录屏，请检查 ' + source + ' 和浏览器解码支持。'
       }
       video.src = source
@@ -429,6 +552,35 @@
       $('pairedPlay').disabled = points.length === 1
       const nearest = t => points.reduce((best, [ms], i) =>
         Math.abs(ms - t) < Math.abs(points[best][0] - t) ? i : best, 0)
+      // Both crops use a common Y origin. Recentring each side on its own
+      // dot would erase the very displacement this inspection should show.
+      function detail(i) {
+        const box = $('detail')
+        box.hidden = true
+        if (video.seeking || video.readyState < 2 || video.videoWidth !== report.width ||
+            video.videoHeight !== report.height) return
+        const [, y] = points[i]
+        const canvas = $('pairedDetail')
+        const c = canvas.getContext('2d')
+        if (!c) return
+        const half = canvas.width / 2, height = canvas.height
+        const w = Math.ceil(Math.min(video.videoWidth / 2,
+          Math.max(video.videoWidth / 6, (bound + video.videoWidth / 48) * 5)))
+        const h = Math.ceil(w * height / half)
+        const top = Math.round(y - h / 2)
+        c.imageSmoothingEnabled = false
+        c.clearRect(0, 0, canvas.width, height)
+        for (const k of [0, 1]) {
+          const left = Math.round((.25 + .5 * k) * video.videoWidth - w / 2)
+          c.drawImage(video, left, top, w, h, k * half, 0, half, height)
+        }
+        c.fillStyle = 'rgba(16, 36, 49, .75)'
+        c.fillRect(0, Math.round((y - top) * height / h) - 1, canvas.width, 2)
+        c.fillRect(half - 1, 0, 2, height)
+        canvas.dataset.sample = String(i)
+        box.hidden = false
+      }
+      video.onseeked = () => detail(Number(slider.value))
       function display(i) {
         const [t, left, right] = points[i]
         slider.value = i
@@ -438,6 +590,8 @@
         cursor.setAttribute('x2', x(t))
         $('pairedTime').textContent = fmt(t) + ' ms · ' + (i + 1) + '/' + points.length
         $('pairedPositions').textContent = '左 Y ' + fmt(left) + ' px　右 Y ' + fmt(right) + ' px'
+        $('pixelCount').textContent = counts.has(t) ?
+          '本帧不同像素 ' + counts.get(t) + ' / ' + pixels.pixelsPerHalf : ''
         $('pairedValue').textContent = '残差 ' + fmt(residuals[i]) + ' px'
         $('pairedPrev').disabled = i === 0
         $('pairedNext').disabled = i === points.length - 1
@@ -452,7 +606,13 @@
       function seek(i) {
         display(i)
         pause()
-        video.currentTime = points[i][0] / 1000
+        $('detail').hidden = true
+        // An MP4 boundary rounded to decimal milliseconds can select the
+        // preceding image. Seek just inside the interval, keeping the original
+        // PTS in the readout and in every measurement.
+        const t = points[i][0]
+        const next = points[i + 1]?.[0] ?? report.nextPtsMs ?? video.duration * 1000
+        video.currentTime = (t + Math.max(0, Math.min(.1, (next - t) / 2))) / 1000
       }
       display(0)
       video.onloadedmetadata = () => {
@@ -462,6 +622,24 @@
         }
         video.controls = false
         $('pairedTools').hidden = false
+        if (timing) {
+          const jump = (label, ms) => {
+            const i = points.findIndex(p => p[0] === ms)
+            if (i < 0) return
+            const button = document.createElement('button')
+            button.textContent = label
+            button.onclick = () => seek(i)
+            $('timingJumps').append(button)
+          }
+          const entries = [['起步', timing.onset], ...report.crossings.map(c => [c.percent + '%', c]), ['到位', timing.settle]]
+          for (const [name, mark] of entries) {
+            if (mark.frameDifference === 0) jump(name, mark.systemPtsMs)
+            else {
+              jump('左' + name, mark.systemPtsMs)
+              jump('右' + name, mark.replayPtsMs)
+            }
+          }
+        }
         seek(0)
         plot.onclick = event => {
           const rect = plot.getBoundingClientRect()
@@ -479,12 +657,16 @@
         const ms = (frame?.mediaTime ?? video.currentTime) * 1000
         if (ms >= last - .001) return seek(points.length - 1)
         const i = nearest(ms)
-        if (Math.abs(points[i][0] - ms) <= 1) display(i)
-        else {
+        if (Math.abs(points[i][0] - ms) <= 1) {
+          display(i)
+          detail(i)
+        } else {
+          $('detail').hidden = true
           cursor.setAttribute('visibility', 'hidden')
           $('pairedTime').textContent = fmt(ms) + ' ms'
           $('pairedValue').textContent = '该帧无实测值'
           $('pairedPositions').textContent = ''
+          $('pixelCount').textContent = ''
         }
         watch()
       }

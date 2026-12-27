@@ -1,4 +1,4 @@
-"""Short, silent H.264 screen captures on a private Android emulator."""
+"""Short, silent screen captures on a private Android emulator."""
 
 import contextlib
 import re
@@ -14,6 +14,8 @@ from .common import atomic
 from .errors import Failure, require
 
 _LIMIT = 32 * 1024 * 1024
+_RGB_PACKED = 8 * 1024 * 1024
+_RGB_LIMIT = 160 * 1024 * 1024
 
 
 def _first_uptime(data):
@@ -40,7 +42,7 @@ def _first_uptime(data):
 
 
 class AndroidCapture:
-    def __init__(self, device, path, seconds):
+    def __init__(self, device, path, seconds, *, rgb=False):
         require(type(seconds) is int and 1 <= seconds <= 27, "capture length (1–27 seconds)")
         self.device = device
         self.path = Path(path)
@@ -57,7 +59,11 @@ class AndroidCapture:
         width, height = android.dimensions(device)
         scale = min(1, 1170 / max(width, height))
         size = "x".join(str(max(2, round(n * scale / 2) * 2)) for n in (width, height))
-        self._cmd = f"screenrecord --size {size} --bit-rate 4000000 --time-limit {seconds} {self._remote}"
+        self.rgb = rgb
+        if rgb:
+            require((width, height) == (412, 892) and seconds <= 5, "short RGB capture on compact Android")
+        mode = "--output-format=frames" if rgb else "--bit-rate 4000000"
+        self._cmd = f"screenrecord --size {size} {mode} --time-limit {seconds} {self._remote}"
         # Retain the shell's exact PID across exec. Only a random private
         # destination, fixed flags and validated integers enter these commands.
         self._pool = ThreadPoolExecutor(max_workers=1)
@@ -127,6 +133,19 @@ class AndroidCapture:
             try:
                 self._interrupt()
                 self._job.result(timeout=12)
+                if self.rgb:
+                    # Limit work both before and after compression, which takes
+                    # place only once the emulator has finished recording.
+                    raw = self.device.command(
+                        "exec-out",
+                        f"head -c {_RGB_LIMIT} {self._remote} | gzip -1 | head -c {_RGB_PACKED}",
+                        binary=True,
+                        timeout=30,
+                    )
+                    if len(raw) >= _RGB_PACKED or not raw.startswith(b"\x1f\x8b"):
+                        raise Failure("RECORDING_FAILED", "Android RGB frame stream is unavailable.", 3)
+                    atomic(self.path, raw, exclusive=True)
+                    return
                 data = self.device.command(
                     "exec-out", "head", "-c", _LIMIT, self._remote, binary=True, timeout=30
                 )

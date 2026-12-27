@@ -71,6 +71,16 @@ def wire(rows):
 
 
 class FlatTests(unittest.TestCase):
+    def test_android_traversal_phase_is_opt_in_and_preserved_in_the_source(self):
+        self.assertEqual(decode(flat(), "android").header["source"], "OnPreDraw")
+        after = {**flat(), "phase": "afterTraversal"}
+        self.assertEqual(decode(after, "android").header["source"], "UIThread.afterTraversal")
+        for bad in ("composited", None, True, "OnPreDraw"):
+            with self.assertRaises(Failure):
+                decode({**after, "phase": bad}, "android")
+        with self.assertRaises(Failure):
+            decode(after, "harmony")
+
     def test_idle_goals_removal_and_reentry(self):
         obj = flat()
         rows = obj["frames"]

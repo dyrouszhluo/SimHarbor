@@ -17,6 +17,31 @@ export function frameTime(movie, index) {
   return (movie.ptsMs[index] + (movie.ptsMs[index + 1] ?? movie.durationMs)) / 2000
 }
 
+// A frame can be addressable yet too old to adjudicate a moving object.
+// Never retime the movie to fit the expected curve. Keep raw scores for inspection.
+const qualityLimits = { maxGapMs: 100, maxSkewMs: 50 }
+
+function sampleTiming({ movie, origin, span, end }, index, at) {
+  if (index < 0) return null
+  const start = movie.ptsMs[index]
+  const next = movie.ptsMs[index + 1] ?? end
+  const time = origin + at * span
+  return {
+    ageMs: Math.max(0, time - start),
+    gapMs: Math.max(0, Math.min(next, origin + span) - Math.max(start, origin)),
+    uncertaintyMs: movie.uncertaintyMs ?? 0,
+  }
+}
+
+function timingIssue(left, right) {
+  if (!left || !right) return null
+  const { maxGapMs, maxSkewMs } = qualityLimits
+  if (Math.max(left.gapMs, right.gapMs) > maxGapMs + timeEpsilon) return 'gap'
+  if (Math.max(left.ageMs, right.ageMs) > maxSkewMs + timeEpsilon) return 'stale'
+  const skew = Math.abs(left.ageMs - right.ageMs) + left.uncertaintyMs + right.uncertaintyMs
+  return skew > maxSkewMs + timeEpsilon ? 'clock' : null
+}
+
 export function framePlan(sources) {
   const times = new Set([0, 1])
   for (const { movie, origin, span, end, hold } of sources) {
@@ -37,7 +62,10 @@ export function framePlan(sources) {
       if (hold ? t > end + timeEpsilon : t >= end - timeEpsilon) return -1
       return frameAt(movie.ptsMs, t)
     })
-    if (!rows.length || indices.some((n, i) => n !== rows.at(-1).indices[i])) rows.push({ at, indices })
+    if (!rows.length || indices.some((n, i) => n !== rows.at(-1).indices[i])) {
+      const timing = sources.map((source, i) => sampleTiming(source, indices[i], at))
+      rows.push({ at, indices, timing })
+    }
   }
   return rows
 }
@@ -160,24 +188,37 @@ export function compareScreens(scan, changes, region) {
     for (let b = a + 1; b < frames.length; b++) pairs.push({ a, b, states: [], peak: null })
   }
   const all = { states: [], peak: null }
-  for (const { at, indices } of rows) {
+  for (const { at, indices, timing } of rows) {
     const images = indices.map((index, i) => frames[i].get(index))
-    let worst
+    let worst, trusted
     for (const pair of pairs) {
       const { a, b } = pair
       if (!images[a] || !images[b]) {
         pair.states.push({ at, indices })
         continue
       }
-      if (changes && !pair.first) pair.first = images
+      const issue = timing ? timingIssue(timing[a], timing[b]) : null
+      if (changes && !pair.first) {
+        pair.first = images
+        pair.referenceIssue = issue
+      }
       const score = pixelDiff(images[a], images[b], pair.first?.[a], pair.first?.[b], area)
-      const state = { at, indices, a, b, score }
+      const state = {
+        at,
+        indices,
+        a,
+        b,
+        score,
+        timing,
+        issue: issue || (pair.referenceIssue ? 'reference' : null),
+      }
+      if (!state.issue && (!trusted || score > trusted.score)) trusted = state
       pair.states.push(state)
       if (score > 0 && (!pair.peak || score > pair.peak.score)) pair.peak = state
       if (!worst || score > worst.score) worst = state
     }
-    all.states.push(worst ?? { at, indices })
-    if (worst?.score > 0 && (!all.peak || worst.score > all.peak.score)) all.peak = worst
+    all.states.push(worst ? { ...worst, trusted } : { at, indices, timing })
+    if (worst?.score > 0 && (!all.peak || worst.score > all.peak.score)) all.peak = all.states.at(-1)
   }
   function maskFor({ a, b, indices }) {
     const { first } = pairs.find((p) => p.a === a && p.b === b)
@@ -185,7 +226,7 @@ export function compareScreens(scan, changes, region) {
     pixelDiff(frames[a].get(indices[a]), frames[b].get(indices[b]), first?.[a], first?.[b], area, mask)
     return mask
   }
-  return { all, pairs, maskFor, grid }
+  return { all, pairs, maskFor, grid, qualityLimits }
 }
 
 export async function screenshots(sources, states, signal) {

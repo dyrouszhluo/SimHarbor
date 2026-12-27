@@ -147,7 +147,8 @@
         <thead><tr><th>样本组</th><th>点数</th><th>均方根误差</th><th>平均绝对误差</th><th>最大绝对误差</th></tr></thead>
         <tbody id="scores"></tbody>
       </table>
-      <p>训练集内部做三折交叉验证，自动选型同时考虑预测误差和参数个数。空心圆表示全程留出的系统样本，它们只用于复核。表内误差按总行程归一化。</p>
+      <p>训练集内部做三折交叉验证，自动选型同时考虑预测误差和参数个数。空心圆表示不参加参数求解和选型的留出样本。表内误差按总行程归一化。</p>
+      <p id="calibration" hidden></p>
       <details id="alternatives" hidden>
         <summary>比较候选函数</summary>
         <table aria-label="候选函数误差">
@@ -223,6 +224,18 @@
       cells.forEach(cell => add(tr, 'td', cell))
     }
     if (model) {
+      if (data.calibration) {
+        const c = data.calibration
+        $('calibration').hidden = false
+        $('calibration').textContent = '以上曲线与分数保留原始拟合结果。导出的进度表在拟合通过后使用全部 ' + c.samples +
+          ' 个参考点按' + (c.pixelModel ? '整数像素与毫秒' : c.clock === 'display' ? '显示时钟' : '整数毫秒') + '校准，共 ' + c.knots +
+          ' 个表值。校准时钟上的参考点峰值差为 ' + amount(c.referencePeak) + '。请另录独立回放验收。'
+        if (c.pixelModel) {
+          const p = c.pixelModel
+          $('calibration').textContent += ' 归一化衰减参数 ' + p.decay.toFixed(5) + '，可行范围 ' +
+            p.decayRange.map(v => v.toFixed(5)).join(' 至 ') + '，渐近位移 ' + p.gainPx.toFixed(4) + ' px。'
+        }
+      }
       $('fit').hidden = false
       $('family').textContent = model.family
       for (const [key, value] of Object.entries(model.parameters))

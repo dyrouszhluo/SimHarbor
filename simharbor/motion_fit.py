@@ -9,6 +9,8 @@ from . import animation, motion_codegen, motion_compare, motion_curve
 from .common import encode, new_directory, write_json
 from .errors import require
 
+CLOCKS = ("display", "milliseconds", "pixel-ms")
+
 
 def register(cmd):
     fit = cmd("motion-fit", "Fit and validate reusable timing functions from a system reference", box=False)
@@ -18,11 +20,20 @@ def register(cmd):
     for parser in (fit, verify):
         parser.add_argument("reference", type=Path, help="One motion-export of the system animation")
     fit.add_argument("--family", choices=("auto", *motion_curve.FAMILIES), default="auto")
+    add_calibration(fit)
     verify.add_argument("candidate", type=Path, help="Independent motion-export, same platform")
     for parser in (fit, verify):
         parser.add_argument("--channel", choices=motion.CHANNELS, default="y")
         add_limits(parser, verify=parser is verify)
         parser.add_argument("--out", type=Path, required=True, help="New local report directory")
+
+
+def add_calibration(parser):
+    parser.add_argument(
+        "--calibrate",
+        choices=CLOCKS,
+        help="Calibrate after validation. pixel-ms fits integral Android viscous scrolls at one pixel per dp.",
+    )
 
 
 def add_limits(parser, *, verify=True):
@@ -188,6 +199,7 @@ def evaluate(ref, candidate, channel, limits, family="auto"):
     reason = a.get("reason")
     if candidate is not None:
         require(candidate["platform"] == ref["platform"], "same platform for reference and rendering")
+        require(candidate["source"] == ref["source"], "same sampling phase for reference and rendering")
         require(candidate["recordingId"] != ref["recordingId"], "independent recording IDs")
         report["candidate"] = _measure(candidate, channel, limits)
         reason = reason or report["candidate"].get("reason")
@@ -229,6 +241,52 @@ def evaluate(ref, candidate, channel, limits, family="auto"):
     return {**report, "reasons": checks, "outcome": "failed" if checks else "passed"}, table
 
 
+def calibrate(report, table, clock):
+    """Optional local correction after model selection. Leave all validation scores intact."""
+    if not clock:
+        return table
+    if report["outcome"] != "passed":
+        return None
+    require(report["mode"] == "fit" and clock in CLOCKS, "fit calibration clock")
+    track = report["reference"]
+    points, delta, duration = track["points"], track["delta"], track["durationMs"]
+    count = len(points) - 1
+    # Preserve regularly spaced refreshes as knots when the playback budget
+    # allows it. For clocks with integer ticks prioritize millisecond knots.
+    if clock in ("milliseconds", "pixel-ms"):
+        intervals = min(600, round(duration))
+        anchors = [(round(t) / round(duration), y / delta) for t, y in points]
+        output_duration = round(duration)
+    else:
+        intervals = (600 // count) * count if count <= 600 else 600
+        anchors = [(t / duration, y / delta) for t, y in points]
+        output_duration = table["durationMs"]
+    anchors[0], anchors[-1] = (0, 0), (1, 1)
+    pixel_model = None
+    if clock == "pixel-ms":
+        require(
+            track["platform"] == "android"
+            and report["channel"] in ("x", "y")
+            and report["model"]["family"] == "viscous",
+            "Android viscous scroll on an integer pixel grid",
+        )
+        progress, pixel_model = motion_curve.pixel_clock(anchors, output_duration, abs(delta))
+    else:
+        progress = motion_curve.calibrate(report["model"], anchors, intervals)
+    require(all(-1 <= v <= 2 for v in progress), "calibrated playback range")
+    lookup = motion_compare.interpolate([(i / intervals, y) for i, y in enumerate(progress)])
+    report["calibration"] = {
+        "clock": clock,
+        **({"pixelModel": pixel_model} if pixel_model else {}),
+        "durationMs": output_duration,
+        "usesAllReferenceSamples": True,
+        "samples": len(anchors),
+        "knots": len(progress),
+        "referencePeak": max(abs(lookup(t) - y) * abs(delta) for t, y in anchors),
+    }
+    return {**table, "durationMs": output_duration, "progress": progress}
+
+
 def bundle(report, table=None):
     html = None
     if report["outcome"] != "inconclusive":
@@ -262,4 +320,5 @@ def handle(args):
     ref = motion_compare._read(args.reference)
     candidate = motion_compare._read(args.candidate) if args.cmd == "motion-verify" else None
     report, table = evaluate(ref, candidate, args.channel, limits, getattr(args, "family", "auto"))
+    table = calibrate(report, table, getattr(args, "calibrate", None))
     return save(args.out.expanduser(), report, table)

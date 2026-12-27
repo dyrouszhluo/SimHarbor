@@ -11,6 +11,7 @@ def read(name, reason="limit"):
     assert record["recordingId"] == "abcdef0123456789abcdef0123456789"
     assert record["startUptimeMs"] == 1000
     assert record["region"] == [0.25, 0.5, 0.75, 0.5]
+    assert record.get("phase") == ("afterTraversal" if name == "late" else None)
     for i, frame in enumerate(record["frames"]):
         assert frame["i"] == i and frame["t"] == 10 * i
         if i == 0 or (i + 1) % 30 == 0:
@@ -20,6 +21,7 @@ def read(name, reason="limit"):
     return record["frames"]
 
 
+assert set(read("late", "stopped")[0]["nodes"]) == {"native", "replica"}
 frames = read("delta", "stopped")
 assert len(frames) == 61
 assert [(f["i"], f["missed"]) for f in frames if "missed" in f] == [(10, 2)]

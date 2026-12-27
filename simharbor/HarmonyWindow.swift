@@ -5,7 +5,7 @@ import AVFoundation
 import ScreenCaptureKit
 
 private enum CaptureError: String, Error {
-    case access, display, window, size, viewport, output, dropped, stopped
+    case access, locked, display, window, ambiguous, size, viewport, output, dropped, stopped
 }
 
 @available(macOS 14.0, *)
@@ -146,14 +146,18 @@ struct WindowCapture {
                 URL(fileURLWithPath: args[2]).resolvingSymlinksInPath().path,
               CGPreflightScreenCaptureAccess() else { throw CaptureError.access }
         stage = "content"
-        let content = try await SCShareableContent.excludingDesktopWindows(true, onScreenWindowsOnly: true)
-        let windows = content.windows.filter {
-            $0.owningApplication?.processID == pid && $0.windowLayer == 0 && $0.isOnScreen && $0.frame.width >= 150
+        if (CGSessionCopyCurrentDictionary() as? [String: Any])?["CGSSessionScreenIsLocked"] as? Bool == true {
+            throw CaptureError.locked
         }
-        guard windows.count == 1, let window = windows.first else { throw CaptureError.window }
+        let content = try await SCShareableContent.excludingDesktopWindows(true, onScreenWindowsOnly: true)
         if content.displays.allSatisfy({ CGDisplayIsAsleep($0.displayID) != 0 }) {
             throw CaptureError.display
         }
+        let windows = content.windows.filter {
+            $0.owningApplication?.processID == pid && $0.windowLayer == 0 && $0.isOnScreen && $0.frame.width >= 150
+        }
+        guard let window = windows.first else { throw CaptureError.window }
+        guard windows.count == 1 else { throw CaptureError.ambiguous }
         let filter = SCContentFilter(desktopIndependentWindow: window)
         let scale = CGFloat(filter.pointPixelScale)
         let width = Int(window.frame.width * scale), height = Int(window.frame.height * scale)

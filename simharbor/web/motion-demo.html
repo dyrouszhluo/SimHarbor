@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<title>复现系统滚动 · SimHarbor</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#eff4f5;color:#163338;font:16px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC",system-ui,sans-serif;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+main{max-width:1220px;margin:auto;padding:clamp(15px,4vw,46px)}
+header,footer{display:flex;flex-wrap:wrap;gap:8px 22px;justify-content:space-between}
+h1,h2,h3,p{margin:0 0 10px}h1{font-size:clamp(28px,3.8vw,44px);line-height:1.24;letter-spacing:-.03em;margin-top:20px}
+h2{font-size:22px;line-height:1.36}a{color:#076753;text-underline-offset:4px}
+p{color:#415e63}small,header,footer{font-size:14px;color:#50666e}
+section,article{border-radius:18px;border:1px solid #d4e2e2;background:white;padding:clamp(14px,2vw,23px);min-width:0}
+section{margin:20px 0 28px}article b{color:#106957;font-weight:620}
+.cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;padding:9px 0 23px}
+nav{display:flex;align-items:center;gap:9px 15px;flex-wrap:wrap;margin:10px 0;font-size:15px}
+article p{margin-top:8px}button{font:inherit;font-weight:630;border:1px solid #c7d8da;border-radius:9px;padding:6px 12px;background:white;color:#085c4f;cursor:pointer}
+.series{margin:20px 0 0;border-top:1px solid #d4e2e2;padding-top:16px}
+button:disabled{opacity:.5;cursor:auto}article a.negative{color:#9b411c}
+@media(max-width:850px){.cards{grid-template-columns:1fr}}
+#sample{display:grid;align-items:center;grid-template-columns:minmax(0,1.06fr) minmax(0,1fr);gap:30px}
+#foils{display:grid;grid-template-columns:2fr 1fr;gap:9px}
+.miniPanel{font-size:clamp(10px,1.22vw,14px);text-align:center;line-height:2.4;color:#406064;min-width:0}
+.miniPanel img,.miniPanel canvas{display:block;height:auto;width:100%;background:#edf4fc;border-radius:12px;border:1px solid #cbdfe5}
+#picks,#pctrl{display:flex;align-items:center;flex-wrap:wrap;gap:9px;font-size:14px}
+#picks button[aria-pressed=true],#eplay{color:white;background:#076753}
+#eslider{width:100%;height:19px;accent-color:#076753;margin:4px 0 11px}
+#counter{margin:12px 0 4px;font-weight:650}
+#pctrl{margin:0 0 8px}
+@media(max-width:840px){#sample{grid-template-columns:1fr;gap:17px}#foils{max-width:520px;width:100%;margin:0 auto}.miniPanel{font-size:13px}}
+@media(max-width:415px){.miniPanel{font-size:10px;line-height:2}}
+
+</style>
+<main>
+<header><b>SimHarbor　/　Motion Lab</b><span>实测样本 · 离线复算</span></header>
+<h1>自绘卡片能跟上系统滚动吗？</h1>
+<p>左边由系统控件驱动，右边独立使用提前拟合的函数。两边向上移动 160 个逻辑单位。先看同一帧，再检查整段运动。</p>
+<section id="sample">
+<div id="foils">
+<div class="miniPanel">
+<span>左 · UIScrollView　　　右 · 独立回放</span>
+<img id="eimage" width="1206" height="1206" alt="iOS 同帧比较的原始图层裁剪">
+</div>
+<div class="miniPanel">
+<span>两侧差异</span>
+<canvas id="emark" width="603" height="1206" aria-label="逐像素不相同的位置"></canvas>
+</div>
+</div>
+<div class="ui">
+<h2>五个关键时刻相同，就能算一样吗？</h2>
+<p>拖动滑块看 iOS 实录的图层。每帧对照 727,218 对像素。右图粉色表示不同，蓝灰色表示轮廓重合。保持帧号不变，切换两次实验，就能看到差别。</p>
+<div id="picks"><button data-id="mismatch" aria-pressed="true">有偏差</button><button data-id="match" aria-pressed="false">逐帧相同</button></div>
+<div id="counter" aria-live="polite"></div>
+<input id="eslider" type="range" min="1" value="1" step="1" aria-label="iOS 采集帧">
+<div id="pctrl"><button id="eplay">慢放一次</button><button id="epeak">差异最多</button><a id="edetail" href="ios/mismatch.html">大图与轨迹 ↗</a></div>
+<small>取自同一次系统参考的第 1、2 轮，保留各自的原刷新间隔。离屏图层不包含屏幕最终合成。</small>
+</div></section>
+<h2>三个平台，分别对照各自的系统控件</h2>
+<p>每个平台都从已保存的系统轨迹重新拟合，检验独立回放，拒绝匀速反例。双控件和像素检查使用另外的同屏记录。iOS 和 Android 还各有一组校准实验，包含重新拟合的函数、三轮验收和所有采样不全的尝试。</p>
+<div class="cards"></div>
+<h2>用自己的控件验证</h2>
+<p>在 Debug 应用中注册两个独立目标，先开始 Watch，再同时触发系统动画和自绘动画。导出两条轨迹，交给 <code>harbor motion-sync</code>。启用 <code>--same-frame</code> 可以逐项对照起步、25%、50%、75% 和停稳。具体命令见仓库 <code>docs/system-motion.md</code>。</p>
+<footer><a href="summary.json">下载本次结果</a><span>全部样本来自模拟器。本次复算未启动设备。</span></footer>
+</main>
+<script type="application/json" id="bundle">__DEMO_JSON__</script>
+<script>
+'use strict'
+const bundle=JSON.parse(document.getElementById('bundle').textContent)
+const headings={ios:'iOS',android:'Android',harmony:'鸿蒙'}
+for (const [id,platform] of Object.entries(bundle.summary.platforms)){
+  const card=document.createElement('article')
+  document.querySelector('.cards').append(card)
+  function add(tag,text){
+    const node=document.createElement(tag)
+    node.textContent=text
+    card.append(node)
+    return node
+  }
+  function link(group,text,name,negative=false){
+    const target=document.createElement('a')
+    target.href=id+'/'+name
+    target.textContent=text
+    if(negative)target.className='negative'
+    group.append(target)
+  }
+  add('h3',headings[id]+' · '+Number(platform.durationMs.toFixed(2))+' ms')
+  add('b','轨迹回放通过 · 匀速反例已识别')
+  const curves=add('nav','')
+  link(curves,'拟合与验证','index.html')
+  link(curves,'函数与参数',platform.reference+'/index.html')
+  const value=Number(platform.peak.toFixed(5))+' '+platform.unit
+  add('p',platform.gaps ? '存在采样缺口，实际观测到的最大偏差为 '+value+'。缺失的帧不补算。' :
+     '双控件在同次刷新中的最大偏差为 '+value+'。五个关键时刻同帧。')
+  link(add('nav',''),platform.sync==='passed'?'查看双控件轨迹':'定位已测偏差','sync.html',platform.sync!=='passed')
+  if(platform.match){
+    add('p',(id==='ios'?'呈现层离屏绘制':'Android 原始屏幕画面')+'。反例中有 '+platform.mismatch.framesDifferent+
+      ' 帧不同，最多相差 '+platform.mismatch.maxChangedPixels.toLocaleString('zh-CN')+' 个像素。')
+    const group=add('nav','')
+    link(group,'逐帧相同 · '+platform.match.framesCompared+' 帧','match.html')
+    link(group,'找出差异','mismatch.html',true)
+  }
+  const series=platform.calibrated
+  if(series){
+    const title=add('h3',id==='ios'?'按显示时钟校准':'按整数毫秒与像素校准')
+    title.className='series'
+    const span=id==='ios'?'离屏图层':'原始屏幕区域'
+    add('b',series.rounds+' 轮 · '+series.framesCompared+' 帧 · '+series.framesDifferent+' 帧有差异')
+    add('p','逐帧比较'+span+'。'+(series.inconclusive?
+      '另有 '+series.inconclusive+' 次同屏采集证据不足，均保留在报告内。':'每次刷新都核对了两个节点的时间和位置。'))
+    const group=add('nav','')
+    link(group,'逐轮检查','calibrated/index.html')
+    link(group,'导出校准函数','calibrated/'+series.reference+'/index.html')
+  }
+}
+</script>
+<script>
+;(()=>{
+const data=bundle.samples
+const el=id=>document.getElementById(id)
+const button=el('eplay'), slider=el('eslider'), peak=el('epeak')
+const img=el('eimage'), scratch=document.createElement('canvas')
+scratch.width=scratch.height=1206
+const draw=scratch.getContext('2d',{willReadFrequently:true}), out=el('emark').getContext('2d')
+const frames={}
+for (const [key,records] of Object.entries(data)) {
+ frames[key]=[]
+ for (const row of records) {
+   const p=new Image()
+   p.src='data:image/png;base64,'+row.png
+   for(const t of row.timesMs) frames[key].push({p,t,y:row.systemY,r:row.replayY,changed:row.changedPixels})
+ }
+}
+slider.max=String(frames.match.length)
+let which='mismatch',pos=0,loop=null,old=null
+const best=()=>frames[which].findIndex(f=>f.changed===Math.max(...frames[which].map(x=>x.changed)))
+img.onload=()=>{
+ draw.drawImage(img,0,0)
+ const raw=draw.getImageData(0,0,1206,1206).data, overlay=out.createImageData(603,1206)
+ let num=0
+ for (let y=0;y<1206;y++)for(let x=0;x<603;x++){
+   const i=(y*1206+x)*4, j=i+603*4, k=(y*603+x)*4
+   const diff=raw[i]!==raw[j]||raw[i+1]!==raw[j+1]||raw[i+2]!==raw[j+2]
+   const hit=raw[i]<150
+   overlay.data[k]=diff?255:hit?75:22
+   overlay.data[k+1]=diff?70:hit?113:49
+   overlay.data[k+2]=diff?122:hit?126:58
+   overlay.data[k+3]=255
+   if(diff)num++
+ }
+ out.putImageData(overlay,0,0)
+ el('emark').dataset.pixels=String(num)
+}
+function show(i){
+ pos=i
+ const f=frames[which][i]
+ if (old!==f.p) {img.src=f.p.src;old=f.p}
+ slider.value=String(i+1)
+ const label='第 '+(i+1)+' / '+slider.max+' 帧　高度差 '+Math.abs(f.r-f.y)+' px　不同像素 '+f.changed.toLocaleString('zh-CN')
+ el('counter').textContent=label
+ slider.setAttribute('aria-valuetext',label)
+}
+function stop(){
+ if(loop!==null)cancelAnimationFrame(loop)
+ loop=null
+ button.textContent='慢放一次'
+}
+for (const choice of document.querySelectorAll('#picks button')) choice.onclick=()=>{
+ stop()
+ which=choice.dataset.id
+ el('edetail').href='ios/'+which+'.html'
+ for(const x of document.querySelectorAll('#picks button')) x.setAttribute('aria-pressed',String(choice===x))
+ peak.disabled=which==='match'
+ show(pos)
+}
+slider.oninput=()=>{stop();show(Number(slider.value)-1)}
+peak.onclick=()=>{stop();show(best())}
+button.onclick=()=>{
+ if(loop!==null) return stop()
+ const first=performance.now()
+ show(0)
+ button.textContent='停止'
+ function step(t){
+   const seq=frames[which]
+   const at=seq[0].t+(t-first)/8
+   let i=pos
+   while(i+1<seq.length&&seq[i+1].t<=at)i++
+   if(i!==pos)show(i)
+   if(i===seq.length-1)stop()
+   else loop=requestAnimationFrame(step)
+ }
+ loop=requestAnimationFrame(step)
+}
+show(best())
+})()
+</script>
+</html>

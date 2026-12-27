@@ -1,0 +1,88 @@
+{
+  "platform": "ios",
+  "method": "CALayer.presentation.render",
+  "playbackSha256": "7062a5a6ab8f51e874ac465fcff5d5147877f29c5ac4db9b4a8a36adfd9f6192",
+  "clock": "display",
+  "runs": [
+    {
+      "name": "reference-1",
+      "outcome": "passed",
+      "recordingId": "cebcc2d0f4900d7aaa72bc7e1400f906",
+      "sha256": [
+        "fc5c9e840f76801a8a5e58364562ffa87a588d21e847b653ccde4b5a80709fca"
+      ]
+    },
+    {
+      "name": "system-repeat-1",
+      "outcome": "passed",
+      "recordingId": "d6dca62454e1066011ccf2df98936986",
+      "sha256": [
+        "a23cd560e6343e990e320f10eef0ac6abee0bb3165948c37c90ecb6f58028fbd"
+      ]
+    },
+    {
+      "name": "linear-1",
+      "outcome": "failed",
+      "recordingId": "f555363db3a100ad139b68df1cd9e3a0",
+      "sha256": [
+        "d2f5cdfd026ae43ee77b3be3200e5fd117daafd7c9c9a280a5d40a215aebd9d9"
+      ]
+    },
+    {
+      "name": "replay-1-1",
+      "outcome": "passed",
+      "recordingId": "987c7f598bdae5e8385dab32d73fb3de",
+      "sha256": [
+        "7706dbeb8574ae97e0e608973007a4aaaf03344ffb7d8f1e165cae52a0efed44"
+      ]
+    },
+    {
+      "name": "replay-2-1",
+      "outcome": "passed",
+      "recordingId": "e6be3eaa32b4c243ed19cbc076f62395",
+      "sha256": [
+        "d5f91b845185e13407f1bc73649eaf22bceb40c1bceeb3ddc37ee61a613d320f"
+      ]
+    },
+    {
+      "name": "replay-3-1",
+      "outcome": "passed",
+      "recordingId": "b1c0c65e2c5813477d420f465ba08577",
+      "sha256": [
+        "2368c2a2c9805fbe6b9c8b5631c5d939b2a5637756daddcf1ec0fd9b52aff6e9"
+      ]
+    }
+  ],
+  "probeAttempts": [
+    {
+      "name": "probes-1-1",
+      "outcome": "passed",
+      "recordingId": "faeca332665455bfc9eb6adcc1b0a084",
+      "sha256": [
+        "7c5e15689cc8b5049526e714b5afd0261dbd9ed0223fa64aad077875083ac1c8",
+        "ad17ecf01e9f5b15297f9b9bb66d145261fff761071d7b63f43bd2a7d0703780",
+        "1fb2972c6e96d54c83be000a0860bec4a8c06cdc79ada5cc46a6610abdc3b1a7"
+      ]
+    },
+    {
+      "name": "probes-2-1",
+      "outcome": "passed",
+      "recordingId": "c55fd165f89c29bed58e3a4686a56cb6",
+      "sha256": [
+        "7c33421435b0e2e2fe5b737bb6aad7a136851d381db408f82ef8f8eceb0fcf32",
+        "3deeb73aa8cefd388069cf59dfbe90f2d1d536defcdb5c1d34fffa39eaef1be7",
+        "5af173d97d1689cce9a3882e491e3e1cbfa0729ee881960072751eaac031adb5"
+      ]
+    },
+    {
+      "name": "probes-3-1",
+      "outcome": "passed",
+      "recordingId": "a7b094161e94848213fdc5a139fc72a3",
+      "sha256": [
+        "fb301573405ecaa150f719364e2d8ead9184b0ebffffa811b6c05e079bb9ab82",
+        "a673ec2a0418e57e38a299eb5f8dc9281473c96d5886685fe5782cd401a6bd54",
+        "bcb493221b72a2cf0fcfeca34d904933ddb9fc00c8a74c1e1d3f835362791f95"
+      ]
+    }
+  ]
+}

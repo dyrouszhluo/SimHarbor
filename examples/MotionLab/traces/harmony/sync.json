@@ -1,0 +1,61 @@
+{
+  "recordingId": "cf12acfd53a3812ce9347d5589018c27",
+  "playbackSha256": "244abf37e8900b83a85a32d2a4a40e871f60283f37db3fe17133e764d1559f88",
+  "calibration": "display",
+  "test": {
+    "platform": "harmony",
+    "source": "UIContext.postFrameCallback",
+    "unit": "vp",
+    "system": "lab-scroll",
+    "replica": "lab-replay",
+    "channel": "y",
+    "sameFrame": true,
+    "limits": {
+      "peak": 1,
+      "maxGapMs": 25
+    },
+    "reasons": [
+      "System: Sampling gap during motion",
+      "Replay: Sampling gap during motion",
+      "peak"
+    ],
+    "outcome": "failed",
+    "samples": 47,
+    "observedPeak": 46.5714111328125,
+    "observedPeakMs": 2841.585687999993,
+    "gaps": [
+      [
+        2777.5679589999927,
+        2841.585687999993
+      ],
+      [
+        2857.6075489999926,
+        2889.5877489999925
+      ],
+      [
+        2953.5679589999927,
+        2985.5679589999927
+      ],
+      [
+        3305.5679589999927,
+        3337.577501999993
+      ],
+      [
+        3401.5679589999927,
+        3449.5710969999927
+      ],
+      [
+        3481.5679589999927,
+        3513.5679589999927
+      ],
+      [
+        3513.5679589999927,
+        3577.5679589999927
+      ],
+      [
+        3577.5679589999927,
+        3609.5679589999927
+      ]
+    ]
+  }
+}

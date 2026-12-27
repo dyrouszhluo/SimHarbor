@@ -10,16 +10,16 @@ from statistics import median
 from . import media_check, motion_video
 from .errors import Failure, require
 
-# Crop the central square and spend more of the decoding budget on vertical resolution.
-# Coordinates returned to callers always refer to the original video pixels.
-W, H = 192, 384
+# Only reduce horizontal resolution. Resizing the vertical axis can turn a
+# subpixel gap into a one-pixel failure. Stream one central square at a time.
+W = 192
 MAX_GAP_MS = 50
 MIN_POINTS = 8
 SETTLE_MS = 50
 MAX_HELD_JUMP = 0.12
 
 
-def _frames(path, square, x, y, count):
+def _frames(path, count, filters, size, pixel_format="rgb24"):
     cmd = [
         media_check.tool("ffmpeg"),
         "-nostdin",
@@ -35,13 +35,13 @@ def _frames(path, square, x, y, count):
         "0:v:0",
         "-an",
         "-vf",
-        f"crop={square}:{square}:{x}:{y},scale={W}:{H}:flags=area",
+        filters,
         "-frames:v",
         str(count + 1),
         "-vsync",
         "0",
         "-pix_fmt",
-        "rgb24",
+        pixel_format,
         "-f",
         "rawvideo",
         "-threads",
@@ -53,7 +53,6 @@ def _frames(path, square, x, y, count):
         timer = threading.Timer(120, proc.kill)
         timer.start()
         try:
-            size = W * H * 3
             for _ in range(count):
                 frame = proc.stdout.read(size)
                 if len(frame) != size:
@@ -74,16 +73,20 @@ def _blue(rgb, x, y):
 
 
 def _edge(rgb, columns, edge, step):
-    # Integrate partial coverage of the four rows straddling each boundary. The
-    # red-channel contrast between the blue fill and pale backdrop cancels gain.
-    def red(y):
-        return sum(rgb[(y * W + x) * 3] for x in columns) / len(columns)
+    # Integrate partial coverage across the actual video rows. Prefer luma to
+    # red alone because the latter shares chroma between adjacent YUV420 rows.
+    def level(y):
+        total = 0
+        for x in columns:
+            i = (y * W + x) * 3
+            total += 77 * rgb[i] + 150 * rgb[i + 1] + 29 * rgb[i + 2]
+        return total / (256 * len(columns))
 
-    outside = red(edge - 3 * step)
-    inside = red(edge + 3 * step)
-    if outside < 180 or inside > 100:
+    outside = level(edge - 3 * step)
+    inside = level(edge + 3 * step)
+    if outside < 180 or inside > 140:
         return None
-    mass = sum(max(0, min(1, (outside - red(y)) / (outside - inside))) for y in range(edge - 2, edge + 2))
+    mass = sum(max(0, min(1, (outside - level(y)) / (outside - inside))) for y in range(edge - 2, edge + 2))
     return edge + step * (2 - mass)
 
 
@@ -95,7 +98,7 @@ def _card(rgb, top, bottom, center=W // 2, radius=W // 2):
         return None
     left, right = row[0], row[-1] + 1
     width = right - left
-    height = (bottom - top) * W / H
+    height = (bottom - top) * W / (len(rgb) // (W * 3))
     if not (0.18 * W <= width <= 0.75 * W and 3.85 <= width / height <= 5.0):
         return None
     if abs((left + right) / 2 - center) > 0.02 * W or not 0.87 <= len(row) / width <= 0.97:
@@ -120,7 +123,7 @@ def _detect(rgb, center=W // 2, radius=W // 2):
     # frames cannot supply a unique card position.
     matches = []
     start = None
-    for y in range(3, H - 3):
+    for y in range(3, len(rgb) // (W * 3) - 3):
         if _blue(rgb, center - 10, y) and _blue(rgb, center + 10, y):
             if start is None:
                 start = y
@@ -151,11 +154,55 @@ def _locate(path, platform, windows):
     require(side >= 160, "screen dimensions")
     x, y = (width - side) // 4 * 2, (height - side) // 4 * 2
     detections = [[] for _ in windows]
-    for frame in _frames(file, side, x, y, len(info["ptsMs"])):
+    filters = f"crop={side}:{side}:{x}:{y},scale={W}:{side}:flags=area"
+    for frame in _frames(file, len(info["ptsMs"]), filters, W * side * 3):
         for track, (center, radius) in zip(detections, windows):
             card = _detect(frame, center, radius)
-            track.append(None if card is None else (y + card[0] * side / H, card[1] * side / W))
+            track.append(None if card is None else (y + card[0], card[1] * side / W))
     return info, detections
+
+
+def different_pixels(frame, side):
+    """Compare RGB pixels without moving either side. H.264 decodes to opaque RGBA."""
+    pixels = memoryview(frame).cast("I")
+    half = side // 2
+    total = 0
+    for row in range(0, side * side, side):
+        left = pixels[row : row + half]
+        right = pixels[row + half : row + side]
+        if left != right:
+            total += sum(a != b for a, b in zip(left, right))
+    return total
+
+
+def compare_pixels(path, info, points):
+    """Reread the exact decoded frame interval at full resolution, including its two bookends."""
+    times = info["ptsMs"]
+    first = times.index(points[0][0])
+    end = first + len(points)
+    require(first > 0 and times[first:end] == [p[0] for p in points], "contiguous presentation frames")
+    # Include the stationary start and one real frame after the last movement
+    # if the encoder emitted it. A held frame is never counted twice.
+    start, stop = first - 1, min(end + 1, len(times))
+    side = min(info["width"], info["height"]) // 2 * 2
+    x, y = (info["width"] - side) // 4 * 2, (info["height"] - side) // 4 * 2
+    count, area = stop - start, side * side // 2
+    if side > 4096 or count * area > 96000000:
+        return {"outcome": "inconclusive", "reason": "pixel-budget"}
+    filters = f"trim=start_frame={start}:end_frame={stop},crop={side}:{side}:{x}:{y}"
+    frames = _frames(path, count, filters, 8 * area, "rgba")
+    differences = [different_pixels(frame, side) for frame in frames]
+    worst = differences.index(max(differences))
+    return {
+        "outcome": "failed" if any(differences) else "passed",
+        "region": [x, y, side, side],
+        "pixelsPerHalf": area,
+        "framesCompared": count,
+        "framesDifferent": sum(value > 0 for value in differences),
+        "maxChangedPixels": differences[worst],
+        "peakPtsMs": times[start + worst],
+        "samples": list(zip(times[start:stop], differences)),
+    }
 
 
 def _track(info, platform, detections):

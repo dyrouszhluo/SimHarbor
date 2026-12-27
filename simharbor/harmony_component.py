@@ -189,6 +189,8 @@ def assess(check, timing):
         )
         if max(timing["motionMaxLatencyMs"], timing["maxCompletionGapMs"]) > check["limits"]["maxGapMs"]:
             check["reasons"].append("Component requests or completions exceeded the timing budget.")
+            if check.get("centerOutcome") == "passed":
+                check["centerOutcome"] = "inconclusive"
             if check["outcome"] != "failed":
                 check["outcome"] = "inconclusive"
     check["component"] = timing

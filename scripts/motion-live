@@ -1,0 +1,108 @@
+#!/usr/bin/env python3
+"""Record the three Debug apps on new, disposable devices on a trusted Mac."""
+
+import argparse
+import json
+import os
+import secrets
+import shutil
+import subprocess
+import sys
+import time
+from contextlib import ExitStack
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+from simharbor import host, motion_compare, motion_native  # noqa: E402
+from simharbor.android_device import Device as AndroidDevice  # noqa: E402
+from simharbor.errors import Failure  # noqa: E402
+from simharbor.local_console import LocalConsole  # noqa: E402
+
+
+def record(local, platform, folder):
+    def operation(op, **params):
+        return local.motion.call("motion." + op, {"platform": platform, **params})
+
+    def perform(name, **args):
+        params = {"name": name, "args": args}
+        if platform == "android":
+            local.android.touchrig(
+                "runtime.perform", {**params, "requestId": secrets.token_hex(16)}, allow_writes=True
+            )
+        else:
+            local.session.call("runtime.perform", params, secrets.token_hex(16))
+
+    print("Recording", platform, flush=True)
+    with ExitStack() as stack:
+        if platform == "ios":
+            perform("prepareMotion", scene="sheet")
+            stack.callback(perform, "resetMotion")
+        key = operation("capture.start", targets=["lab-sheet"], requestId=secrets.token_hex(16))["recordingId"]
+        stack.callback(operation, "capture.stop", recordingId=key, requestId=secrets.token_hex(16))
+        if platform == "harmony":
+            local.motion.call(
+                "harmony.touchrig.watch.animate",
+                {"scene": "sheet", "recordingId": key, "requestId": secrets.token_hex(16)},
+            )
+        else:
+            perform("animate", scene="sheet")
+        time.sleep(local.features()["motionDurationMs"] / 1000 + 0.6)
+    trace = operation("trace", recordingId=key, node="lab-sheet")
+    movie = operation("video", recordingId=key)["movie"]
+    with local.screen_file(platform, key) as (stream, _), (folder / f"{platform}.mp4").open("xb") as output:
+        shutil.copyfileobj(stream, output)
+    (folder / f"{platform}.json").write_text(json.dumps({"trace": trace, "movie": movie}))
+    return trace
+
+
+def collect(args):
+    # Reuse the console's own timing and identity checks. Keep the stopped iOS
+    # binding until the other recordings have been verified and copied out.
+    traces = {}
+    with motion_native.laboratory() as home, motion_native.open_device(home, "ios") as ios:
+        session = host.bound(motion_native.BOX)
+        traces["ios"] = record(LocalConsole(session), "ios", args.out)
+        ios.stop()
+        with motion_native.open_device(home, "android"):
+            AndroidDevice(home).command(
+                "shell", "settings", "put", "secure", "immersive_mode_confirmations", "confirmed"
+            )
+            time.sleep(8)
+            traces["android"] = record(LocalConsole(session, android_home=home), "android", args.out)
+        with motion_native.open_device(
+            home, "harmony", window=args.window, unsigned=args.allow_unsigned_emulator
+        ):
+            console = LocalConsole(session, harmony_target="@managed", harmony_bundle=motion_native.HARMONY)
+            traces["harmony"] = record(console, "harmony", args.out)
+    return traces
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--image-root", type=Path, help="Override the installed HarmonyOS phone image root")
+    parser.add_argument("--os-version", help="Override the installed HarmonyOS version")
+    parser.add_argument("--allow-harmony-window", "--window", dest="window", action="store_true")
+    parser.add_argument("--allow-unsigned-emulator", action="store_true")
+    args = parser.parse_args(argv)
+    if args.image_root:
+        os.environ["SIMHARBOR_HARMONY_IMAGE_ROOT"] = str(args.image_root.resolve())
+    if args.os_version:
+        os.environ["SIMHARBOR_HARMONY_VERSION"] = args.os_version
+    subprocess.run([sys.executable, ROOT / "scripts/motion-spec", "--check"], check=True)
+    args.out.mkdir(mode=0o700, parents=True, exist_ok=False)
+    try:
+        traces = collect(args)
+    except Failure as exc:
+        print(f"{exc.code}: {exc}", file=sys.stderr)
+        return 3
+    result = motion_compare.compare_traces(traces, baseline="sheet")
+    (args.out / "comparison.json").write_text(json.dumps(result))
+    print("Native traces:", result["outcome"])
+    return subprocess.call(["node", ROOT / "scripts/motion-report.mjs", args.out], cwd=ROOT)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

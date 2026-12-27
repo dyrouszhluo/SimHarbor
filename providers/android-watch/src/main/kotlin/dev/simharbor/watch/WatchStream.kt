@@ -21,6 +21,7 @@ internal class WatchStream(
     private val id: String,
     private val names: List<String>,
     private val region: List<Double>?,
+    val afterTraversal: Boolean = false,
     private val ended: (WatchStream) -> Unit,
 ) {
     private val queue = ArrayBlockingQueue<Snapshot>(33)
@@ -74,6 +75,7 @@ internal class WatchStream(
                 append("""{"version":2,"recordingId":"$id","targets":""")
                 append(names.joinToString(",", "[", "]") { "\"$it\"" })
                 if (region != null) append(",\"region\":").append(region)
+                if (afterTraversal) append(",\"phase\":\"afterTraversal\"")
                 append(",\"frames\":[")
             }
             out.write(header)

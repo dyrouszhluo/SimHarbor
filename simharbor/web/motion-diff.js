@@ -102,11 +102,15 @@ function paint(mask, { width, height }) {
 
 // Capture only representative moments. Every frame number, PTS and score
 // stays in the report even when the number of failures is large.
+function confirmed(state, limit) {
+  return limit != null && (state.issue ? state.trusted?.score : state.score) > limit
+}
+
 async function evidence(results, sources, limit, signal) {
   const { states, peak } = results.all
   const valid = states.filter((s) => s.score != null)
   if (!valid.length) return []
-  const bad = valid.filter((s) => s.score > limit)
+  const bad = valid.filter((s) => confirmed(s, limit))
   const keyframes = [
     ...new Set([peak, bad[0], bad.at(-1), ...bad.slice(0, 5), valid[0], valid.at(-1)].filter(Boolean)),
   ].slice(0, 5)
@@ -133,12 +137,13 @@ function drawStrip(canvas, states, peak, limit) {
       ctx.fillRect(x, 0, dx, height)
     } else if (state.score) {
       const h = Math.max(2, (state.score / peak.score) * (height - 8))
-      const over = limit != null && state.score > limit
+      const over = confirmed(state, limit)
       ctx.fillStyle = over ? '#de2e4280' : '#f775424d'
       ctx.fillRect(x, height - h, dx, h)
       ctx.fillStyle = over ? '#c82038' : '#f16832'
       ctx.fillRect(x, height - h, dx, 4)
-      if (over) ctx.fillRect(x, 0, Math.max(3, dx), 7)
+      if (state.issue && !over) ctx.fillStyle = '#b98026'
+      if (over || state.issue) ctx.fillRect(x, 0, Math.max(3, dx), 7)
     }
   }
 }
@@ -264,9 +269,11 @@ export function visualDiff(screens, options, seek, pause, timeLabel, notify) {
     }
     const { a, b, score } = state
     info.textContent = areaLabel(score) + ' · ' + pairName(a, b)
-    if (limit.validity.valid && score > options.limit) {
+    if (state.issue) info.textContent += ' · Check sync (' + state.issue + ')'
+    if (limit.validity.valid && confirmed(state, options.limit)) {
       info.classList.add('mp-over')
-      for (const index of [a, b]) lanes[index].stage.parentElement?.classList.add('mp-over')
+      for (const index of state.issue ? [state.trusted.a, state.trusted.b] : [a, b])
+        lanes[index].stage.parentElement?.classList.add('mp-over')
     }
     if (!score || !options.highlight) return
     const image = paint(results.maskFor(state), scan.grid)
@@ -328,14 +335,16 @@ export function visualDiff(screens, options, seek, pause, timeLabel, notify) {
     const { states, peak: best } = comparison
     times = states.map((s) => s.at)
     drawStrip(strip, states, best, value)
-    over = value == null ? [] : states.filter((s) => s.score != null && s.score > value)
+    over = value == null ? [] : states.filter((s) => confirmed(s, value))
     previous.disabled = next.disabled = !over.length
     count.classList.toggle('mp-over', over.length > 0)
     count.textContent =
       value == null
         ? 'Enter 0–100'
         : over.length + ' / ' + states.filter((s) => s.score != null).length + ' over'
-    count.title = 'Aligned frames above the limit in this view'
+    const uncertain = states.filter((s) => s.issue).length
+    if (uncertain && value != null) count.textContent += ' · ' + uncertain + ' uncertain'
+    count.title = 'Red: confirmed violation. Amber: stale frame, capture gap or clock uncertainty.'
     const any = states.some((s) => s.score != null)
     peak.disabled = pin.hidden = !best
     peak.textContent = best

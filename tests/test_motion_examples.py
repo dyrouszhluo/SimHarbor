@@ -14,6 +14,64 @@ from simharbor.motion_example import Example
 
 
 class NativeSamples(unittest.TestCase):
+    def test_ios_rehearsal_is_outside_the_paired_capture(self):
+        host = motion_native.IOS()
+        key = "c" * 32
+        for start in (None, "cold", "warm"):
+            host.paired_start = start
+            with (
+                patch.object(motion_native, "_harbor", return_value={"recordingId": key}) as call,
+                patch("simharbor.devices.load"),
+                patch.object(motion_compare, "ios_recording"),
+                patch.object(motion_native.time, "sleep"),
+            ):
+                host.capture("paired-scroll", 1, layers=True)
+                host.get_layers(key, Path("capture"))
+            steps = []
+            for step in call.call_args_list:
+                cmd, _, *args = step.args
+                if cmd == "call":
+                    request = json.loads(args[-1])
+                    steps.append((request["name"], request["args"].get("scene")))
+                else:
+                    steps.append((cmd, args[0] if args else None))
+            expected = [("launch", None)] if start else []
+            if start == "warm":
+                expected.extend([("prepareMotion", "system-scroll"), ("animate", "system-scroll")])
+            expected.extend(
+                [
+                    ("prepareMotion", "paired-scroll"),
+                    ("watch", "start"),
+                    ("animateLayerPair", None),
+                    ("watch", "stop"),
+                    ("files", "get"),
+                ]
+            )
+            self.assertEqual(steps, expected)
+            self.assertEqual(call.call_args.args[-2], f"Documents/lab-{key}.json")
+            self.assertEqual(call.call_args.args[-1].parent, Path.cwd().resolve())
+
+    def test_compact_profile_requires_live_harmony(self):
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            contextlib.redirect_stderr(io.StringIO()),
+            contextlib.redirect_stdout(io.StringIO()),
+        ):
+            out = Path(tmp) / "result"
+            for target in (["android"], ["ios"], ["harmony", "--example"]):
+                with self.assertRaises(SystemExit):
+                    system_motion.main([*target, "--harmony-compact", "--out", str(out)])
+                self.assertFalse(out.exists())
+            host = Mock(platform="harmony")
+            with (
+                patch.object(motion_native, "session", return_value=contextlib.nullcontext(host)) as session,
+                patch.object(system_motion, "experiment", return_value={"outcome": "inconclusive"}),
+            ):
+                code = system_motion.main(["harmony", "--harmony-compact", "--out", str(out)])
+            self.assertEqual(code, 3)
+            self.assertTrue(session.call_args.kwargs["compact"])
+            self.assertEqual(json.loads((out / "run.json").read_bytes())["phoneProfile"], "720x1280-320dpi")
+
     def test_saved_reference_only_certifies_fresh_video(self):
         device = Mock(platform="ios", screen_method="simctl")
         sample = Example("ios")
@@ -98,6 +156,47 @@ class NativeSamples(unittest.TestCase):
             self.assertEqual(data["paired"]["limits"]["peakPx"], 0)
             self.assertGreater(data["paired"]["overLimitFrames"], 0)
             self.assertEqual(len(data["paired"]["crossings"]), 3)
+
+    @unittest.skipUnless(media_check.available(), "FFmpeg unavailable")
+    def test_same_frame_requires_a_shared_timeline_and_measures_all_five_events(self):
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            contextlib.redirect_stdout(io.StringIO()),
+            contextlib.redirect_stderr(io.StringIO()),
+        ):
+            out = Path(tmp) / "timing"
+            cmd = ["ios", "--example", "--same-frame", "--out", str(out)]
+            with self.assertRaises(SystemExit):
+                system_motion.main(cmd)
+            self.assertFalse(out.exists())
+            self.assertEqual(system_motion.main([*cmd, "--paired", "--max-paired-px", "1"]), 0)
+            report = json.loads((out / "run.json").read_text())["paired"]
+            self.assertTrue(report["sameFrame"])
+            self.assertEqual(report["timing"]["outcome"], "passed")
+            self.assertEqual(report["timing"]["maxFrameDifference"], 0)
+            self.assertEqual(len(report["crossings"]), 3)
+
+    @unittest.skipUnless(media_check.available(), "FFmpeg unavailable")
+    def test_pixel_identity_is_stricter_than_following_the_system(self):
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            contextlib.redirect_stdout(io.StringIO()),
+            contextlib.redirect_stderr(io.StringIO()),
+        ):
+            out = Path(tmp) / "pixels"
+            cmd = ["android", "--example", "--exact-pixels", "--out", str(out)]
+            with self.assertRaises(SystemExit):
+                system_motion.main(cmd)
+            self.assertFalse(out.exists())
+            self.assertEqual(system_motion.main([*cmd, "--paired"]), 1)
+            data = json.loads((out / "run.json").read_text())
+            report = data["paired"]
+            self.assertTrue(report["exactPixels"])
+            self.assertEqual(data["traceOutcome"], "passed")
+            self.assertEqual(report["centerOutcome"], "passed")
+            self.assertEqual(report["reasons"], ["different-pixels"])
+            self.assertGreater(report["pixels"]["framesDifferent"], 0)
+            self.assertEqual(report["pixels"]["framesCompared"], len(report["pixels"]["samples"]))
 
     @unittest.skipUnless(media_check.available(), "FFmpeg unavailable")
     def test_archived_videos_are_checked_from_pixels(self):

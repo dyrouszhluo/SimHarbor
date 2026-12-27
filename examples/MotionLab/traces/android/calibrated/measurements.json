@@ -1,0 +1,154 @@
+{
+  "platform": "android",
+  "method": "screenrecord",
+  "playbackSha256": "bad5a14aba58183296109755047f0872ed7a7ceb63ef596a4a6613a15c7ff45d",
+  "clock": "pixel-ms",
+  "runs": [
+    {
+      "name": "reference-1",
+      "outcome": "passed",
+      "recordingId": "e309f5dfd1f6231c38596406dac2f704",
+      "sha256": [
+        "45f2dd4b532741b242c76ee0937bec8042ba6e965493691c765627b5e1509ee9"
+      ]
+    },
+    {
+      "name": "system-repeat-1",
+      "outcome": "passed",
+      "recordingId": "048bc76fd105f4e83f82eaf6c6113345",
+      "sha256": [
+        "5ef603981b0a50de221453ae8c86ed9e9e6d2170596975f21ccb2aeaa0a15f16"
+      ]
+    },
+    {
+      "name": "linear-1",
+      "outcome": "failed",
+      "recordingId": "8e71af9c6647f9e8f1c34e06b1604091",
+      "sha256": [
+        "70cac639747216751fbdaffc4912e09efe30529b6698ce3596d398d75dc4d798"
+      ]
+    },
+    {
+      "name": "replay-1-1",
+      "outcome": "passed",
+      "recordingId": "0066a28d2f38b48a269a9d1e97054893",
+      "sha256": [
+        "1a34e30e1da0888884eb9951222eb15f97951c656d7160b1b66158af4f5e749b"
+      ]
+    },
+    {
+      "name": "replay-2-1",
+      "outcome": "inconclusive",
+      "recordingId": "f8d4ddcbb2b2587a5181f5e3456f6889",
+      "sha256": [
+        "01a293f14ac0489718996791d0259e484f660ea97af6ccca3779186a92df6a21"
+      ]
+    },
+    {
+      "name": "replay-2-2",
+      "outcome": "passed",
+      "recordingId": "82bf85a7bc64591a9e339225cabb42bc",
+      "sha256": [
+        "c35094b4451a2117a4211c1a5d900ae75f7be713856dc68b2b1e01a077fc10fc"
+      ]
+    },
+    {
+      "name": "replay-3-1",
+      "outcome": "inconclusive",
+      "recordingId": "90eaafa14a99e1e7ad3403312b0ee329",
+      "sha256": [
+        "1742f8fb15d2c1c1556512dd6eb821ba79cc4738ea78f4051b8f892ecb27b872"
+      ]
+    },
+    {
+      "name": "replay-3-2",
+      "outcome": "passed",
+      "recordingId": "ea326b54842e0216642236bcd7d7dcd8",
+      "sha256": [
+        "8597211658a08394a0e20dca6a9d473c4f29af0910116082f1e6149f70cb84af"
+      ]
+    }
+  ],
+  "probeAttempts": [
+    {
+      "name": "probes-1-1",
+      "outcome": "passed",
+      "recordingId": "c17ccca753e7a2be583b437dedd06ff9",
+      "sha256": [
+        "b7a27cbbf4659f3e5694af10ce63bd75c7ed046bed6bb98c8e383a0a2807cd00",
+        "699fe2e65bc9c2c56f931a6cd64ef69d88b6083190cef6934b9f9ee8017bd288",
+        "90f0bf9fd29e9cd47325509c6ee390bd9bd6516a50f9e1579fce8f4c32c5329d"
+      ]
+    },
+    {
+      "name": "probes-2-1",
+      "outcome": "inconclusive",
+      "recordingId": "9ccba8f696d7b102dc8fb128a1e91c93",
+      "sha256": [
+        "96f0fa24f3ecca13e4bff3396edc0eb40b4ea670e7cc6e66e5ee8ab292132400",
+        "57e9deca5dd50721eb16775621bbf7a8ec4b7cffb38c8cc27a62a0f34a43e12e",
+        "d28d354357548c811cf94ac01de8c7aa9cf3839f264ac112727367607c0e0730"
+      ]
+    },
+    {
+      "name": "probes-2-2",
+      "outcome": "passed",
+      "recordingId": "9891eab6ac7cfcbb5be8e0e00857b3bf",
+      "sha256": [
+        "05b5785424f337214a93f8734f8a0665021542e9579fbb48b8c2d89423015542",
+        "37d19891a3863efb91b56b8b45c2201b461f255855af18c5d631d34e288c285e",
+        "3a84849f9b3e7d98a5db51193d20bb256622eb4c5f5309ee5f70eaf9d5ba7338"
+      ]
+    },
+    {
+      "name": "probes-3-1",
+      "outcome": "inconclusive",
+      "recordingId": "e248285f85919cd159650b3b7aa69f9d",
+      "sha256": [
+        "9fe30d214b9c7632d667577d6322c0fb32310e3de51198590cf6300302177e82",
+        "9f1b2a552233872581fdcbdabd31f7f4a396cabc5c56c45218ad2c057565c9e9",
+        "e5bb8ed5edd372f1e03a0d521afda3c8cc92588e6888994aaa0caced939a99c5"
+      ]
+    },
+    {
+      "name": "probes-3-2",
+      "outcome": "inconclusive",
+      "recordingId": "c7ceeaa751c2b48354a12ba83c9dfc70",
+      "sha256": [
+        "89cd3c6e82cdcc33ebc1494ae8791d5a244738c6348f6f69a17aab184ebe132d",
+        "664ffa550ae7386b8aab7a240f43ad12041cc5a1fcc13211c247b1786694c9a9",
+        "e4ae2d7cfdb44f078f28b10156a7dbd8185dcfff024333237e9f3ced785c4f88"
+      ]
+    },
+    {
+      "name": "probes-3-3",
+      "outcome": "inconclusive",
+      "recordingId": "7d883cc743bcd85311ef1e1c1ecb5419",
+      "sha256": [
+        "fca891626d56bf12ba00753af75f3e3c93b957d32661c78651308baec17612d4",
+        "964abc33b4cbe857fc1e4dbdb01c40f9947fb1359db627c8fd4d64983c7077ee",
+        "5d6390dcceb026fe0854b6f27dad2eea2683e0c0e81bf65710634285b5b9259b"
+      ]
+    },
+    {
+      "name": "probes-3-4",
+      "outcome": "inconclusive",
+      "recordingId": "c243a8cdf1f1c8b209c26979f4997fd8",
+      "sha256": [
+        "70cc73349c3080212c987db26d63e16e74219925ece84ffb16a759cac9d81786",
+        "5d3de7dbf48f4e9a0715aaea741790007f5b19dd48e850c023f7f60ca75db403",
+        "95b0c3fd890bbc51f9d5284cb2fd939cc015a9ef7f0db26d70b8190522f405da"
+      ]
+    },
+    {
+      "name": "probes-3-5",
+      "outcome": "passed",
+      "recordingId": "99a8e58ba409477478f806f57838fe84",
+      "sha256": [
+        "e5fd8bc91957b076c91e312561fc944c902b1e1ff44169366ca749a7897ba788",
+        "bd3c2da8db741b178a3cce5debb932f54f6fb4c59b263a3692d0ea36470063e9",
+        "1fc06ef1d640ee8f38f1732e04de70ea9a30a9ebc3b27a761e8db10d830ea9a3"
+      ]
+    }
+  ]
+}

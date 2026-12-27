@@ -20,7 +20,7 @@ from operator import getitem
 from pathlib import Path
 from typing import Iterator, List, Optional, Tuple
 
-__all__ = ["read_png", "write_png"]
+__all__ = ["decode_png", "encode_png", "read_png", "write_png"]
 
 MAX_SIDE = 16384
 MAX_PIXELS = 4096 * 4096
@@ -40,8 +40,14 @@ _LOW_BYTE = 0 if sys.byteorder == "little" else array("I").itemsize - 1
 
 def read_png(path: Path) -> Tuple[int, int, bytes]:
     """Return (width, height, tightly packed RGB bytes) for a PNG file."""
+    return decode_png(_read_file(_path_text(path)))
+
+
+def decode_png(data: bytes) -> Tuple[int, int, bytes]:
+    """Decode an in-memory PNG with the same limits as a file."""
+    if not isinstance(data, bytes) or len(data) > MAX_FILE_BYTES:
+        raise ValueError("invalid PNG buffer")
     try:
-        data = _read_file(_path_text(path))
         width, height, bpp, key, idat = _parse(data)
         return width, height, _decode(width, height, bpp, key, idat)
     except zlib.error as exc:
@@ -50,8 +56,8 @@ def read_png(path: Path) -> Tuple[int, int, bytes]:
         raise OSError(errno.ENOMEM, "not enough memory to decode PNG") from exc
 
 
-def write_png(path: Path, width: int, height: int, rgb: bytes) -> None:
-    """Atomically write tightly packed RGB bytes as an 8-bit RGB PNG."""
+def encode_png(width: int, height: int, rgb: bytes) -> bytes:
+    """Encode tightly packed RGB bytes as a lossless 8-bit RGB PNG."""
     for value in (width, height):
         if not isinstance(value, int) or isinstance(value, bool):
             raise ValueError("PNG dimensions must be integers")
@@ -61,8 +67,6 @@ def write_png(path: Path, width: int, height: int, rgb: bytes) -> None:
     stride = width * 3
     if len(rgb) != stride * height:
         raise ValueError(f"rgb must hold {stride * height} bytes, got {len(rgb)}")
-    target = _path_text(path)
-
     try:
         packer = zlib.compressobj(6)
         parts = []
@@ -84,6 +88,13 @@ def write_png(path: Path, width: int, height: int, rgb: bytes) -> None:
         raise ValueError(f"cannot compress PNG: {exc}") from exc
     except MemoryError as exc:
         raise OSError(errno.ENOMEM, "not enough memory to encode PNG") from exc
+    return content
+
+
+def write_png(path: Path, width: int, height: int, rgb: bytes) -> None:
+    """Atomically write tightly packed RGB bytes as an 8-bit RGB PNG."""
+    target = _path_text(path)
+    content = encode_png(width, height, rgb)
 
     # os.open rather than mkstemp so the result gets normal umask permissions.
     temporary = os.path.join(os.path.dirname(target), f".pngcodec-{secrets.token_hex(8)}.tmp")

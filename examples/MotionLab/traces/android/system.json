@@ -1,6 +1,10 @@
-{"format":"simharbor-motion/v1","platform":"android","node":"lab-scroll","recordingId":"3c6d480303f7f120291206c91e55e38a","unit":"dp","source":"OnPreDraw","reason":"stopped","truncated":false,"partial":false,
+{"format":"simharbor-motion/v1","platform":"android","node":"lab-scroll","recordingId":"ec6448928cb8ee2160e3b6f59a82a24a","unit":"dp","source":"OnPreDraw","reason":"stopped","truncated":false,"partial":false,
 "samples":[
-{"t":1133.333288,"value":{"x":206,"y":526,"w":176,"h":40,"opacity":1,"rotation":0},"goal":{"x":206,"y":526,"w":176,"h":40,"opacity":1,"rotation":0},"held":false,"missed":0},
+{"t":1066.666624,"value":{"x":206,"y":526,"w":176,"h":40,"opacity":1,"rotation":0},"goal":{"x":206,"y":526,"w":176,"h":40,"opacity":1,"rotation":0},"held":false,"missed":0},
+{"t":1083.33329,"value":{"x":206,"y":526,"w":176,"h":40,"opacity":1,"rotation":0},"goal":{"x":206,"y":526,"w":176,"h":40,"opacity":1,"rotation":0},"held":false,"missed":0},
+{"t":1099.999956,"value":{"x":206,"y":526,"w":176,"h":40,"opacity":1,"rotation":0},"goal":{"x":206,"y":526,"w":176,"h":40,"opacity":1,"rotation":0},"held":false,"missed":0},
+{"t":1116.666622,"value":{"x":206,"y":526,"w":176,"h":40,"opacity":1,"rotation":0},"goal":{"x":206,"y":526,"w":176,"h":40,"opacity":1,"rotation":0},"held":false,"missed":0},
+{"t":1133.333288,"value":{"x":206,"y":526,"w":176,"h":40,"opacity":1,"rotation":0},"goal":{"x":206,"y":366,"w":176,"h":40,"opacity":1,"rotation":0},"held":false,"missed":0},
 {"t":1149.999954,"value":{"x":206,"y":526,"w":176,"h":40,"opacity":1,"rotation":0},"goal":{"x":206,"y":366,"w":176,"h":40,"opacity":1,"rotation":0},"held":false,"missed":0},
 {"t":1166.66662,"value":{"x":206,"y":526,"w":176,"h":40,"opacity":1,"rotation":0},"goal":{"x":206,"y":366,"w":176,"h":40,"opacity":1,"rotation":0},"held":false,"missed":0},
 {"t":1183.333286,"value":{"x":206,"y":526,"w":176,"h":40,"opacity":1,"rotation":0},"goal":{"x":206,"y":366,"w":176,"h":40,"opacity":1,"rotation":0},"held":false,"missed":0},
@@ -17,5 +21,6 @@
 {"t":1366.666612,"value":{"x":206,"y":367,"w":176,"h":40,"opacity":1,"rotation":0},"goal":{"x":206,"y":366,"w":176,"h":40,"opacity":1,"rotation":0},"held":false,"missed":0},
 {"t":1383.333278,"value":{"x":206,"y":366,"w":176,"h":40,"opacity":1,"rotation":0},"goal":{"x":206,"y":366,"w":176,"h":40,"opacity":1,"rotation":0},"held":false,"missed":0},
 {"t":1399.999944,"value":{"x":206,"y":366,"w":176,"h":40,"opacity":1,"rotation":0},"goal":{"x":206,"y":366,"w":176,"h":40,"opacity":1,"rotation":0},"held":false,"missed":0},
-{"t":1416.66661,"value":{"x":206,"y":366,"w":176,"h":40,"opacity":1,"rotation":0},"goal":{"x":206,"y":366,"w":176,"h":40,"opacity":1,"rotation":0},"held":false,"missed":0}
+{"t":1416.66661,"value":{"x":206,"y":366,"w":176,"h":40,"opacity":1,"rotation":0},"goal":{"x":206,"y":366,"w":176,"h":40,"opacity":1,"rotation":0},"held":false,"missed":0},
+{"t":1433.333276,"value":{"x":206,"y":366,"w":176,"h":40,"opacity":1,"rotation":0},"goal":{"x":206,"y":366,"w":176,"h":40,"opacity":1,"rotation":0},"held":false,"missed":0}
 ]}

@@ -3,11 +3,14 @@ import { motionPlayer } from './motion-player.js'
 import { judgeScreens } from './motion-verdict.js'
 
 const names = { ios: 'iOS', android: 'Android', harmony: 'HarmonyOS' }
-const scenes = {
+const designScenes = {
   sheet: 'Slide down',
   'sheet-wrong-way': 'Reverse start',
   pair: 'Move together',
   'pair-drift': 'Spacing drift',
+}
+const scenes = {
+  ...designScenes,
   'system-scroll': 'System scroll',
   'linear-scroll': 'Linear scroll',
   'fitted-scroll': 'Fitted scroll',
@@ -33,6 +36,7 @@ const reasons = {
   training: 'training error',
   holdout: 'held-out error',
   'playback-range': 'outside playback range',
+  baseline: 'design baseline',
 }
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 const percent = (x) => (100 * x).toFixed(2) + '%'
@@ -206,6 +210,17 @@ function fitResult(bundle, verify) {
     ]
     result.append(el('p', '', metrics.join(' · ')))
   }
+  if (report.calibration) {
+    const { clock, knots } = report.calibration
+    result.append(
+      el(
+        'p',
+        '',
+        'Export calibrated for ' + (clock === 'pixel-ms' ? 'integer pixels and ms' : clock === 'display' ? 'display ticks' : 'whole milliseconds') +
+          ' · ' + knots + ' knots. Scores above describe the original fit. The export uses all reference samples. Verify it with a fresh recording.',
+      ),
+    )
+  }
   const files = el('div', 'mw-fit-row')
   function save(text, name, content, type) {
     files.append(button(text, 'down', () => download(name, content, type), 'border'))
@@ -234,6 +249,11 @@ function fittingPanel(devices, channel, local, run) {
   const available = devices.filter((d) => d.enabled)
   const platform = menu(Object.fromEntries(available.map((d) => [d.key, names[d.key]])), 'Fitting device')
   const fit = button('Fit reference', null, null, 'primary')
+  const calibration = menu(
+    { model: 'Fitted curve', display: 'Calibrate · display ticks', milliseconds: 'Calibrate · whole ms',
+      'pixel-ms': 'Android · 160 dpi viscous scroll' },
+    'Playback export',
+  )
   const verify = button('Verify replay', null, null, 'border')
   const pin = el('span', 'mw-fit-pin')
   const current = el('p')
@@ -248,7 +268,7 @@ function fittingPanel(devices, channel, local, run) {
     el(
       'div',
       'mw-fit-body',
-      el('div', 'mw-fit-row', platform, fit, verify),
+      el('div', 'mw-fit-row', platform, calibration, fit, verify),
       current,
       guidance,
       output,
@@ -264,6 +284,9 @@ function fittingPanel(devices, channel, local, run) {
   }
   function update() {
     const target = selected()
+    const pixels = platform.value === 'android' && ['x', 'y'].includes(channel.value)
+    calibration.querySelector('[value="pixel-ms"]').disabled = !pixels
+    if (!pixels && calibration.value === 'pixel-ms') calibration.value = 'model'
     const matches = pinned && pinned.platform === platform.value && pinned.channel === channel.value
     const same = matches && target?.recordingId === pinned.reference.recordingId
     fit.disabled = !target
@@ -295,6 +318,7 @@ function fittingPanel(devices, channel, local, run) {
       reference: check ? pinned.reference : target,
     }
     if (check) args.candidate = target
+    else if (calibration.value !== 'model') args.calibrate = calibration.value
     replay = null
     if (!check) {
       pinned = null
@@ -315,6 +339,7 @@ function fittingPanel(devices, channel, local, run) {
           !['passed', 'failed', 'inconclusive'].includes(report?.outcome) ||
           (report.channel && report.channel !== args.channel) ||
           (report.mode && report.mode !== mode) ||
+          (!check && report.outcome === 'passed' && report.calibration?.clock !== args.calibrate) ||
           mismatch(report.reference, args.reference) ||
           (check && mismatch(report.candidate, target))
         )
@@ -344,6 +369,39 @@ function fittingPanel(devices, channel, local, run) {
 
 function reportView(report, player) {
   const section = el('div', 'mw-results')
+  if (report.baseline) {
+    const b = report.baseline
+    const box = el(
+      'div',
+      'mw-baseline',
+      el('strong', '', 'Design baseline · ' + scenes[b.scene] + ' · ' + b.durationMs + ' ms · ' + b.revision),
+    )
+    for (const [key, check] of Object.entries(b.checks)) {
+      const errors = check.errors
+      const detail = errors
+        ? ' · duration Δ ' +
+          errors.durationMs.toFixed(1) +
+          ' ms · curve Δ ' +
+          percent(errors.curve) +
+          ' · travel Δ ' +
+          errors.travel.toFixed(1) +
+          ' · size Δ ' +
+          errors.size.toFixed(1)
+        : ''
+      box.append(
+        el(
+          'small',
+          check.outcome === 'failed' ? 'mw-problem' : '',
+          names[key] +
+            ' · ' +
+            verdicts[check.outcome] +
+            detail +
+            (check.reasons.length ? ' · ' + check.reasons.join(', ') : ''),
+        ),
+      )
+    }
+    section.append(box)
+  }
   for (const pair of report.pairs) {
     const label = pair.platforms.map((k) => names[k]).join(' / ')
     const panel = el(
@@ -361,6 +419,14 @@ function reportView(report, player) {
       panel.append(
         el('small', '', 'Trace · ' + verdicts[pair.traceOutcome] + '   /   Screen · ' + verdicts[v.outcome]),
       )
+      if (v.uncertain)
+        panel.append(
+          el(
+            'small',
+            'mw-sync-warning',
+            v.uncertain + ' uncertain · check PTS gaps and video sync before retesting',
+          ),
+        )
       if (v.count)
         panel.append(
           el(
@@ -370,7 +436,7 @@ function reportView(report, player) {
           ),
         )
     }
-    if ((pair.traceOutcome ?? pair.outcome) === 'inconclusive') {
+    if (pair.durationDeltaMs == null) {
       const missing = pair.platforms.filter((k) => report.tracks[k].reason)
       panel.append(
         el('small', '', missing.map((k) => names[k] + ' · ' + report.tracks[k].reason).join(' / ')),
@@ -459,7 +525,19 @@ export function animationWatch(current, features, local) {
           .filter((d) => d.trace)
           .map((d) => [d.key, d.trace]),
       )
-    const bar = el('div', 'mw-toolbar', channel, options, actions)
+    const baseline = menu(
+      {
+        auto: 'Baseline · Auto',
+        off: 'Baseline · Off',
+        ...Object.fromEntries(
+          Object.entries(designScenes).map(([k, name]) => [k, 'Ref · ' + name]),
+        ),
+      },
+      'Design baseline',
+    )
+    baseline.title =
+      'Auto checks newly recorded, matching MotionLab Y presets. Choose a reference explicitly for saved traces.'
+    const bar = el('div', 'mw-toolbar', channel, baseline, options, actions)
     const captureScreens = field('', '', 'checkbox')
     const linkScenes = field('', '', 'checkbox')
     linkScenes.checked = true
@@ -501,7 +579,7 @@ export function animationWatch(current, features, local) {
       el(
         'small',
         'mw-foot',
-        'Red marks show frames over the limit. The verdict combines trace and screen checks across all included pairs. Reports contain full-screen screenshots, even when an area is selected.',
+        'Red marks confirm violations. Amber marks indicate unreliable capture timing. The verdict combines trace and screen checks across all included pairs. Reports contain full-screen screenshots, even when an area is selected.',
       ),
     )
     dialog.addEventListener(
@@ -727,7 +805,7 @@ export function animationWatch(current, features, local) {
       d.trace = null
       const list = await watch(local, d.key, 'list')
       for (const [i, r] of list.recordings.entries()) {
-        const tag = recordedScenes.get(r.recordingId) || r.targets?.join(', ') || 'Window'
+        const tag = scenes[recordedScenes.get(r.recordingId)] || r.targets?.join(', ') || 'Window'
         const option = new Option(
           (i ? '' : 'Latest · ') + tag + ' · ' + r.recordingId.slice(0, 7),
           r.recordingId,
@@ -863,7 +941,7 @@ export function animationWatch(current, features, local) {
         d.running = start.recordingId
         releaseMovie(d)
         if (!manual) {
-          recordedScenes.set(d.running, scenes[scene])
+          recordedScenes.set(d.running, scene)
           if (recordedScenes.size > 60) recordedScenes.delete(recordedScenes.keys().next().value)
         }
         d.finished = false
@@ -882,7 +960,8 @@ export function animationWatch(current, features, local) {
             if (key === 'harmony') await watch(local, key, 'animate', { scene, recordingId: d.running })
             else await perform('animate', { scene })
             // The fitted table can span up to five seconds. Keep a stationary tail.
-            await wait(scene === 'fitted-scroll' ? 5500 : 1300)
+            await wait(['fitted-scroll', 'linear-scroll', 'paired-scroll'].includes(scene) ? 5500 :
+              scene === 'system-scroll' ? 1300 : (features.motionDurationMs ?? 800) + 500)
           }
         } finally {
           await finish(d)
@@ -937,6 +1016,14 @@ export function animationWatch(current, features, local) {
         if (!d.trace || d.running) throw Error('Choose one finished recording per device.')
         args[d.key] = { recordingId: d.trace.recordingId, node: d.trace.node }
       }
+      const presets = active().map((d) => recordedScenes.get(d.trace.recordingId))
+      const selected =
+        baseline.value === 'auto'
+          ? Object.hasOwn(designScenes, presets[0]) && presets.every((k) => k === presets[0])
+            ? presets[0]
+            : null
+          : baseline.value
+      if (channel.value === 'y' && selected && selected !== 'off') args.baseline = selected
       const report = await local('motion.compare', args)
       return { report }
     }
@@ -1030,7 +1117,11 @@ export function animationWatch(current, features, local) {
       if (linkScenes.checked && source) linkPreset(source.scene.value)
       render()
     }
-    channel.onchange = () => render()
+    baseline.onchange = () => render()
+    channel.onchange = () => {
+      baseline.disabled = channel.value !== 'y'
+      render()
+    }
     fields.oninput = () => render()
     compare.onclick = () => run('Comparing selected traces…', compareSelected)
     reload.onclick = () => run('Checking recordings…', refresh)
