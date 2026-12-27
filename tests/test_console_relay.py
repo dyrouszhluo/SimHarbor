@@ -2,12 +2,13 @@ import contextlib
 import hashlib
 import http.client
 import json
+import socket
 import tempfile
 import threading
 from pathlib import Path
 from unittest.mock import Mock
 
-from simharbor import api
+from simharbor import api, gateway
 from simharbor.client import Client
 from simharbor.console_relay import HostConsole, RemoteConsole
 from simharbor.errors import Failure
@@ -34,6 +35,17 @@ class ConsoleTransport(Case):
             file = Path(folder) / "movie.mp4"
             file.write_bytes(self.movie)
             yield file, self.digest
+
+    def test_gateway_reuses_draining_port_but_rejects_live_listener(self):
+        with socket.create_server((gateway.LOOPBACK, 0)) as server:
+            address = server.getsockname()
+            self.raises("PORT_UNAVAILABLE", gateway.check_port, address[1])
+            with socket.create_connection(address, timeout=3) as client:
+                peer, _ = server.accept()
+                with peer:
+                    peer.shutdown(socket.SHUT_WR)
+                    self.assertEqual(client.recv(1), b"")
+        gateway.check_port(address[1])
 
     def test_no_paths_model_commands_or_foreign_handles(self):
         self.raises("INVALID_ARGUMENT", HostConsole, Mock(codex=True))

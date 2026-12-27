@@ -14,6 +14,7 @@ from . import lab_snapshot, workspace_store
 from .client import Client, private_url
 from .common import encode, home, locked, mkdir, parse_json, write_json
 from .errors import Failure, require
+from .gateway import check_port
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -101,6 +102,8 @@ def launch(args):
         if old:
             require(not old.get("workspace"), "run ./scripts/lab stop to release the previous snapshot")
             link(old).unlink(missing_ok=True)
+        # Fail before provisioning devices. The gateway checks again at publish time.
+        check_port(args.port)
         state = {**options, "root": str(ROOT), "run": uuid.uuid4().hex}
         command = [
             ROOT / "scripts/isolated",

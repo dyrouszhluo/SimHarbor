@@ -1,5 +1,6 @@
 import hashlib
 import json
+import socket
 import uuid
 from argparse import Namespace
 from unittest.mock import Mock, patch
@@ -49,6 +50,19 @@ class DockerLab(Case):
             )
             self.assertEqual(lab.launch(Namespace(port=7418, profile="xcode", ios_only=False)), self.run_state)
             self.raises("INVALID_ARGUMENT", lab.launch, Namespace(port=7411, profile="xcode", ios_only=False))
+
+    def test_busy_port_is_reported_before_any_device_or_worktree_is_created(self):
+        with (
+            socket.create_server(("127.0.0.1", 0)) as busy,
+            patch.object(lab, "process", return_value=None),
+            patch.object(lab.subprocess, "Popen") as spawn,
+            patch.object(lab.lab_snapshot, "pin", return_value={"name": "edits"}),
+            patch.object(lab.lab_snapshot, "prepare") as prepare,
+        ):
+            args = Namespace(port=busy.getsockname()[1], profile="xcode", ios_only=False, workspace="edits")
+            self.raises("PORT_UNAVAILABLE", lab.launch, args)
+            spawn.assert_not_called()
+            prepare.assert_not_called()
 
     def test_startup_timeout_is_not_a_ready_result(self):
         args = Namespace(action="up", port=7418, wait=-1)

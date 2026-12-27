@@ -5,6 +5,9 @@ COPY simharbor/__init__.py simharbor/api.py simharbor/gateway.py simharbor/conso
 COPY simharbor/web ./simharbor/web
 COPY simharbor/workspace_guest.py ./simharbor/
 COPY examples/bookmark_driver.py ./
+# The source checkout may be private (umask 077). Normalize only the
+# allowlisted image payload, keeping the files root-owned and read-only.
+RUN chmod -R a=rX /opt/harbor
 USER 65532:65532
 EXPOSE 8080
 ENTRYPOINT ["python", "-m", "simharbor.gateway"]

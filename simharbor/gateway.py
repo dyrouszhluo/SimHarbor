@@ -81,6 +81,19 @@ def announce(port, token):
     print(f"http://{LOOPBACK}:{port}/#{token}", flush=True)
 
 
+def check_port(port):
+    """Let a just-closed HTTP connection drain without claiming a live listener."""
+    try:
+        with socket.socket() as check:
+            check.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+            check.bind((LOOPBACK, port))
+            check.listen(1)
+    except OSError as exc:
+        raise Failure(
+            "PORT_UNAVAILABLE", f"Cannot listen on {LOOPBACK}:{port}. Choose a free --port.", 3
+        ) from exc
+
+
 def relay(session, port, token, local=None):
     from . import containers
 
@@ -158,8 +171,7 @@ def serve(session, port, docker=False, *, local=None):
     token = secrets.token_urlsafe(32)
     try:
         if docker:
-            with socket.socket() as check:
-                check.bind((LOOPBACK, port))
+            check_port(port)
             return relay(session, port, token, local=local)
         with Server((LOOPBACK, port), token, lambda message: execute(session, message), local=local) as server:
             announce(server.server_port, token)
